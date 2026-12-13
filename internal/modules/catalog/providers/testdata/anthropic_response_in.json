@@ -1,0 +1,11 @@
+{
+  "id": "msg_1", "type": "message", "role": "assistant", "model": "vendor-model",
+  "content": [
+    {"type": "thinking", "thinking": "hmm", "signature": "s"},
+    {"type": "text", "text": "Let me "},
+    {"type": "text", "text": "check."},
+    {"type": "tool_use", "id": "toolu_1", "name": "weather", "input": {"city": "Jakarta"}}
+  ],
+  "stop_reason": "tool_use", "stop_sequence": null,
+  "usage": {"input_tokens": 10, "cache_creation_input_tokens": 5, "cache_read_input_tokens": 100, "output_tokens": 20}
+}

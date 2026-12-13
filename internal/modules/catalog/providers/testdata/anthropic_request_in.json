@@ -1,0 +1,35 @@
+{
+  "model": "vendor-model",
+  "max_completion_tokens": 512,
+  "temperature": 0.2,
+  "top_p": 0.9,
+  "seed": 7,
+  "n": 1,
+  "user": "rina@contoh.co.id",
+  "stop": "END",
+  "parallel_tool_calls": false,
+  "messages": [
+    {"role": "system", "content": "be brief"},
+    {"role": "developer", "content": [{"type": "text", "text": "use metric"}]},
+    {"role": "user", "content": [
+      {"type": "text", "text": "what is this"},
+      {"type": "image_url", "image_url": {"url": "data:image/png;base64,QUJD"}},
+      {"type": "image_url", "image_url": {"url": "https://example.com/a.jpg"}},
+      {"type": "text", "text": ""}
+    ]},
+    {"role": "assistant", "content": "checking", "tool_calls": [
+      {"id": "call_1", "type": "function", "function": {"name": "weather", "arguments": "{\"city\":\"Jakarta\"}"}},
+      {"id": "call_2", "type": "function", "function": {"name": "clock", "arguments": ""}}
+    ]},
+    {"role": "tool", "tool_call_id": "call_1", "content": "31 C"},
+    {"role": "tool", "tool_call_id": "call_2", "content": [{"type": "text", "text": "10:00"}]},
+    {"role": "user", "content": "thanks"},
+    {"role": "assistant", "content": ""}
+  ],
+  "tools": [
+    {"type": "function", "function": {"name": "weather", "description": "Get weather", "strict": true, "parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}},
+    {"type": "function", "function": {"name": "clock"}}
+  ],
+  "tool_choice": "required",
+  "response_format": {"type": "json_schema", "json_schema": {"name": "a", "schema": {"type": "object"}}}
+}

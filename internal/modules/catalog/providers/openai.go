@@ -1,7 +1,6 @@
 package providers
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -17,7 +16,6 @@ const (
 	openAIBaseURL    = "https://api.openai.com/v1"
 	maxResponseBytes = 32 << 20
 	maxErrorBytes    = 64 << 10
-	maxEventBytes    = 4 << 20
 )
 
 // OpenAIConfig configures an OpenAI compatible provider.
@@ -30,9 +28,11 @@ type OpenAIConfig struct {
 	Client  *http.Client // nil uses NewHTTPClient
 }
 
+// openAI is the adapter, and also the HTTP transport of the Anthropic one.
 type openAI struct {
-	kind, baseURL, apiKey string
-	client                *http.Client
+	kind, baseURL string
+	client        *http.Client
+	authorize     func(http.Header)
 }
 
 // NewOpenAI returns the adapter for OpenAI, Ollama and compatible servers.
@@ -58,7 +58,11 @@ func NewOpenAI(cfg OpenAIConfig) (Provider, error) {
 	if client == nil {
 		client = NewHTTPClient()
 	}
-	return &openAI{kind: cfg.Kind, baseURL: base, apiKey: cfg.APIKey, client: client}, nil
+	return &openAI{kind: cfg.Kind, baseURL: base, client: client, authorize: func(h http.Header) {
+		if cfg.APIKey != "" {
+			h.Set("Authorization", "Bearer "+cfg.APIKey)
+		}
+	}}, nil
 }
 
 // Kind implements Provider.
@@ -81,9 +85,7 @@ func (p *openAI) send(ctx context.Context, method, path string, body any) (*http
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if p.apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+p.apiKey)
-	}
+	p.authorize(req.Header)
 	res, err := p.client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("providers: call provider: %w", err)
@@ -151,7 +153,7 @@ func (p *openAI) ChatStream(ctx context.Context, req ChatRequest) (ChatStream, e
 	if err != nil {
 		return nil, err
 	}
-	return &sseStream{body: res.Body, reader: bufio.NewReader(res.Body)}, nil
+	return &sseStream{sseReader: newSSEReader(res.Body)}, nil
 }
 
 // Embeddings implements Provider.
@@ -171,56 +173,10 @@ func (p *openAI) Health(ctx context.Context) (time.Duration, error) {
 	return time.Since(start), err
 }
 
-// sseStream reads server sent events.
+// sseStream reads an OpenAI chunk stream.
 type sseStream struct {
-	body   io.ReadCloser
-	reader *bufio.Reader
-	done   bool
-}
-
-// event returns the data of the next event, joining multi line data.
-func (s *sseStream) event() ([]byte, error) {
-	var data []byte
-	size := 0
-	for {
-		line, err := s.reader.ReadSlice('\n')
-		size += len(line)
-		if size > maxEventBytes {
-			return nil, ErrInvalidResponse
-		}
-		if errors.Is(err, bufio.ErrBufferFull) {
-			// Collect a line longer than the buffer.
-			long := bytes.Clone(line)
-			for errors.Is(err, bufio.ErrBufferFull) && size <= maxEventBytes {
-				line, err = s.reader.ReadSlice('\n')
-				size += len(line)
-				long = append(long, line...)
-			}
-			line = long
-		}
-		if err != nil {
-			// The stream must end with [DONE], so any end here is a cut.
-			if errors.Is(err, io.EOF) {
-				err = io.ErrUnexpectedEOF
-			}
-			return nil, fmt.Errorf("providers: read stream: %w", err)
-		}
-		line = bytes.TrimRight(line, "\r\n")
-		if len(line) == 0 {
-			if data != nil {
-				return data, nil
-			}
-			size = 0
-			continue
-		}
-		// Comments and other fields such as "event:" are ignored.
-		if value, ok := bytes.CutPrefix(line, []byte("data:")); ok {
-			if data != nil {
-				data = append(data, '\n')
-			}
-			data = append(data, bytes.TrimPrefix(value, []byte(" "))...)
-		}
-	}
+	sseReader
+	done bool
 }
 
 // Next implements ChatStream.
@@ -244,12 +200,4 @@ func (s *sseStream) Next() (*ChatChunk, error) {
 		return nil, ErrInvalidResponse
 	}
 	return &chunk, nil
-}
-
-// Close implements ChatStream.
-func (s *sseStream) Close() error {
-	if err := s.body.Close(); err != nil {
-		return fmt.Errorf("providers: close stream: %w", err)
-	}
-	return nil
 }

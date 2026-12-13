@@ -885,6 +885,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 **T11 · Provider Anthropic** (P0, T10)
 - Konversi lengkap sesuai bagian 9, termasuk tool calls dan streaming.
 - **Test:** golden test konversi request/response, mock stream Anthropic dikonversi ke chunk OpenAI yang benar.
+- Catatan implementasi: adapter memakai `anthropic-version: 2026-10-21`. Versi ini menolak `temperature`/`top_p`/`top_k`, jadi parameter itu dibuang, begitu juga parameter tanpa padanan (`seed`, penalty, dll.) dan `user` (bisa berisi data pribadi). Yang mengubah bentuk hasil ditolak 400: `n` > 1, `response_format: json_object`, audio/file part, embeddings. `max_tokens` kosong diisi 16000 (non-stream) atau 64000 (stream). Blok thinking tidak diteruskan.
 
 **T12 · Route resolver, timeout, retry** (P0, T10, T06) · modul `catalog`
 - Resolve `model` dari request ke route atau model slug. Timeout per route, retry sesuai 8.6.

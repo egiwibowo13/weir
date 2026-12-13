@@ -1,0 +1,29 @@
+{
+  "model": "vendor-model",
+  "max_tokens": 512,
+  "system": [{"type": "text", "text": "be brief"}, {"type": "text", "text": "use metric"}],
+  "stop_sequences": ["END"],
+  "messages": [
+    {"role": "user", "content": [
+      {"type": "text", "text": "what is this"},
+      {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "QUJD"}},
+      {"type": "image", "source": {"type": "url", "url": "https://example.com/a.jpg"}}
+    ]},
+    {"role": "assistant", "content": [
+      {"type": "text", "text": "checking"},
+      {"type": "tool_use", "id": "call_1", "name": "weather", "input": {"city": "Jakarta"}},
+      {"type": "tool_use", "id": "call_2", "name": "clock", "input": {}}
+    ]},
+    {"role": "user", "content": [
+      {"type": "tool_result", "tool_use_id": "call_1", "content": [{"type": "text", "text": "31 C"}]},
+      {"type": "tool_result", "tool_use_id": "call_2", "content": [{"type": "text", "text": "10:00"}]},
+      {"type": "text", "text": "thanks"}
+    ]}
+  ],
+  "tools": [
+    {"name": "weather", "description": "Get weather", "strict": true, "input_schema": {"type": "object", "properties": {"city": {"type": "string"}}}},
+    {"name": "clock", "input_schema": {"type": "object"}}
+  ],
+  "tool_choice": {"type": "any", "disable_parallel_tool_use": true},
+  "output_config": {"format": {"type": "json_schema", "schema": {"type": "object"}}}
+}

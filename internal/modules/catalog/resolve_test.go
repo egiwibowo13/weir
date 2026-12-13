@@ -252,8 +252,8 @@ func TestResolve(t *testing.T) {
 	if err != nil || direct.Primary.ProviderModel != "vendor-small" || direct.Timeout != directTimeout || direct.Fallback != nil {
 		t.Errorf("direct %+v, err %v", direct, err)
 	}
-	if _, err := svc.Resolve(ctx, "claude"); err == nil || errors.Is(err, ErrRouteNotFound) {
-		t.Errorf("anthropic before T11: %v", err)
+	if claude, err := svc.Resolve(ctx, "claude"); err != nil || claude.Primary.Adapter.Kind() != providers.KindAnthropic {
+		t.Errorf("anthropic: %v", err)
 	}
 	if _, err := svc.Resolve(ctx, "nope"); !errors.Is(err, ErrRouteNotFound) {
 		t.Errorf("unknown: %v", err)

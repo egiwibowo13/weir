@@ -19,6 +19,7 @@ const (
 	KindOpenAI           = "openai"
 	KindOllama           = "ollama"
 	KindOpenAICompatible = "openai_compatible"
+	KindAnthropic        = "anthropic"
 )
 
 // Provider calls one configured model provider.
@@ -57,6 +58,13 @@ func (e *UpstreamError) Error() string {
 	}
 	return out
 }
+
+// UnsupportedError reports a request that a provider kind cannot express. The
+// reason is fixed text without request content.
+type UnsupportedError struct{ Reason string }
+
+// Error implements error.
+func (e *UnsupportedError) Error() string { return "providers: " + e.Reason }
 
 var identifier = regexp.MustCompile(`^[a-z][a-z0-9_.]{0,63}$`)
 

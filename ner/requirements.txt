@@ -1,0 +1,5 @@
+fastapi==0.168.0
+presidio-analyzer==2.2.366
+spacy==3.8.21
+uvicorn==0.56.0
+xx_ent_wiki_sm @ https://github.com/explosion/spacy-models/releases/download/xx_ent_wiki_sm-3.8.0/xx_ent_wiki_sm-3.8.0-py3-none-any.whl

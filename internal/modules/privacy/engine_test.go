@@ -40,7 +40,7 @@ func TestMerge(t *testing.T) {
 		"invalid dropped":       {[]Span{s("A", -1, 3, 1), s("B", 4, 4, 1), s("C", 2, 99, 1), s("D", 0, 1, .1)}, []string{"D"}},
 	} {
 		var got []string
-		kept, _ := merge(tt.in, 10)
+		kept, _ := merge(tt.in, "abcdefghij")
 		for _, span := range kept {
 			got = append(got, span.Type)
 		}
@@ -210,5 +210,30 @@ func TestScanSecretOverlaps(t *testing.T) {
 		if err != nil || len(got.Texts[0]) != 1 || got.Texts[0][0].Type != want {
 			t.Errorf("%q: %+v %v", text, got.Texts, err)
 		}
+	}
+}
+
+// A name from the NER service that runs into a pattern keeps the rest of it.
+func TestScanFreeTextKeepsUncoveredParts(t *testing.T) {
+	text := "Budi Santoso, 081234567890 (Jakarta)"
+	whole := Span{Type: "PERSON", Start: 0, End: len(text), Score: 0.4}
+	phone := Span{Type: "PHONE", Start: 14, End: 26, Score: 0.75}
+	got, err := NewEngine([]Detector{returns("NER", whole), returns("PHONE", phone)}, time.Second).
+		Scan(context.Background(), []string{text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values []string
+	for _, s := range got.Texts[0] {
+		values = append(values, s.Type+":"+text[s.Start:s.End])
+	}
+	want := []string{"PERSON:Budi Santoso", "PHONE:081234567890", "PERSON:Jakarta"}
+	if !slices.Equal(values, want) {
+		t.Errorf("%q", values)
+	}
+	// Nothing is left of a name that another span covers but for punctuation.
+	kept, _ := merge([]Span{{Type: "PHONE", Start: 1, End: 4, Score: 1}, {Type: "ORG", Start: 0, End: 5, Score: .4}}, "(123)")
+	if len(kept) != 1 {
+		t.Errorf("%+v", kept)
 	}
 }

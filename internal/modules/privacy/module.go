@@ -2,12 +2,14 @@ package privacy
 
 import (
 	"slices"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weirhq/weir/internal/modules/audit"
 	"github.com/weirhq/weir/internal/modules/privacy/detectors"
 	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/weirhq/weir/internal/platform/config"
 	"github.com/weirhq/weir/internal/platform/db"
 )
 
@@ -16,6 +18,7 @@ type Deps struct {
 	DB    *db.DB
 	Clock clock.Clock
 	Audit audit.Writer
+	NER   config.NER
 }
 
 // Module is the privacy module.
@@ -26,7 +29,12 @@ type Module struct {
 
 // New builds the module.
 func New(deps Deps) *Module {
-	return &Module{deps: deps, svc: service{NewEngine(builtin(), defaultTimeout)}}
+	active := builtin()
+	if deps.NER.Enabled {
+		timeout := time.Duration(deps.NER.TimeoutMS) * time.Millisecond
+		active = append(active, detectors.NewNER(deps.NER.URL, timeout))
+	}
+	return &Module{deps: deps, svc: service{NewEngine(active, defaultTimeout)}}
 }
 
 // builtin lists the detectors that ship with Weir.

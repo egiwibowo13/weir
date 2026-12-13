@@ -284,7 +284,7 @@ Catatan untuk agent: harga dan nama model di contoh hanya ilustrasi. Jangan hard
 
 ## 6. Database schema
 
-Satu migrasi awal `0001_init.sql`. Semua tabel memakai `created_at timestamptz not null default now()`.
+Migrasi awal `0001_init.sql`, lalu `0002_catalog_enabled.sql` (kolom `providers.enabled` dan `routes.enabled`, `boolean not null default true`). Semua tabel memakai `created_at timestamptz not null default now()`.
 
 ```sql
 -- enums
@@ -850,6 +850,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 **T06 · Sinkronisasi config ke DB** (P0, T02, T04) · modul `settings`, memanggil service `catalog` dan `policy` (bukan menulis tabel mereka langsung)
 - Saat start: upsert providers, models, routes, policy file, settings dari `weir.yaml` dengan `managed_by_file = true`. Entitas file yang hilang dari config ditandai tidak aktif (bukan dihapus jika masih dirujuk).
 - Buat baris `organization` dan project default jika belum ada.
+- Path `policies.files` relatif terhadap folder `weir.yaml`. Field organisasi hanya ditimpa jika ditulis di file. Posture yang berubah menghapus status verifikasi. File policy yang dihapus dari config menonaktifkan versi yang dipublish dari file.
 - **Test:** start dua kali tidak membuat duplikat; perubahan config ter-update.
 
 **T07 · Admin auth dan setup** (P0, T03, T05) · modul `identity`

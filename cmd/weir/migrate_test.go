@@ -14,7 +14,7 @@ func TestMigrateCommand(t *testing.T) {
 
 	for _, step := range []struct{ action, want string }{
 		{"status", "pending  0001_init.sql"},
-		{"up", "Applied 1 migration(s)"},
+		{"up", "Applied 2 migration(s)"},
 		{"up", "Applied 0 migration(s)"},
 		{"status", "applied  0001_init.sql"},
 	} {

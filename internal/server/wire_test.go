@@ -9,7 +9,7 @@ import (
 )
 
 func TestAdminHandlerWires(t *testing.T) {
-	h := NewAdminHandler(Deps{Clock: clock.System{}})
+	h := Wire(Deps{Clock: clock.System{}}).Admin
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/v1/nothing", nil))
 	if rec.Code != http.StatusNotFound {

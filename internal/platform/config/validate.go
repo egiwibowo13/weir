@@ -12,7 +12,11 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-const masterKeyBytes = 32
+const (
+	masterKeyBytes = 32
+	maxTimeoutMS   = 3_600_000
+	maxRetries     = 10
+)
 
 var (
 	privacyModes   = []string{"monitor", "balanced", "strict"}
@@ -108,8 +112,8 @@ func (cfg *Config) validate() Errors {
 			_, ok = cfg.Models[r.Fallback]
 			c.add(ok, f+".fallback", "refers to an unknown model")
 		}
-		c.add(*r.TimeoutMS > 0, f+".timeout_ms", "must be greater than 0")
-		c.add(*r.MaxRetries >= 0, f+".max_retries", "must not be negative")
+		c.add(*r.TimeoutMS > 0 && *r.TimeoutMS <= maxTimeoutMS, f+".timeout_ms", "must be from 1 to 3600000")
+		c.add(*r.MaxRetries >= 0 && *r.MaxRetries <= maxRetries, f+".max_retries", "must be from 0 to 10")
 	}
 
 	c.add(cfg.Audit.RetentionDays > 0, "audit.retention_days", "must be greater than 0")

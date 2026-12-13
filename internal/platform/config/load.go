@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -51,6 +52,7 @@ func Load(lookup LookupFunc) (*Config, error) {
 	if len(errs) == 0 {
 		cfg.applyEntryDefaults()
 		errs = append(errs, cfg.validate()...)
+		errs = append(errs, cfg.resolvePolicyFiles(filepath.Dir(path))...)
 	}
 	errs = append(errs, loadEnv(lookup, &cfg.Env)...)
 	if len(errs) > 0 {
@@ -110,6 +112,8 @@ func parse(data []byte, lookup LookupFunc, cfg *Config) Errors {
 		}
 		return errs
 	}
+	cfg.set = map[string]bool{}
+	recordKeys(doc.Content[0], "", cfg.set)
 	if err := doc.Decode(cfg); err != nil {
 		var typeErr *yaml.TypeError
 		if !errors.As(err, &typeErr) {
@@ -122,6 +126,33 @@ func parse(data []byte, lookup LookupFunc, cfg *Config) Errors {
 		return errs
 	}
 	return nil
+}
+
+func recordKeys(n *yaml.Node, prefix string, set map[string]bool) {
+	if n.Kind != yaml.MappingNode {
+		return
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		key := prefix + n.Content[i].Value
+		set[key] = true
+		recordKeys(n.Content[i+1], key+".", set)
+	}
+}
+
+// resolvePolicyFiles makes policy paths relative to the directory of weir.yaml
+// and checks that each one is a readable file.
+func (c *Config) resolvePolicyFiles(dir string) Errors {
+	var errs Errors
+	for i, file := range c.Policies.Files {
+		if !filepath.IsAbs(file) {
+			file = filepath.Join(dir, file)
+		}
+		c.Policies.Files[i] = file
+		if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() {
+			errs = append(errs, fmt.Sprintf("policies.files[%d]: cannot read the file", i))
+		}
+	}
+	return errs
 }
 
 // sanitize removes the value that yaml quotes in its error messages.

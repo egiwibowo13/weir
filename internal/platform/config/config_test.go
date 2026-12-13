@@ -176,3 +176,25 @@ func TestLoadWithoutDefaultFile(t *testing.T) {
 		t.Errorf("mode = %q", cfg.Privacy.DefaultMode)
 	}
 }
+
+func TestPolicyFilesAndKeys(t *testing.T) {
+	lookup := environ(t, "organization: { name: Acme }\npolicies: { files: [\"./p.yaml\"] }\n", nil)
+	if _, err := Load(lookup); err == nil || !strings.Contains(err.Error(), "policies.files[0]") {
+		t.Fatalf("missing policy file: %v", err)
+	}
+	path, _ := lookup("WEIR_CONFIG")
+	policy := filepath.Join(filepath.Dir(path), "p.yaml")
+	if err := os.WriteFile(policy, []byte("policy_set: default"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(lookup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Policies.Files[0] != policy {
+		t.Errorf("path = %q, want %q", cfg.Policies.Files[0], policy)
+	}
+	if !cfg.Has("organization.name") || cfg.Has("organization.timezone") || cfg.Has("audit.retention_days") {
+		t.Error("wrong set of keys")
+	}
+}

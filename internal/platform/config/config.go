@@ -32,7 +32,13 @@ type Config struct {
 
 	// Env holds settings that only come from the environment.
 	Env Env `yaml:"-"`
+	// set lists the dotted keys present in the file, for example "organization.name".
+	set map[string]bool
 }
+
+// Has reports whether the file sets the key. Only those keys override values
+// changed in the dashboard.
+func (c *Config) Has(key string) bool { return c.set[key] }
 
 // Env holds the WEIR_* environment variables.
 type Env struct {

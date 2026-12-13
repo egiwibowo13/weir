@@ -80,6 +80,20 @@ func (q *Queries) CreatePolicyVersion(ctx context.Context, arg CreatePolicyVersi
 	return i, err
 }
 
+const ensurePolicySet = `-- name: EnsurePolicySet :exec
+insert into policy_sets (id, name) values ($1, $2) on conflict (name) do nothing
+`
+
+type EnsurePolicySetParams struct {
+	ID   uuid.UUID
+	Name string
+}
+
+func (q *Queries) EnsurePolicySet(ctx context.Context, arg EnsurePolicySetParams) error {
+	_, err := q.db.Exec(ctx, ensurePolicySet, arg.ID, arg.Name)
+	return err
+}
+
 const getActivePolicyVersion = `-- name: GetActivePolicyVersion :one
 select v.id, v.policy_set_id, v.version, v.source_yaml, v.rego_modules, v.note, v.status, v.published_by, v.published_at, v.created_at from policy_sets s join policy_versions v on v.id = s.active_version_id
 where s.name = $1
@@ -119,6 +133,62 @@ func (q *Queries) GetPolicySetByName(ctx context.Context, name string) (PolicySe
 	return i, err
 }
 
+const getPolicyVersion = `-- name: GetPolicyVersion :one
+select id, policy_set_id, version, source_yaml, rego_modules, note, status, published_by, published_at, created_at from policy_versions where id = $1
+`
+
+func (q *Queries) GetPolicyVersion(ctx context.Context, id uuid.UUID) (PolicyVersion, error) {
+	row := q.db.QueryRow(ctx, getPolicyVersion, id)
+	var i PolicyVersion
+	err := row.Scan(
+		&i.ID,
+		&i.PolicySetID,
+		&i.Version,
+		&i.SourceYaml,
+		&i.RegoModules,
+		&i.Note,
+		&i.Status,
+		&i.PublishedBy,
+		&i.PublishedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listFilePublishedSets = `-- name: ListFilePublishedSets :many
+select s.id, s.name, v.id as version_id from policy_sets s
+join policy_versions v on v.id = s.active_version_id
+where v.published_by is null
+for update of s
+`
+
+type ListFilePublishedSetsRow struct {
+	ID        uuid.UUID
+	Name      string
+	VersionID uuid.UUID
+}
+
+// Only publishing from weir.yaml leaves published_by empty.
+func (q *Queries) ListFilePublishedSets(ctx context.Context) ([]ListFilePublishedSetsRow, error) {
+	rows, err := q.db.Query(ctx, listFilePublishedSets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFilePublishedSetsRow
+	for rows.Next() {
+		var i ListFilePublishedSetsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.VersionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPolicyVersions = `-- name: ListPolicyVersions :many
 select id, policy_set_id, version, source_yaml, rego_modules, note, status, published_by, published_at, created_at from policy_versions where policy_set_id = $1 order by version desc
 `
@@ -152,6 +222,42 @@ func (q *Queries) ListPolicyVersions(ctx context.Context, policySetID uuid.UUID)
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockPolicySet = `-- name: LockPolicySet :one
+select id, name, active_version_id, created_at from policy_sets where name = $1 for update
+`
+
+func (q *Queries) LockPolicySet(ctx context.Context, name string) (PolicySet, error) {
+	row := q.db.QueryRow(ctx, lockPolicySet, name)
+	var i PolicySet
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.ActiveVersionID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const nextPolicyVersion = `-- name: NextPolicyVersion :one
+select (coalesce(max(version), 0) + 1)::int from policy_versions where policy_set_id = $1
+`
+
+func (q *Queries) NextPolicyVersion(ctx context.Context, policySetID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, nextPolicyVersion, policySetID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const replacePolicyVersion = `-- name: ReplacePolicyVersion :exec
+update policy_versions set status = 'replaced' where id = $1
+`
+
+func (q *Queries) ReplacePolicyVersion(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, replacePolicyVersion, id)
+	return err
 }
 
 const setActivePolicyVersion = `-- name: SetActivePolicyVersion :exec

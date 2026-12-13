@@ -28,8 +28,16 @@ type Deps struct {
 	Clock  clock.Clock
 }
 
-// NewAdminHandler wires every module and returns the admin API handler.
-func NewAdminHandler(d Deps) http.Handler {
+// App is the wired application.
+type App struct {
+	// Admin serves the admin API.
+	Admin http.Handler
+	// Settings applies weir.yaml at startup.
+	Settings settings.Service
+}
+
+// Wire builds every module.
+func Wire(d Deps) App {
 	auditMod := audit.New(audit.Deps{DB: d.DB, Clock: d.Clock})
 	identityMod := identity.New(identity.Deps{DB: d.DB, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer()})
 	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service()})
@@ -52,5 +60,5 @@ func NewAdminHandler(d Deps) http.Handler {
 		usageMod.Routes(r)
 		reportingMod.Routes(r)
 	})
-	return r
+	return App{Admin: r, Settings: settingsMod.Service()}
 }

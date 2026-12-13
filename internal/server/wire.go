@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 
@@ -43,13 +44,15 @@ type App struct {
 	Apps apps.Service
 	// Gateway serves the data plane under /v1.
 	Gateway *gateway.Gateway
+	// Health checks the providers until its context ends.
+	Health func(context.Context)
 }
 
 // Wire builds every module.
 func Wire(d Deps) App {
 	auditMod := audit.New(audit.Deps{DB: d.DB, Clock: d.Clock})
 	identityMod := identity.New(identity.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Logger: d.Logger})
-	catalogMod := catalog.New(catalog.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer()})
+	catalogMod := catalog.New(catalog.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Logger: d.Logger})
 	privacyMod := privacy.New(privacy.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer()})
 	policyMod := policy.New(policy.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Privacy: privacyMod.Service()})
 	settingsMod := settings.New(settings.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Policy: policyMod.Service()})
@@ -75,6 +78,7 @@ func Wire(d Deps) App {
 	})
 	return App{
 		Admin: r, Settings: settingsMod.Service(), Identity: identityMod.Service(), Apps: appsMod.Service(),
+		Health:  catalogMod.Monitor(usageMod.Service()),
 		Gateway: gateway.New(gateway.Deps{Apps: appsMod.Service(), Catalog: catalogMod.Service(), Logger: d.Logger}),
 	}
 }

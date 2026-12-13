@@ -85,6 +85,22 @@ func (q *Queries) CreateAlert(ctx context.Context, arg CreateAlertParams) error 
 	return err
 }
 
+const hasOpenAlert = `-- name: HasOpenAlert :one
+select exists (select 1 from alerts where kind = $1 and ref_id = $2::uuid and resolved_at is null)
+`
+
+type HasOpenAlertParams struct {
+	Kind  string
+	RefID uuid.UUID
+}
+
+func (q *Queries) HasOpenAlert(ctx context.Context, arg HasOpenAlertParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenAlert, arg.Kind, arg.RefID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listBudgets = `-- name: ListBudgets :many
 select id, scope, scope_id, monthly_limit_usd, reset_day, alert_pct, on_exhaust, email_alerts from budgets order by scope, scope_id
 `
@@ -192,6 +208,16 @@ func (q *Queries) ListOpenAlerts(ctx context.Context) ([]Alert, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAlert = `-- name: LockAlert :exec
+select pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// Serializes opening one alert across instances until the transaction ends.
+func (q *Queries) LockAlert(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockAlert, key)
+	return err
 }
 
 const resolveAlerts = `-- name: ResolveAlerts :exec

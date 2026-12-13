@@ -901,6 +901,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 **T14 · Provider health check** (P0, T12) · modul `catalog`
 - Goroutine per provider setiap 30 detik: panggil `Health`. Status `healthy` (<2 s), `slow` (≥2 s), `down` (gagal 3 kali berturut). Simpan ke DB, buat alert `provider_down` dan resolve saat pulih.
 - **Test:** transisi status dengan mock yang lambat dan mati.
+- Catatan implementasi: timeout satu cek 10 detik (dihitung gagal). Kegagalan 1 dan 2 mempertahankan status sebelumnya. Hitungan gagal ada di memori, jadi setelah restart butuh 3 gagal baru. Provider nonaktif tidak dicek dan alertnya di-resolve. `health` memakai `GET /models`; server OpenAI compatible tanpa endpoint itu akan tampil `down`. Tabel `alerts` milik `usage`: `catalog` mendefinisikan interface `Alerts`, `usage` mengimplementasikan, disambung di `wire.go`.
 
 ### M2 · Privacy engine
 

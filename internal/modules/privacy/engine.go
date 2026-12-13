@@ -7,8 +7,9 @@ import (
 	"time"
 )
 
-// defaultTimeout bounds one detector over all texts of a request. It is
-// generous, as a detector that runs out of time misses its data.
+// defaultTimeout bounds one detector over all texts of a request, and is added
+// again for every MiB of them. It is generous, as a detector that runs out of
+// time misses its data.
 const defaultTimeout = 2 * time.Second
 
 type engine struct {
@@ -16,7 +17,8 @@ type engine struct {
 	timeout   time.Duration
 }
 
-// NewEngine runs the given detectors, each with a time limit.
+// NewEngine runs the given detectors, each with a time limit that grows with
+// the size of the texts.
 func NewEngine(detectors []Detector, timeout time.Duration) Engine {
 	return &engine{detectors: detectors, timeout: timeout}
 }
@@ -28,7 +30,7 @@ type detection struct {
 
 // Scan implements Engine.
 func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
-	limited, cancel := context.WithTimeout(ctx, e.timeout)
+	limited, cancel := context.WithTimeout(ctx, e.limit(texts))
 	defer cancel()
 
 	results := make([]chan detection, len(e.detectors))
@@ -64,6 +66,15 @@ func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
 		out.Texts[t] = merge(out.Texts[t], len(texts[t]))
 	}
 	return out, nil
+}
+
+// limit keeps a large request from going unchecked only because it is large.
+func (e *engine) limit(texts []string) time.Duration {
+	size := 0
+	for _, text := range texts {
+		size += len(text)
+	}
+	return e.timeout * time.Duration(1+size>>20)
 }
 
 // run applies one detector to every text. A panic counts as a failure of that

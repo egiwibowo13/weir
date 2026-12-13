@@ -133,15 +133,21 @@ var tables = map[string]table{
 	},
 }
 
-func TestGlobal(t *testing.T) {
-	all := Global()
+func allDetectors() []Detector { return append(Global(), Indonesia()...) }
+
+func TestDetectors(t *testing.T) {
+	all := allDetectors()
 	if len(all) != len(tables) {
 		t.Fatalf("%d detectors, %d tables", len(all), len(tables))
 	}
 	for _, d := range all {
 		t.Run(d.ID(), func(t *testing.T) {
 			table := tables[d.ID()]
-			if d.Pack() != PackGlobal || len(table.found) < 10 || len(table.none) < 10 {
+			wantPack := PackGlobal
+			if strings.HasPrefix(d.ID(), "ID_") {
+				wantPack = PackIndonesia
+			}
+			if d.Pack() != wantPack || len(table.found) < 10 || len(table.none) < 10 {
 				t.Fatalf("pack %s, %d positive, %d negative", d.Pack(), len(table.found), len(table.none))
 			}
 			scan := func(text string) []string {
@@ -220,7 +226,7 @@ func FuzzDetect(f *testing.F) {
 		}
 	}
 	f.Fuzz(func(t *testing.T, text string) {
-		for _, d := range Global() {
+		for _, d := range allDetectors() {
 			spans, err := d.Detect(context.Background(), text)
 			if err != nil {
 				t.Fatal(err)

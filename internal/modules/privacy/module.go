@@ -24,7 +24,7 @@ type Module struct {
 
 // New builds the module.
 func New(deps Deps) *Module {
-	return &Module{deps: deps, svc: service{NewEngine(detectors.Global(), defaultTimeout)}}
+	return &Module{deps: deps, svc: service{NewEngine(append(detectors.Global(), detectors.Indonesia()...), defaultTimeout)}}
 }
 
 // Service returns the module service.

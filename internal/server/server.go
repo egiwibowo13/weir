@@ -77,17 +77,9 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
 		logger.Warn("no admin yet: open the dashboard and enter this setup token", slog.String("setup_token", token))
 	}
 
-	listenCtx, stopListening := context.WithCancel(ctx)
-	listening := make(chan struct{})
-	go func() {
-		defer close(listening)
-		app.Apps.Listen(listenCtx)
-	}()
-	// Runs before the Redis client closes.
-	defer func() {
-		stopListening()
-		<-listening
-	}()
+	// Both stop before the Redis client and the database close.
+	defer background(ctx, app.Apps.Listen)()
+	defer background(ctx, app.Health)()
 
 	var listenConfig net.ListenConfig
 	dataListener, err := listenConfig.Listen(ctx, "tcp", cfg.Server.DataPlaneAddr)
@@ -109,6 +101,20 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
 		endpoint{newHTTPServer(dataPlaneRouter(logger, registry, database, redis, app.Gateway.Routes), logger), dataListener},
 		endpoint{newHTTPServer(adminRouter(logger, app.Admin), logger), adminListener},
 	)
+}
+
+// background runs a loop and returns a function that stops it and waits.
+func background(ctx context.Context, loop func(context.Context)) (stop func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		loop(ctx)
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
 }
 
 // migrate brings the schema up to date before serving. It first waits for

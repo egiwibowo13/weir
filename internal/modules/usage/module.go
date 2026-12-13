@@ -31,7 +31,7 @@ func New(deps Deps) *Module {
 
 // Service returns the module service.
 func (m *Module) Service() Service {
-	return service{}
+	return service{deps: m.deps}
 }
 
 // Routes registers the admin API routes of the module.

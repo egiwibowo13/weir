@@ -29,6 +29,13 @@ returning *;
 -- name: CreateAlert :exec
 insert into alerts (id, kind, severity, message, ref_type, ref_id) values ($1, $2, $3, $4, $5, $6);
 
+-- name: LockAlert :exec
+-- Serializes opening one alert across instances until the transaction ends.
+select pg_advisory_xact_lock(hashtextextended(sqlc.arg(key)::text, 0));
+
+-- name: HasOpenAlert :one
+select exists (select 1 from alerts where kind = sqlc.arg(kind) and ref_id = sqlc.arg(ref_id)::uuid and resolved_at is null);
+
 -- name: ListOpenAlerts :many
 select * from alerts where resolved_at is null order by created_at desc, id;
 

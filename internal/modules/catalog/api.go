@@ -4,6 +4,8 @@ package catalog
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	"github.com/weirhq/weir/internal/platform/config"
 )
 
@@ -17,6 +19,15 @@ type Service interface {
 	Resolve(ctx context.Context, name string) (*Target, error)
 	// RouteNames lists the routes that can be served.
 	RouteNames(ctx context.Context) ([]string, error)
+}
+
+// Alerts records that something needs the attention of an admin. The usage
+// module implements it.
+type Alerts interface {
+	// OpenAlert does nothing while an alert of the same kind is open for refID.
+	OpenAlert(ctx context.Context, kind, severity, message, refType string, refID uuid.UUID) error
+	// ResolveAlerts closes the open alerts of a kind for refID.
+	ResolveAlerts(ctx context.Context, kind string, refID uuid.UUID) error
 }
 
 // FileCatalog is the catalog declared in weir.yaml, already validated.

@@ -23,7 +23,9 @@ func TestRun(t *testing.T) {
 		{"version", []string{"version"}, 0, "weir dev\n"},
 		{"no args", nil, 2, ""},
 		{"unknown", []string{"nope"}, 2, ""},
-		{"not implemented", []string{"migrate"}, 1, ""},
+		{"not implemented", []string{"admin"}, 1, ""},
+		{"migrate without action", []string{"migrate"}, 2, ""},
+		{"migrate unknown action", []string{"migrate", "down"}, 2, ""},
 		{"check config", []string{"serve", "--check-config"}, 0, "Config OK\n"},
 		{"serve bad flag", []string{"serve", "--nope"}, 2, ""},
 	}

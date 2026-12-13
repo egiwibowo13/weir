@@ -1,6 +1,6 @@
 GOLANGCI_VERSION := v2.16.0
 GOLANGCI := $(CURDIR)/bin/golangci-lint-$(GOLANGCI_VERSION)
-SQLC_VERSION := latest
+SQLC_VERSION := v1.31.1
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMPOSE := docker compose -f deploy/compose/docker-compose.yml
 

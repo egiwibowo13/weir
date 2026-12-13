@@ -188,6 +188,14 @@ func TestApplications(t *testing.T) {
 	if code, _ := dataPlane(e.module, "Bearer "+key.Key); code != 401 {
 		t.Errorf("key of a deleted application: %d", code)
 	}
+
+	// The name of a deleted application is free again, also for a rename.
+	reused := e.newApp(t, "Support")
+	if reused.ID == first.ID || reused.KeyCount != 0 {
+		t.Errorf("reused %+v", reused)
+	}
+	e.call(t, "DELETE", "/applications/"+reused.ID.String(), "", 204, nil)
+	e.call(t, "PATCH", "/applications/"+second.ID.String(), `{"name":"Support"}`, 200, nil)
 }
 
 func TestKeys(t *testing.T) {

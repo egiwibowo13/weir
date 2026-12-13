@@ -284,7 +284,7 @@ Catatan untuk agent: harga dan nama model di contoh hanya ilustrasi. Jangan hard
 
 ## 6. Database schema
 
-Migrasi awal `0001_init.sql`, lalu `0002_catalog_enabled.sql` (kolom `providers.enabled` dan `routes.enabled`, `boolean not null default true`). Semua tabel memakai `created_at timestamptz not null default now()`.
+Migrasi awal `0001_init.sql`, lalu `0002_catalog_enabled.sql` (kolom `providers.enabled` dan `routes.enabled`, `boolean not null default true`) dan `0003_app_name_reuse.sql` (unik `applications (project_id, name)` hanya untuk yang belum dihapus). Semua tabel memakai `created_at timestamptz not null default now()`.
 
 ```sql
 -- enums
@@ -866,7 +866,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - Verifikasi key di middleware data plane dengan cache in memory 30 detik. Saat revoke, publish `key_revoked` ke Redis supaya semua instance menghapus cache saat itu juga (8.7).
 - Admin endpoint applications + keys (create, list, revoke), `last_used_at` di-update maksimal sekali per menit.
 - Secret tokenisasi per aplikasi dibuat saat aplikasi dibuat, terenkripsi.
-- Detail: `kind` = `live|test`, `expires_at` opsional (RFC 3339). Daftar memakai cursor berurut waktu buat. Hapus aplikasi = soft delete + revoke semua key; namanya tetap terpakai. Perubahan aplikasi juga mengirim `key_revoked` per key untuk membuang cache. `apps` mendapat project default lewat interface `apps.Projects` yang diimplementasi `settings`.
+- Detail: `kind` = `live|test`, `expires_at` opsional (RFC 3339). Daftar memakai cursor berurut waktu buat. Hapus aplikasi = soft delete + revoke semua key; namanya bisa dipakai lagi. Perubahan aplikasi juga mengirim `key_revoked` per key untuk membuang cache. `apps` mendapat project default lewat interface `apps.Projects` yang diimplementasi `settings`.
 - **Test:** key revoked dan expired ditolak 401, key hanya dikembalikan sekali di respons create.
 
 **T09 · OpenAPI spec** (P0, T07)
@@ -996,6 +996,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 - Filter, paginasi cursor, export CSV, banner integritas (P1 isi, P0 tampilkan "Not checked yet").
 
 **T36 · Usage, Settings, Admins** (P0, T27, T28) · desain `Usage.dc.html`, `Settings.dc.html`, `Admins.dc.html`
+- Termasuk backend modul `identity` untuk `GET /admins`, undangan (buat, batal, terima), dan hapus admin (7.3). Kontraknya sudah ditulis di T09.
 - Usage P0 tanpa kolom budget dan biaya (muncul setelah T40). Script `lint:copy` final.
 
 ### M5 · Lengkapi MVP (P1)

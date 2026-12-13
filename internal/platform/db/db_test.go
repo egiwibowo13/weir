@@ -32,14 +32,14 @@ func TestMigrateAndTransactions(t *testing.T) {
 
 	for round := range 2 {
 		applied, err := d.MigrateUp(ctx)
-		if err != nil || applied != 2 {
+		if err != nil || applied != 3 {
 			t.Fatalf("round %d up: applied %d, err %v", round, applied, err)
 		}
 		if n := countTables(t, d); n != wantTables {
 			t.Fatalf("round %d: %d tables, want %d", round, n, wantTables)
 		}
 		statuses, err := d.MigrationStatus(ctx)
-		if err != nil || len(statuses) != 2 || !statuses[1].Applied {
+		if err != nil || len(statuses) != 3 || !statuses[2].Applied {
 			t.Fatalf("round %d status: %+v, err %v", round, statuses, err)
 		}
 		if round == 0 {

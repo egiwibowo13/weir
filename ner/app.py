@@ -27,10 +27,11 @@ TYPES = {"PERSON": "PERSON", "ORGANIZATION": "ORG", "LOCATION": "ADDRESS"}
 # can be a name, such as "kasih", must stay out of this list.
 FILLER = frozenset(
     """halo hai hello hi nama saya kami tolong mohon dibantu minta mau cek klaim atas dengan untuk
-    dan yang di ke dari ya baik selamat pagi siang sore malam pak bu bapak ibu kak mbak mas
+    dan yang di ke dari ya baik pak bu bapak ibu kak mbak mas
     no nomor terimakasih""".split()
 )
-PHRASES = ("terima kasih",)
+# Dropped only as a whole: "Selamat" alone is a common given name.
+PHRASES = ("terima kasih", "selamat pagi", "selamat siang", "selamat sore", "selamat malam")
 STREET = re.compile(r"(?i)^(jalan|jln|jl|gang|gg|komplek|kompleks|perumahan)\b")
 WORD = re.compile(r"\S+")
 

@@ -53,14 +53,16 @@ func findPhones(text string) []match {
 	var out []match
 	for _, pattern := range phonePatterns {
 		var found []match
-		for _, m := range pattern.FindAllStringIndex(text, -1) {
-			if gluedBefore(text, m[0]) {
-				continue
+		scan(text, pattern, func(start, end int) (int, bool) {
+			if gluedBefore(text, start) {
+				return 0, false
 			}
-			if end, ok := longestValid(text, m[0], m[1], validPhone); ok {
-				found = append(found, match{m[0], end, scorePhone})
+			end, ok := longestValid(text, start, end, validPhone)
+			if ok {
+				found = append(found, match{start, end, scorePhone})
 			}
-		}
+			return end, ok
+		})
 		out = addApart(out, found) // an earlier pattern wins
 	}
 	return out

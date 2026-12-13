@@ -19,9 +19,11 @@ type ScanResult struct {
 	// Texts holds, for every scanned text, its spans in text order and without
 	// overlaps.
 	Texts [][]Span
-	// Nested holds, per text, what was found inside a longer span of Texts, such
-	// as a secret inside a URL. Classification and policy count these too;
-	// tokenizing or masking the span in Texts already covers them.
+	// Nested holds, per text, what lost to a span of Texts of another type: a
+	// secret inside a URL, a second reading of the same number, or a span that
+	// only partly overlaps one. Classification and policy count these too.
+	// Tokenizing or masking Texts already covers every byte of them, possibly in
+	// several pieces.
 	Nested [][]Span
 	// Failed lists the detectors that did not finish. Their data may be missing
 	// from Texts, so the caller applies the fail open or fail closed rule of

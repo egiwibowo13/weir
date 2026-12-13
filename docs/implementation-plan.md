@@ -1051,7 +1051,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 
 ```
 M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x] T09
-M1  [ ] T10 [ ] T11 [ ] T12 [ ] T13 [ ] T14
+M1  [x] T10 [ ] T11 [ ] T12 [ ] T13 [ ] T14
 M2  [ ] T15 [ ] T16 [ ] T17 [ ] T18 [ ] T19 [ ] T20 [ ] T21 [ ] T22
 M3  [ ] T23 [ ] T24 [ ] T25 [ ] T26 [ ] T27
 M4  [ ] T28 [ ] T29 [ ] T30 [ ] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36

@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/weirhq/weir/internal/platform/config"
 	"github.com/weirhq/weir/internal/platform/db"
+	"github.com/weirhq/weir/internal/server"
 )
 
 // version is set at build time with -ldflags.
@@ -50,7 +53,8 @@ func serve(args []string, env config.LookupFunc, stdout, stderr io.Writer) int {
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
-	if _, err := config.Load(env); err != nil {
+	cfg, err := config.Load(env)
+	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
@@ -58,8 +62,13 @@ func serve(args []string, env config.LookupFunc, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "Config OK")
 		return 0
 	}
-	fmt.Fprintln(stderr, "weir serve: not implemented yet")
-	return 1
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := server.Run(ctx, cfg, stderr); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
 }
 
 // migrate only needs the database, so it does not load the full configuration.

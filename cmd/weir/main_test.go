@@ -6,6 +6,14 @@ import (
 )
 
 func TestRun(t *testing.T) {
+	env := func(name string) (string, bool) {
+		v, ok := map[string]string{
+			"WEIR_DATABASE_URL": "postgres://db/weir",
+			"WEIR_REDIS_URL":    "redis://redis:6379/0",
+			"WEIR_MASTER_KEY":   "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		}[name]
+		return v, ok
+	}
 	tests := []struct {
 		name string
 		args []string
@@ -15,12 +23,14 @@ func TestRun(t *testing.T) {
 		{"version", []string{"version"}, 0, "weir dev\n"},
 		{"no args", nil, 2, ""},
 		{"unknown", []string{"nope"}, 2, ""},
-		{"not implemented", []string{"serve"}, 1, ""},
+		{"not implemented", []string{"migrate"}, 1, ""},
+		{"check config", []string{"serve", "--check-config"}, 0, "Config OK\n"},
+		{"serve bad flag", []string{"serve", "--nope"}, 2, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out, errOut strings.Builder
-			if code := run(tt.args, &out, &errOut); code != tt.code {
+			if code := run(tt.args, env, &out, &errOut); code != tt.code {
 				t.Errorf("code = %d, want %d", code, tt.code)
 			}
 			if out.String() != tt.out {

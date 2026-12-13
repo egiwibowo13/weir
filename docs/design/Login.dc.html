@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in to Weir</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D; background: #F6F7F9">
+<section aria-label="About Weir" style="flex: 1 1 420px; background: #0F1B2D; color: #C9D2DF; padding: 56px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 48px">
+<div style="display: flex; align-items: center; gap: 12px">
+<svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" stroke="#5FC4C0" stroke-width="2"></rect><path d="M6 11c3 0 3 3 6 3s3-3 6-3 3 3 4 3" stroke="#5FC4C0" stroke-width="2" stroke-linecap="round"></path><path d="M6 17c3 0 3 3 6 3s3-3 6-3 3 3 4 3" stroke="#C9D2DF" stroke-width="2" stroke-linecap="round"></path></svg>
+<span style="font-size: 22px; font-weight: 600; color: #FFFFFF">Weir</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 20px; max-width: 460px">
+<h1 style="margin: 0; font-size: 40px; line-height: 1.15; font-weight: 600; color: #FFFFFF">Let AI in. Keep your data in check.</h1>
+<p style="margin: 0; font-size: 16px; line-height: 1.6">Weir sits between your apps and every AI model. It controls what goes in, where it is processed, and keeps proof of every decision.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 13px; color: #9AA7B8">
+<span>Open source, Apache 2.0</span>
+<span>Self hosted</span>
+<span>OpenAI compatible</span>
+</div>
+</section>
+
+<section aria-labelledby="signin" style="flex: 1 1 420px; display: flex; align-items: center; justify-content: center; padding: 48px 24px; box-sizing: border-box">
+<form style="width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h2 id="signin" style="margin: 0; font-size: 26px; font-weight: 600">Sign in</h2>
+<p style="margin: 0; font-size: 14px; color: #5B6576">Use the admin account for this Weir server</p>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Email
+<input type="email" placeholder="you@company.com" style="height: 44px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Password
+<input type="password" style="height: 44px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF">
+</label>
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; justify-content: center; height: 44px; border-radius: 8px; background: #0B6E6E; color: #FFFFFF; text-decoration: none; font-size: 15px; font-weight: 500">Sign in</a>
+<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid #E3E6EB; font-size: 13px; color: #5B6576">
+<span>First time on this server? <a href="Setup.dc.html" style="font-weight: 500">Set up Weir</a></span>
+<span>Forgot your password? Ask another admin, or reset it with <code style="font-family: 'IBM Plex Mono', monospace; color: #0F1B2D">weir admin reset</code></span>
+</div>
+</form>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

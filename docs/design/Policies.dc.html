@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir policies</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="policies" hint-size="100%,900px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 36px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Policies</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">Rules that decide what each request may send, and where</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<span style="font-size: 13px; color: #5B6576">Policy set <strong style="color: #0F1B2D; font-weight: 600">default</strong> · version 3 · <a href="PolicyVersions.dc.html" style="font-weight: 500">Version history</a></span>
+<a href="PublishPolicy.dc.html" style="display: inline-flex; align-items: center; text-decoration: none; height: 40px; padding: 0 16px; border-radius: 8px; background: #0B6E6E; color: #FFFFFF; font-size: 14px; font-weight: 500">Publish version 4</a>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-labelledby="list" style="flex: 1 1 240px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<h2 id="list" style="margin: 0 0 4px; font-size: 14px; font-weight: 600">Rules, in priority order</h2>
+<button type="button" style="text-align: left; border: 1px solid #B9DCD9; background: #F2F8F7; border-radius: 8px; padding: 10px 12px; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 600; font-family: 'IBM Plex Mono', monospace">block_secrets</span>
+<span style="font-size: 12px; color: #B42318">Block</span>
+</button>
+<button type="button" style="text-align: left; border: 1px solid #E3E6EB; background: #FFFFFF; border-radius: 8px; padding: 10px 12px; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 600; font-family: 'IBM Plex Mono', monospace">restricted_stays_local</span>
+<span style="font-size: 12px; color: #1E4FD8">Keep local</span>
+</button>
+<button type="button" style="text-align: left; border: 1px solid #E3E6EB; background: #FFFFFF; border-radius: 8px; padding: 10px 12px; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 600; font-family: 'IBM Plex Mono', monospace">confidential_only_to_zdr</span>
+<span style="font-size: 12px; color: #0B6E6E">Mask, reversible</span>
+</button>
+<a href="AddRule.dc.html" style="display: block; text-align: left; border: 1px dashed #C9D2DF; background: #FFFFFF; border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #0B6E6E; font-weight: 500; text-decoration: none">Add rule</a>
+</section>
+
+<section aria-labelledby="edit" style="flex: 2 1 380px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<h2 id="edit" style="margin: 0; font-size: 16px; font-weight: 600; font-family: 'IBM Plex Mono', monospace">block_secrets</h2>
+<div role="group" aria-label="Editor view" style="display: flex; gap: 4px; padding: 4px; background: #F1F3F6; border-radius: 10px">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2">
+<button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="height: 32px; padding: 0 14px; border: none; border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer; background: {{ t.bg }}; color: {{ t.color }}; font-weight: {{ t.weight }}">{{ t.label }}</button>
+</sc-for>
+</div>
+</div>
+
+<sc-if value="{{ visual }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; color: #5B6576; text-transform: uppercase; letter-spacing: 0.8px">When the request contains</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="font-size: 13px; padding: 6px 10px; border-radius: 8px; background: #F1F3F6">API key or secret</span>
+<span style="font-size: 13px; padding: 6px 10px; border-radius: 8px; background: #F1F3F6">Private key</span>
+<button type="button" style="font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px dashed #C9D2DF; background: #FFFFFF; color: #0B6E6E; cursor: pointer">Add detector</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; color: #5B6576; text-transform: uppercase; letter-spacing: 0.8px">Applies to</span>
+<span style="font-size: 14px">All applications, any provider</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="act" style="font-size: 12px; font-weight: 600; color: #5B6576; text-transform: uppercase; letter-spacing: 0.8px">Then</label>
+<select id="act" style="height: 40px; max-width: 280px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px">
+<option>Block the request</option>
+<option>Keep it on a local model</option>
+<option>Mask, reversible</option>
+<option>Mask, permanent</option>
+<option>Allow and log</option>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="msg" style="font-size: 12px; font-weight: 600; color: #5B6576; text-transform: uppercase; letter-spacing: 0.8px">Message to the app</label>
+<input id="msg" type="text" value="Request contains credentials" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px">
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ yaml }}" hint-placeholder-val="{{ false }}">
+<pre style="margin: 0; padding: 16px; background: #0F1B2D; color: #D7E0EC; border-radius: 10px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre">policy: block_secrets
+when:
+  detection: [SECRET_API_KEY, PRIVATE_KEY]
+then:
+  action: block
+  message: "Request contains credentials"</pre>
+</sc-if>
+</section>
+
+<section aria-labelledby="sim" style="flex: 2 1 380px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="sim" style="margin: 0; font-size: 16px; font-weight: 600">Try it</h2>
+<p style="margin: 0; font-size: 13px; color: #5B6576">Paste sample text to see what Weir would do. Nothing is sent to a model.</p>
+</div>
+<div role="group" aria-label="Sample" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{ samples }}" as="s" hint-placeholder-count="2">
+<button type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.pressed }}" style="height: 32px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer; border: 1px solid {{ s.border }}; background: {{ s.bg }}; color: {{ s.color }}">{{ s.label }}</button>
+</sc-for>
+</div>
+<label for="sample" style="font-size: 13px; font-weight: 500">Sample prompt</label>
+<sc-if value="{{ isConf }}" hint-placeholder-val="{{ true }}">
+<textarea id="sample" rows="3" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 13px; line-height: 1.5; resize: vertical">Hi, I am Rina Wulandari, email rina@contoh.co.id, phone 0812 3456 7890. Please summarize my ticket.</textarea>
+</sc-if>
+<sc-if value="{{ isRestr }}" hint-placeholder-val="{{ false }}">
+<textarea id="sample" rows="3" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 13px; line-height: 1.5; resize: vertical">Hi, I am Rina Wulandari, NIK 3174051289010003, email rina@contoh.co.id. Please summarize my insurance claim.</textarea>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<label for="app" style="font-size: 13px; color: #5B6576">As app</label>
+<select id="app" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px">
+<option>Support Copilot</option>
+<option>Claims Assistant</option>
+</select>
+<button type="button" onClick="{{ run }}" style="height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #0F1B2D; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Run test</button>
+</div>
+<sc-if value="{{ showConf }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid #EEF0F3; padding-top: 14px">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5B6576">Data class</span><span style="font-weight: 600; color: #9A4B00">Confidential</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5B6576">Decision</span><span style="font-weight: 600; color: #0B6E6E">Mask, reversible</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5B6576">Matched rule</span><span style="font-weight: 500; font-family: 'IBM Plex Mono', monospace">confidential_only_to_zdr</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; font-weight: 600; color: #5B6576; text-transform: uppercase; letter-spacing: 0.8px">What Claude Sonnet 5.5 receives</span>
+<div style="padding: 12px; border-radius: 8px; background: #F6F7F9; font-size: 13px; line-height: 1.7">Hi, I am <mark style="background: #E3F2F1; color: #084F4F; padding: 1px 4px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px">PERSON_7f3a</mark>, email <mark style="background: #E3F2F1; color: #084F4F; padding: 1px 4px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px">EMAIL_2c91</mark>, phone <mark style="background: #E3F2F1; color: #084F4F; padding: 1px 4px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 12px">PHONE_b40e</mark>. Please summarize my ticket.</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #3A4555; line-height: 1.55">The real values are put back into the answer before your app sees it. The same value always gets the same token, so longer chats stay consistent.</p>
+</div>
+</sc-if>
+<sc-if value="{{ showRestr }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid #EEF0F3; padding-top: 14px">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5B6576">Data class</span><span style="font-weight: 600; color: #B42318">Restricted</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5B6576">Decision</span><span style="font-weight: 600; color: #1E4FD8">Keep local</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5B6576">Matched rule</span><span style="font-weight: 500; font-family: 'IBM Plex Mono', monospace">restricted_stays_local</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; font-weight: 600; color: #5B6576; text-transform: uppercase; letter-spacing: 0.8px">What Llama 3.3 70B, local, receives</span>
+<div style="padding: 12px; border-radius: 8px; background: #F6F7F9; font-size: 13px; line-height: 1.7">The original text, unchanged. It never leaves your server.</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #3A4555; line-height: 1.55">Name, NIK and email together count as Restricted, so no cloud model is used.</p>
+</div>
+</sc-if>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'visual', sample: 'conf', ran: 'conf' }; }
+  renderVals() {
+    const list = [['visual', 'Visual'], ['yaml', 'YAML']];
+    const samples = [['conf', 'Contact details'], ['restr', 'With NIK']];
+    return {
+      visual: this.state.tab === 'visual',
+      yaml: this.state.tab === 'yaml',
+      isConf: this.state.sample === 'conf',
+      isRestr: this.state.sample === 'restr',
+      showConf: this.state.ran === 'conf',
+      showRestr: this.state.ran === 'restr',
+      run: () => this.setState({ ran: this.state.sample }),
+      samples: samples.map(([id, label]) => {
+        const on = this.state.sample === id;
+        return { label, pressed: on ? 'true' : 'false', bg: on ? '#0F1B2D' : '#FFFFFF', color: on ? '#FFFFFF' : '#3A4555', border: on ? '#0F1B2D' : '#D5DAE1', pick: () => this.setState({ sample: id, ran: null }) };
+      }),
+      tabs: list.map(([id, label]) => {
+        const on = this.state.tab === id;
+        return { label, pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', color: on ? '#0F1B2D' : '#5B6576', weight: on ? 600 : 400, pick: () => this.setState({ tab: id }) };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

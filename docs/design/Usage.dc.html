@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir usage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t tbody th{background:#FFFFFF;color:#0F1B2D}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="usage" hint-size="100%,900px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 36px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Usage</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">Requests, tokens and cost for every API key</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #5B6576">Application
+<select style="height: 40px; min-width: 170px; padding: 0 10px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; color: #0F1B2D"><option>All applications</option><option>Support Copilot</option><option>Claims Assistant</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #5B6576">Range
+<select style="height: 40px; min-width: 140px; padding: 0 10px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; color: #0F1B2D"><option>Last 30 days</option><option>Last 7 days</option><option>Today</option></select>
+</label>
+<button type="button" style="height: 40px; padding: 0 14px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Export CSV</button>
+</div>
+</header>
+
+<section aria-label="Totals" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B6576">Requests</span>
+<span style="font-size: 28px; font-weight: 600">1.21M</span>
+<span style="font-size: 12px; color: #5B6576">Across 10 keys</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B6576">Input tokens</span>
+<span style="font-size: 28px; font-weight: 600">842M</span>
+<span style="font-size: 12px; color: #5B6576">After masking</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B6576">Output tokens</span>
+<span style="font-size: 28px; font-weight: 600">196M</span>
+<span style="font-size: 12px; color: #5B6576">Including local models</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B6576">Estimated cost</span>
+<span style="font-size: 28px; font-weight: 600">$4,812</span>
+<span style="font-size: 12px; color: #5B6576">Local models count as $0</span>
+</div>
+</section>
+
+<section aria-labelledby="bykey" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<h2 id="bykey" style="margin: 0; font-size: 16px; font-weight: 600">By API key</h2>
+<span style="font-size: 12px; color: #5B6576">Select a key to see its details</span>
+</div>
+<div style="overflow-x: auto; border: 1px solid #E3E6EB; border-radius: 10px">
+<table class="t" style="min-width: 980px">
+<thead><tr><th scope="col" style="width: 20%">Key</th><th scope="col" style="width: 16%">Application</th><th scope="col" style="width: 12%">Requests</th><th scope="col" style="width: 12%">Tokens in</th><th scope="col" style="width: 12%">Tokens out</th><th scope="col" style="width: 16%">Cost and budget</th><th scope="col" style="width: 12%">Last used</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 400; border-bottom: 1px solid #EEF0F3; background: #F2F8F7"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Production</span><span style="font-size: 12px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">wr_live_••••3f9a</span></div></th><td style="background: #F2F8F7">Support Copilot</td><td style="background: #F2F8F7; font-family: 'IBM Plex Mono', monospace">512,840</td><td style="background: #F2F8F7; font-family: 'IBM Plex Mono', monospace">361M</td><td style="background: #F2F8F7; font-family: 'IBM Plex Mono', monospace">88M</td><td style="background: #F2F8F7"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-family: 'IBM Plex Mono', monospace">$2,140 of $3,000</span><div style="height: 6px; background: #E3E6EB; border-radius: 3px"><div style="height: 6px; width: 71%; background: #0B6E6E; border-radius: 3px"></div></div></div></td><td style="background: #F2F8F7">2 min ago</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 400; border-bottom: 1px solid #EEF0F3"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Claims prod</span><span style="font-size: 12px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">wr_live_••••a51e</span></div></th><td>Claims Assistant</td><td style="font-family: 'IBM Plex Mono', monospace">274,109</td><td style="font-family: 'IBM Plex Mono', monospace">198M</td><td style="font-family: 'IBM Plex Mono', monospace">47M</td><td><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-family: 'IBM Plex Mono', monospace">$310, no budget</span><span style="font-size: 12px; color: #1E4FD8">82% on local models</span></div></td><td>1 min ago</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 400; border-bottom: 1px solid #EEF0F3"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Search service</span><span style="font-size: 12px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">wr_live_••••77b0</span></div></th><td>Internal Search</td><td style="font-family: 'IBM Plex Mono', monospace">301,522</td><td style="font-family: 'IBM Plex Mono', monospace">164M</td><td style="font-family: 'IBM Plex Mono', monospace">29M</td><td><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-family: 'IBM Plex Mono', monospace">$980 of $1,000</span><div style="height: 6px; background: #E3E6EB; border-radius: 3px"><div style="height: 6px; width: 98%; background: #B42318; border-radius: 3px"></div></div></div></td><td>Just now</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 400; border-bottom: 1px solid #EEF0F3"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Batch jobs</span><span style="font-size: 12px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">wr_live_••••c07d</span></div></th><td>Support Copilot</td><td style="font-family: 'IBM Plex Mono', monospace">88,410</td><td style="font-family: 'IBM Plex Mono', monospace">97M</td><td style="font-family: 'IBM Plex Mono', monospace">25M</td><td><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-family: 'IBM Plex Mono', monospace">$1,190 of $2,000</span><div style="height: 6px; background: #E3E6EB; border-radius: 3px"><div style="height: 6px; width: 60%; background: #0B6E6E; border-radius: 3px"></div></div></div></td><td>Yesterday</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 400; border-bottom: 1px solid #EEF0F3"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Laptop, Andi</span><span style="font-size: 12px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">wr_test_••••19fd</span></div></th><td>Dev Assistant</td><td style="font-family: 'IBM Plex Mono', monospace">31,204</td><td style="font-family: 'IBM Plex Mono', monospace">22M</td><td style="font-family: 'IBM Plex Mono', monospace">7M</td><td><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-family: 'IBM Plex Mono', monospace">$192 of $500</span><div style="height: 6px; background: #E3E6EB; border-radius: 3px"><div style="height: 6px; width: 38%; background: #0B6E6E; border-radius: 3px"></div></div></div></td><td>3 h ago</td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin: 0; font-size: 12px; color: #5B6576">Search service will reach its budget soon. Weir sends an alert at 80% and blocks new requests at 100%.</p>
+</section>
+
+<section aria-labelledby="keydetail" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="keydetail" style="margin: 0; font-size: 18px; font-weight: 600">Production <span style="font-size: 13px; font-weight: 400; color: #5B6576; font-family: 'IBM Plex Mono', monospace">wr_live_••••3f9a</span></h2>
+<span style="font-size: 13px; color: #5B6576">Support Copilot · created 2 Dec 2026 · rate limit 600 per minute</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a href="SetBudget.dc.html" style="display: inline-flex; align-items: center; text-decoration: none; height: 40px; padding: 0 14px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; color: #0F1B2D; font-size: 13px">Set budget</a>
+<a href="RevokeKey.dc.html" style="display: inline-flex; align-items: center; text-decoration: none; height: 40px; padding: 0 14px; border: 1px solid #F1C7C2; border-radius: 8px; background: #FFFFFF; color: #B42318; font-size: 13px">Revoke key</a>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<div style="flex: 2 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center">
+<h3 style="margin: 0; font-size: 14px; font-weight: 600">Requests per day</h3>
+<div role="group" aria-label="Metric" style="display: flex; gap: 4px; padding: 4px; background: #F1F3F6; border-radius: 10px">
+<sc-for list="{{ metrics }}" as="m" hint-placeholder-count="3">
+<button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.pressed }}" style="height: 30px; padding: 0 12px; border: none; border-radius: 8px; font: inherit; font-size: 12px; cursor: pointer; background: {{ m.bg }}; color: {{ m.color }}; font-weight: {{ m.weight }}">{{ m.label }}</button>
+</sc-for>
+</div>
+</div>
+<div role="img" aria-label="{{ chartLabel }}" style="display: flex; align-items: flex-end; gap: 5px; height: 160px; border-bottom: 1px solid #E3E6EB; padding-bottom: 2px">
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="30">
+<div style="flex: 1 1 0; height: {{ d.h }}; background: {{ d.color }}; border-radius: 3px 3px 0 0"></div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">
+<span>14 Nov</span><span>24 Nov</span><span>4 Dec</span><span>Today</span>
+</div>
+</div>
+
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px; font-weight: 600">Where this key's traffic went</h3>
+<div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px">
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>Claude Sonnet 5.5</span><span style="font-family: 'IBM Plex Mono', monospace; color: #5B6576">79%</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>Claude Haiku 5.5 (fallback)</span><span style="font-family: 'IBM Plex Mono', monospace; color: #5B6576">3%</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>Llama 3.3 70B, local</span><span style="font-family: 'IBM Plex Mono', monospace; color: #5B6576">18%</span></div>
+</div>
+<div style="border-top: 1px solid #EEF0F3; padding-top: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 13px">
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>Masked requests</span><span style="font-family: 'IBM Plex Mono', monospace; color: #0B6E6E">92,311</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>Blocked requests</span><span style="font-family: 'IBM Plex Mono', monospace; color: #B42318">214</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span>Rate limited</span><span style="font-family: 'IBM Plex Mono', monospace; color: #5B6576">38</span></div>
+</div>
+<a href="Activity.dc.html" style="font-size: 13px; font-weight: 500">See this key in Activity</a>
+</div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { metric: 'requests' }; }
+  renderVals() {
+    const base = [12,13,12,14,9,7,15,16,17,16,18,10,8,17,18,19,18,20,11,9,19,20,21,20,22,12,10,21,22,17];
+    const scale = { requests: 1, tokens: 1.1, cost: 0.95 }[this.state.metric];
+    const color = { requests: '#0B6E6E', tokens: '#1E4FD8', cost: '#0F1B2D' }[this.state.metric];
+    const max = 22 * 1.1;
+    const list = [['requests', 'Requests'], ['tokens', 'Tokens'], ['cost', 'Cost']];
+    return {
+      chartLabel: 'Daily ' + this.state.metric + ' for the last 30 days, lower on weekends and rising over time',
+      days: base.map((v, i) => ({ h: Math.round((v * scale * (1 + (i % 3) * 0.02)) / max * 150) + 'px', color })),
+      metrics: list.map(([id, label]) => {
+        const on = this.state.metric === id;
+        return { label, pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', color: on ? '#0F1B2D' : '#5B6576', weight: on ? 600 : 400, pick: () => this.setState({ metric: id }) };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

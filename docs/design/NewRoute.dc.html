@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir new route</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="routes" hint-size="100%,900px"></dc-import>
+</div>
+<main aria-hidden="true" style="flex: 999 1 560px; min-width: 0; padding: 28px 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Routes</h1>
+<div style="height: 240px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px"></div>
+<div style="height: 340px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px"></div>
+</main>
+<div style="position: absolute; inset: 0; background: rgba(15, 27, 45, 0.55); display: flex; align-items: flex-start; justify-content: center; padding: 80px 16px; box-sizing: border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="f3" style="background: #FFFFFF; border-radius: 16px; box-shadow: 0 24px 60px rgba(15, 27, 45, 0.25); padding: 28px; width: 100%; max-width: 600px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h2 id="f3" style="margin: 0; font-size: 20px; font-weight: 600">New route</h2><a href="Routes.dc.html" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; border: 1px solid #E3E6EB"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="#3A4555" stroke-width="1.6" stroke-linecap="round"></path></svg></a></div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Route name
+<input type="text" value="chat_reasoning" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 400">
+<span style="font-size: 12px; font-weight: 400; color: #5B6576">Apps send this as the model name</span>
+</label>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Primary model
+<select style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 400"><option>Claude Sonnet 5.5</option><option>GPT 5.5 mini</option><option>Llama 3.3 70B</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Fallback
+<select style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 400"><option>Claude Haiku 5.5</option><option>None</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Timeout
+<input type="text" value="60 s" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Retries
+<input type="text" value="2" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400">
+</label>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 10px">
+<a href="Routes.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border: 1px solid #D5DAE1; border-radius: 8px; color: #0F1B2D; text-decoration: none; font-size: 14px">Cancel</a>
+<a href="Routes.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; background: #0B6E6E; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 500">Create route</a>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

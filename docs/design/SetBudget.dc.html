@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir set budget</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t tbody th{background:#FFFFFF;color:#0F1B2D}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="usage" hint-size="100%,900px"></dc-import>
+</div>
+<main aria-hidden="true" style="flex: 999 1 560px; min-width: 0; padding: 28px 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Usage</h1>
+<div style="height: 240px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px"></div>
+<div style="height: 340px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px"></div>
+</main>
+<div style="position: absolute; inset: 0; background: rgba(15, 27, 45, 0.55); display: flex; align-items: flex-start; justify-content: center; padding: 80px 16px; box-sizing: border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="dlg" style="width: 100%; max-width: 560px; background: #FFFFFF; border-radius: 16px; box-shadow: 0 24px 60px rgba(15, 27, 45, 0.25); padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px"><div style="display: flex; flex-direction: column; gap: 4px"><h2 id="dlg" style="margin: 0; font-size: 20px; font-weight: 600">Set budget</h2><span style="font-size: 13px; color: #5B6576">Production · wr_live_••••3f9a</span></div><a href="Usage.dc.html" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; border: 1px solid #E3E6EB; flex: none"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="#3A4555" stroke-width="1.6" stroke-linecap="round"></path></svg></a></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Monthly budget
+<input type="text" value="$3,000" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Resets on
+<select style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF"><option>Day 1 of each month</option><option>Day 15 of each month</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Alert me at
+<select style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF"><option>80% of budget</option><option>50% of budget</option><option>90% of budget</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">When the budget runs out
+<select style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF"><option>Block new requests</option><option>Alert only</option><option>Switch to local models</option></select>
+</label>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 10px; background: #F6F7F9; font-size: 13px">
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #5B6576">Spent this month</span><span style="font-family: 'IBM Plex Mono', monospace">$2,140</span></div>
+<div style="height: 6px; background: #E3E6EB; border-radius: 3px"><div style="height: 6px; width: 71%; background: #0B6E6E; border-radius: 3px"></div></div>
+<span style="color: #5B6576">At this pace you will reach about $2,980 by the end of December.</span>
+</div>
+<label style="display: flex; align-items: center; gap: 10px; font-size: 13px"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #0B6E6E">Email admins when the alert triggers</label>
+<div style="display: flex; justify-content: flex-end; gap: 10px"><a href="Usage.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; text-decoration: none; font-size: 14px; border: 1px solid #D5DAE1; color: #0F1B2D">Cancel</a><a href="Usage.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; text-decoration: none; font-size: 14px; background: #0B6E6E; color: #FFFFFF; font-weight: 500">Save budget</a></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

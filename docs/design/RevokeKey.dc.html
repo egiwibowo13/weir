@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir revoke key</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t tbody th{background:#FFFFFF;color:#0F1B2D}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="usage" hint-size="100%,900px"></dc-import>
+</div>
+<main aria-hidden="true" style="flex: 999 1 560px; min-width: 0; padding: 28px 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Usage</h1>
+<div style="height: 240px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px"></div>
+<div style="height: 340px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px"></div>
+</main>
+<div style="position: absolute; inset: 0; background: rgba(15, 27, 45, 0.55); display: flex; align-items: flex-start; justify-content: center; padding: 80px 16px; box-sizing: border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="dlg" style="width: 100%; max-width: 560px; background: #FFFFFF; border-radius: 16px; box-shadow: 0 24px 60px rgba(15, 27, 45, 0.25); padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px"><div style="display: flex; flex-direction: column; gap: 4px"><h2 id="dlg" style="margin: 0; font-size: 20px; font-weight: 600">Revoke this key?</h2><span style="font-size: 13px; color: #5B6576">Production · wr_live_••••3f9a · Support Copilot</span></div><a href="Usage.dc.html" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; border: 1px solid #E3E6EB; flex: none"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="#3A4555" stroke-width="1.6" stroke-linecap="round"></path></svg></a></div>
+<div role="alert" style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 10px; background: #FDECEA; color: #7A1D14; font-size: 13px; line-height: 1.55">
+<strong style="font-weight: 600">This cannot be undone.</strong>
+<span>Every request using this key will be refused right away. Support Copilot made 5,120 requests with it today.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3A4555; line-height: 1.55">
+<span>Usage history and audit events for this key are kept.</span>
+<span>If the key was leaked, create a new one first so the app keeps working.</span>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Type <code style="font-family: 'IBM Plex Mono', monospace; color: #B42318">Production</code> to confirm
+<input type="text" placeholder="Production" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400">
+</label>
+<div style="display: flex; justify-content: flex-end; gap: 10px"><a href="Usage.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; text-decoration: none; font-size: 14px; border: 1px solid #D5DAE1; color: #0F1B2D">Cancel</a><a href="Usage.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; text-decoration: none; font-size: 14px; background: #B42318; color: #FFFFFF; font-weight: 500">Revoke key</a></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

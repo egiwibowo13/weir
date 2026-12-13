@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir routes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t tbody th{background:#FFFFFF;color:#0F1B2D}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="routes" hint-size="100%,900px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 36px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Routes</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">Apps call a stable name. You decide which model answers.</p>
+</div>
+<a href="NewRoute.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; background: #0B6E6E; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 500">New route</a>
+</header>
+
+<section aria-label="All routes" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; overflow-x: auto">
+<table class="t" style="min-width: 820px">
+<thead><tr><th scope="col" style="width: 20%">Route name</th><th scope="col" style="width: 22%">Primary model</th><th scope="col" style="width: 22%">Fallback</th><th scope="col" style="width: 20%">Used by</th><th scope="col" style="width: 16%">Requests (24h)</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 500; font-family: 'IBM Plex Mono', monospace; border-bottom: 1px solid #EEF0F3; background: #F2F8F7">chat_default</th><td style="background: #F2F8F7">Claude Sonnet 5.5</td><td style="background: #F2F8F7">Claude Haiku 5.5</td><td style="background: #F2F8F7">Support Copilot, Dev Assistant</td><td style="background: #F2F8F7; font-family: 'IBM Plex Mono', monospace">24,118</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 500; font-family: 'IBM Plex Mono', monospace; border-bottom: 1px solid #EEF0F3">chat_fast</th><td>GPT 5.5 mini</td><td>Claude Haiku 5.5</td><td>Internal Search</td><td style="font-family: 'IBM Plex Mono', monospace">12,906</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 500; font-family: 'IBM Plex Mono', monospace; border-bottom: 1px solid #EEF0F3">chat_private</th><td>Llama 3.3 70B</td><td><span style="color: #5B6576">None, local only</span></td><td>Claims Assistant</td><td style="font-family: 'IBM Plex Mono', monospace">9,312</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 500; font-family: 'IBM Plex Mono', monospace; border-bottom: 1px solid #EEF0F3">embed_default</th><td>Text embedding 3 large</td><td><span style="color: #5B6576">None</span></td><td>Internal Search</td><td style="font-family: 'IBM Plex Mono', monospace">1,874</td></tr>
+</tbody>
+</table>
+</section>
+
+<section aria-labelledby="flow" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="flow" style="margin: 0; font-size: 18px; font-weight: 600; font-family: 'IBM Plex Mono', monospace">chat_default</h2>
+<span style="font-size: 13px; color: #5B6576">How a request on this route is decided</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5B6576">Timeout
+<input type="text" value="30 s" style="height: 36px; width: 72px; padding: 0 10px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 13px">
+</label>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5B6576">Retries
+<input type="text" value="2" style="height: 36px; width: 56px; padding: 0 10px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 13px">
+</label>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px">
+<div style="flex: 1 1 180px; border: 1px solid #E3E6EB; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #5B6576">1. Request arrives</span>
+<span style="font-size: 14px; font-weight: 500">App calls chat_default</span>
+</div>
+<div style="flex: 1 1 180px; border: 1px solid #E3E6EB; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #5B6576">2. Data is classified</span>
+<span style="font-size: 14px; font-weight: 500">Policies decide what happens</span>
+</div>
+<div style="flex: 1 1 180px; border: 1px solid #B9DCD9; background: #F2F8F7; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #0B6E6E">3a. Up to Confidential</span>
+<span style="font-size: 14px; font-weight: 500">Claude Sonnet 5.5</span>
+<span style="font-size: 12px; color: #5B6576">If it fails, Claude Haiku 5.5</span>
+</div>
+<div style="flex: 1 1 180px; border: 1px solid #C7D5F7; background: #F3F6FE; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #1E4FD8">3b. Restricted</span>
+<span style="font-size: 14px; font-weight: 500">Llama 3.3 70B, local</span>
+<span style="font-size: 12px; color: #5B6576">Set by policy restricted_stays_local</span>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #3A4555; line-height: 1.55">Fallback only uses models allowed for the same data class. Restricted data never falls back to a cloud model.</p>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir activity</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D;vertical-align:top}
+.t tbody tr:last-child td{border-bottom:none}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="activity" hint-size="100%,900px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 36px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Activity</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">Every decision Weir made. Prompt content is never stored.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" style="height: 40px; padding: 0 14px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Export CSV</button>
+</div>
+</header>
+
+<div role="status" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #E8F3F1; border: 1px solid #B9DCD9">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2l6 2.5v5c0 4-2.7 6.8-6 8.5-3.3-1.7-6-4.5-6-8.5v-5L10 2z" stroke="#0B6E6E" stroke-width="1.6" stroke-linejoin="round"></path><path d="M7 10l2 2 4-4" stroke="#0B6E6E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="font-size: 14px; color: #084F4F"><strong style="font-weight: 600">Log integrity verified.</strong> 48,210 events today, chain unbroken.</span>
+</div>
+<button type="button" style="height: 36px; padding: 0 12px; border: 1px solid #0B6E6E; border-radius: 8px; background: transparent; color: #0B6E6E; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Verify again</button>
+</div>
+
+<div role="group" aria-label="Filters" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #5B6576">Application
+<select style="height: 38px; min-width: 170px; padding: 0 10px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; color: #0F1B2D"><option>All applications</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #5B6576">Data class
+<select style="height: 38px; min-width: 140px; padding: 0 10px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; color: #0F1B2D"><option>Any</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #5B6576">Decision
+<select style="height: 38px; min-width: 140px; padding: 0 10px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; color: #0F1B2D"><option>Any</option></select>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #5B6576; flex: 1 1 200px">Search
+<input type="search" placeholder="Event ID or rule name" style="height: 38px; padding: 0 10px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 13px">
+</label>
+</div>
+
+<section aria-label="Events" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; overflow-x: auto">
+<table class="t" style="min-width: 980px">
+<thead><tr><th scope="col" style="width: 10%">Time</th><th scope="col" style="width: 15%">Application</th><th scope="col" style="width: 11%">Data class</th><th scope="col" style="width: 20%">Detected</th><th scope="col" style="width: 11%">Decision</th><th scope="col" style="width: 17%">Rule</th><th scope="col" style="width: 16%">Model</th></tr></thead>
+<tbody>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:42:18</td><td>Support Copilot</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">Confidential</span></td><td>Email ×1, Phone ×1</td><td><span style="color: #0B6E6E; font-weight: 500">Masked</span></td><td style="font-family: 'IBM Plex Mono', monospace; font-size: 12px">confidential_only_to_zdr</td><td>Claude Sonnet 5.5</td></tr>
+<tr><td style="font-family: 'IBM Plex Mono', monospace"><a href="EventDetail.dc.html">10:42:11</a></td><td>Claims Assistant</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDECEA; color: #B42318">Restricted</span></td><td>Name ×1, NIK ×1, Email ×1</td><td><span style="color: #1E4FD8; font-weight: 500">Kept local</span></td><td style="font-family: 'IBM Plex Mono', monospace; font-size: 12px">restricted_stays_local</td><td>Llama 3.3 70B</td></tr>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:41:57</td><td>Internal Search</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #EEF0F3; color: #3A4555">Internal</span></td><td><span style="color: #5B6576">Nothing sensitive</span></td><td><span style="color: #3A4555; font-weight: 500">Allowed</span></td><td><span style="color: #5B6576">None</span></td><td>GPT 5.5 mini</td></tr>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:41:40</td><td>Dev Assistant</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">Confidential</span></td><td>API key ×1</td><td><span style="color: #B42318; font-weight: 500">Blocked</span></td><td style="font-family: 'IBM Plex Mono', monospace; font-size: 12px">block_secrets</td><td>Claude Sonnet 5.5</td></tr>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:41:22</td><td>Support Copilot</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #E8F3F1; color: #0B6E6E">Public</span></td><td><span style="color: #5B6576">Nothing sensitive</span></td><td><span style="color: #3A4555; font-weight: 500">Allowed</span></td><td><span style="color: #5B6576">None</span></td><td>Claude Sonnet 5.5</td></tr>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:40:58</td><td>Claims Assistant</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDECEA; color: #B42318">Restricted</span></td><td>Health data ×2</td><td><span style="color: #1E4FD8; font-weight: 500">Kept local</span></td><td style="font-family: 'IBM Plex Mono', monospace; font-size: 12px">restricted_stays_local</td><td>Llama 3.3 70B</td></tr>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:40:31</td><td>Dev Assistant</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">Confidential</span></td><td>Email ×3</td><td><span style="color: #3A4555; font-weight: 500">Logged only</span></td><td><span style="color: #5B6576">Monitor mode</span></td><td>Claude Sonnet 5.5</td></tr>
+</tbody>
+</table>
+</section>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; color: #5B6576">
+<span>Showing 7 of 48,210 events. Select a time to see the event.</span>
+<div style="display: flex; gap: 8px">
+<button type="button" style="height: 36px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Previous</button>
+<button type="button" style="height: 36px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Next</button>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

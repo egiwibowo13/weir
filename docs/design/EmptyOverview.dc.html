@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir overview, no traffic yet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t tbody th{background:#FFFFFF;color:#0F1B2D}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="overview" hint-size="100%,900px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 36px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Welcome to Weir</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">Your dashboard fills in once requests start flowing through Weir</p>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-labelledby="todo" style="flex: 1 1 380px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h2 id="todo" style="margin: 0; font-size: 16px; font-weight: 600">Get started</h2><span style="font-size: 13px; color: #5B6576">2 of 4 done</span></div>
+<div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 12px; border: 1px solid #B9DCD9; background: #F2F8F7"><span style="width: 24px; height: 24px; border-radius: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: #0B6E6E; border: 2px solid #0B6E6E"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3L9.5 3.8" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Connect a provider</span><span style="font-size: 13px; color: #5B6576; line-height: 1.5">Anthropic is connected</span></div></div>
+<div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 12px; border: 1px solid #B9DCD9; background: #F2F8F7"><span style="width: 24px; height: 24px; border-radius: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: #0B6E6E; border: 2px solid #0B6E6E"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3L9.5 3.8" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Create an application</span><span style="font-size: 13px; color: #5B6576; line-height: 1.5">Support Copilot, Monitor mode</span></div></div>
+<div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 12px; border: 1px solid #E3E6EB; background: #FFFFFF"><span style="width: 24px; height: 24px; border-radius: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: #FFFFFF; border: 2px solid #C9D2DF"></span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Send your first request</span><span style="font-size: 13px; color: #5B6576; line-height: 1.5">Point your OpenAI SDK at Weir with your new key</span><a href="CreateKey.dc.html" style="font-size: 13px; font-weight: 500">Get a key</a></div></div>
+<div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 12px; border: 1px solid #E3E6EB; background: #FFFFFF"><span style="width: 24px; height: 24px; border-radius: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: #FFFFFF; border: 2px solid #C9D2DF"></span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Review what Weir found</span><span style="font-size: 13px; color: #5B6576; line-height: 1.5">After a few days in Monitor mode, switch to Balanced</span><a href="Applications.dc.html" style="font-size: 13px; font-weight: 500">Open Applications</a></div></div>
+</section>
+<section aria-labelledby="code" style="flex: 1 1 380px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="code" style="margin: 0; font-size: 16px; font-weight: 600">Your first request</h2>
+<pre style="margin: 0; padding: 16px; background: #0F1B2D; color: #D7E0EC; border-radius: 10px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre">from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://localhost:8080/v1",
+    api_key="YOUR_WEIR_KEY"
+)
+
+client.chat.completions.create(
+    model="chat_default",
+    messages=[{"role": "user", "content": "Hello"}]
+)</pre>
+<div role="status" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #F1F3F6; font-size: 13px; color: #3A4555"><span style="width: 8px; height: 8px; border-radius: 4px; background: #8B98AA"></span>Waiting for the first request…</div>
+</section>
+</div>
+<section aria-label="Empty numbers" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #5B6576">Requests</span><span style="font-size: 28px; font-weight: 600; color: #8B98AA">0</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #5B6576">Protected</span><span style="font-size: 28px; font-weight: 600; color: #8B98AA">0</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #5B6576">Kept local</span><span style="font-size: 28px; font-weight: 600; color: #8B98AA">0</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #5B6576">Blocked</span><span style="font-size: 28px; font-weight: 600; color: #8B98AA">0</span></div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

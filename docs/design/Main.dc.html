@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D}
+.t tbody tr:last-child td{border-bottom:none}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="overview" hint-size="100%,900px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 36px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Overview</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">How your AI traffic was governed in the last 24 hours</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #9A4B00; background: #FDF1E3; padding: 6px 10px; border-radius: 999px">Mode: Balanced</span>
+<label for="range" style="font-size: 13px; color: #5B6576">Range</label>
+<select id="range" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; color: #0F1B2D">
+<option>Last 24 hours</option>
+<option>Last 7 days</option>
+<option>Last 30 days</option>
+</select>
+</div>
+</header>
+
+<section aria-label="Key numbers" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B6576">Requests</span>
+<span style="font-size: 28px; font-weight: 600">48,210</span>
+<span style="font-size: 12px; color: #5B6576">12% more than yesterday</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B6576">Protected</span>
+<span style="font-size: 28px; font-weight: 600; color: #0B6E6E">6,912</span>
+<span style="font-size: 12px; color: #5B6576">14.3% had sensitive data masked</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B6576">Kept local</span>
+<span style="font-size: 28px; font-weight: 600; color: #1E4FD8">1,204</span>
+<span style="font-size: 12px; color: #5B6576">Restricted data sent to Ollama</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B6576">Blocked</span>
+<span style="font-size: 28px; font-weight: 600; color: #B42318">37</span>
+<span style="font-size: 12px; color: #5B6576">Mostly API keys in prompts</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #5B6576">Estimated spend</span>
+<span style="font-size: 28px; font-weight: 600">$182.40</span>
+<span style="font-size: 12px; color: #5B6576">61% of daily budget</span>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section aria-labelledby="flow" style="flex: 2 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<h2 id="flow" style="margin: 0; font-size: 16px; font-weight: 600">Traffic by decision</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #5B6576">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #C9D2DF"></span>Allowed</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #0B6E6E"></span>Masked</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #1E4FD8"></span>Kept local</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #B42318"></span>Blocked</span>
+</div>
+</div>
+<div role="img" aria-label="Stacked bars of requests per hour, peaking at midday" style="display: flex; align-items: flex-end; gap: 6px; height: 200px; padding-bottom: 4px; border-bottom: 1px solid #E3E6EB">
+<sc-for list="{{ bars }}" as="b" hint-placeholder-count="24">
+<div style="flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; height: 100%">
+<div style="height: {{ b.block }}; background: #B42318"></div>
+<div style="height: {{ b.local }}; background: #1E4FD8"></div>
+<div style="height: {{ b.mask }}; background: #0B6E6E"></div>
+<div style="height: {{ b.allow }}; background: #C9D2DF; border-radius: 3px 3px 0 0"></div>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">
+<span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>Now</span>
+</div>
+</section>
+
+<section aria-labelledby="det" style="flex: 1 1 280px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="det" style="margin: 0; font-size: 16px; font-weight: 600">Top detections</h2>
+<sc-for list="{{ detections }}" as="d" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; font-size: 13px">
+<span>{{ d.label }}</span>
+<span style="font-family: 'IBM Plex Mono', monospace; color: #5B6576">{{ d.count }}</span>
+</div>
+<div style="height: 6px; background: #EEF0F3; border-radius: 3px">
+<div style="height: 6px; width: {{ d.width }}; background: {{ d.color }}; border-radius: 3px"></div>
+</div>
+</div>
+</sc-for>
+</section>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section aria-labelledby="recent" style="flex: 2 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<h2 id="recent" style="margin: 0; font-size: 16px; font-weight: 600">Recent decisions</h2>
+<a href="Activity.dc.html" style="font-size: 13px; font-weight: 500">View all activity</a>
+</div>
+<div style="overflow-x: auto; border: 1px solid #E3E6EB; border-radius: 10px">
+<table class="t" style="min-width: 640px">
+<thead><tr><th scope="col" style="width: 14%">Time</th><th scope="col" style="width: 22%">Application</th><th scope="col" style="width: 16%">Data class</th><th scope="col" style="width: 16%">Decision</th><th scope="col" style="width: 32%">Model</th></tr></thead>
+<tbody>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:42:18</td><td>Support Copilot</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">Confidential</span></td><td><span style="color: #0B6E6E; font-weight: 500">Masked</span></td><td>Claude Sonnet 5.5</td></tr>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:42:11</td><td>Claims Assistant</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDECEA; color: #B42318">Restricted</span></td><td><span style="color: #1E4FD8; font-weight: 500">Kept local</span></td><td>Llama 3.3 70B on Ollama</td></tr>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:41:57</td><td>Internal Search</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #EEF0F3; color: #3A4555">Internal</span></td><td><span style="color: #3A4555; font-weight: 500">Allowed</span></td><td>GPT 5.5 mini</td></tr>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:41:40</td><td>Dev Assistant</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">Confidential</span></td><td><span style="color: #B42318; font-weight: 500">Blocked</span></td><td>Claude Sonnet 5.5</td></tr>
+<tr><td style="font-family: 'IBM Plex Mono', monospace">10:41:22</td><td>Support Copilot</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #E8F3F1; color: #0B6E6E">Public</span></td><td><span style="color: #3A4555; font-weight: 500">Allowed</span></td><td>Claude Sonnet 5.5</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section aria-labelledby="prov" style="flex: 1 1 280px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h2 id="prov" style="margin: 0; font-size: 16px; font-weight: 600">Providers</h2>
+<a href="Providers.dc.html" style="font-size: 13px; font-weight: 500">Manage</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #12916B"></span>Anthropic</span><span style="font-size: 12px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">412 ms</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #12916B"></span>OpenAI</span><span style="font-size: 12px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">388 ms</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #C27803"></span>Ollama (local)</span><span style="font-size: 12px; color: #9A4B00; font-family: 'IBM Plex Mono', monospace">Slow, 1.9 s</span></div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #5B6576; line-height: 1.5">Overhead added by Weir: 11 ms at p95, well within the 20 ms target.</p>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const totals = [22,18,14,12,11,13,20,34,52,66,74,80,86,84,78,72,70,68,60,52,44,38,30,26];
+    const bars = totals.map((t, i) => {
+      const block = Math.max(1, Math.round(t * 0.02));
+      const local = Math.round(t * (i % 5 === 0 ? 0.06 : 0.03));
+      const mask = Math.round(t * (0.12 + (i % 3) * 0.02));
+      const allow = t - block - local - mask;
+      return { block: block * 2 + 'px', local: local * 2 + 'px', mask: mask * 2 + 'px', allow: allow * 2 + 'px' };
+    });
+    const det = [
+      ['Email address', 2840, '#0B6E6E'],
+      ['Phone number', 1912, '#0B6E6E'],
+      ['NIK (Indonesia ID)', 1204, '#1E4FD8'],
+      ['Person name', 986, '#0B6E6E'],
+      ['Bank account', 412, '#1E4FD8'],
+      ['API key or secret', 37, '#B42318']
+    ];
+    return {
+      bars,
+      detections: det.map(([label, count, color]) => ({ label, count: count.toLocaleString('en-US'), color, width: Math.max(2, Math.round(count / 2840 * 100)) + '%' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

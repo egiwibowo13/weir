@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir admins</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t tbody th{background:#FFFFFF;color:#0F1B2D}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="settings" hint-size="100%,900px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 36px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Settings</h1>
+<nav aria-label="Settings sections" style="display: flex; gap: 4px; border-bottom: 1px solid #E3E6EB">
+<a href="Settings.dc.html" style="padding: 10px 14px; font-size: 14px; color: #5B6576; text-decoration: none">General</a>
+<a href="Admins.dc.html" aria-current="page" style="padding: 10px 14px; font-size: 14px; color: #0F1B2D; font-weight: 600; text-decoration: none; border-bottom: 2px solid #0B6E6E; margin-bottom: -1px">Admins</a>
+</nav>
+</header>
+<section aria-labelledby="invite" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 id="invite" style="margin: 0; font-size: 16px; font-weight: 600">Invite an admin</h2><span style="font-size: 13px; color: #5B6576">In this version every admin has full access. Roles come later.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; flex: 1 1 260px">Work email
+<input type="email" placeholder="name@company.com" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400">
+</label>
+<button type="button" style="height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #0B6E6E; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Send invite</button>
+</div>
+<span style="font-size: 12px; color: #5B6576">No email server set up? Weir gives you an invite link to share instead.</span>
+</section>
+<section aria-label="Admins" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; overflow-x: auto">
+<table class="t" style="min-width: 720px">
+<thead><tr><th scope="col" style="width: 40%">Admin</th><th scope="col" style="width: 20%">Admin since</th><th scope="col" style="width: 22%">Last sign in</th><th scope="col" style="width: 18%">Action</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 400; border-bottom: 1px solid #EEF0F3"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Egi <span style="font-size: 12px; font-weight: 400; color: #5B6576">(you)</span></span><span style="font-size: 12px; color: #5B6576">egi@[YOUR DOMAIN]</span></div></th><td>20 Nov 2026</td><td>Today, 09:02</td><td><span style="font-size: 12px; color: #5B6576">Owner</span></td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 400; border-bottom: 1px solid #EEF0F3"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Sari</span><span style="font-size: 12px; color: #5B6576">sari@[YOUR DOMAIN]</span></div></th><td>22 Nov 2026</td><td>Yesterday</td><td><button type="button" style="height: 32px; padding: 0 10px; border: 1px solid #F1C7C2; border-radius: 8px; background: #FFFFFF; color: #B42318; font: inherit; font-size: 12px; cursor: pointer">Remove</button></td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 400; border-bottom: 1px solid #EEF0F3"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Invite pending</span><span style="font-size: 12px; color: #5B6576">andi@[YOUR DOMAIN]</span></div></th><td>Sent 12 Dec 2026</td><td>Not yet</td><td><button type="button" style="height: 32px; padding: 0 10px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 12px; cursor: pointer">Cancel invite</button></td></tr>
+</tbody>
+</table>
+</section>
+<p style="margin: 0; font-size: 13px; color: #5B6576">Admin sign ins and changes are recorded in Activity.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

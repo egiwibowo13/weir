@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir sidebar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Main" style="width: 100%; min-height: 900px; box-sizing: border-box; background: #0F1B2D; color: #C9D2DF; font-family: 'IBM Plex Sans', system-ui, sans-serif; padding: 24px 16px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" stroke="#5FC4C0" stroke-width="2"></rect><path d="M6 11c3 0 3 3 6 3s3-3 6-3 3 3 4 3" stroke="#5FC4C0" stroke-width="2" stroke-linecap="round"></path><path d="M6 17c3 0 3 3 6 3s3-3 6-3 3 3 4 3" stroke="#C9D2DF" stroke-width="2" stroke-linecap="round"></path></svg>
+<div style="display: flex; flex-direction: column">
+<span style="font-size: 18px; font-weight: 600; color: #FFFFFF; letter-spacing: 0.2px">Weir</span>
+<span style="font-size: 12px; color: #9AA7B8">AI Gateway</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #8B98AA; padding: 0 12px 6px">Workspace</span>
+<sc-for list="{{ items }}" as="item" hint-placeholder-count="9">
+<a href="{{ item.href }}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 8px; text-decoration: none; font-size: 14px; background: {{ item.bg }}; color: {{ item.color }}; font-weight: {{ item.weight }}">
+<span style="width: 6px; height: 6px; border-radius: 3px; background: {{ item.dot }}"></span>
+<span>{{ item.label }}</span>
+</a>
+</sc-for>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 12px; border-radius: 10px; background: #16253B">
+<span style="font-size: 12px; color: #9AA7B8">Project</span>
+<span style="font-size: 14px; color: #FFFFFF; font-weight: 500">Customer Support AI</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #8FE0D8"><span style="width: 8px; height: 8px; border-radius: 4px; background: #34C3B5"></span>Gateway healthy</span>
+</div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["overview","applications","providers","routes","policies","detectors","activity","usage","settings"],"default":"overview"},"$preview":{"width":240,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'overview';
+    const nav = [
+      ['overview', 'Overview', 'Main.dc.html'],
+      ['applications', 'Applications', 'Applications.dc.html'],
+      ['providers', 'Providers and Models', 'Providers.dc.html'],
+      ['routes', 'Routes', 'Routes.dc.html'],
+      ['policies', 'Policies', 'Policies.dc.html'],
+      ['detectors', 'Detectors', 'Detectors.dc.html'],
+      ['activity', 'Activity', 'Activity.dc.html'],
+      ['usage', 'Usage', 'Usage.dc.html'],
+      ['settings', 'Settings', 'Settings.dc.html']
+    ];
+    return {
+      items: nav.map(([id, label, href]) => {
+        const on = id === active;
+        return { label, href, bg: on ? '#1F3150' : 'transparent', color: on ? '#FFFFFF' : '#C9D2DF', weight: on ? 600 : 400, dot: on ? '#5FC4C0' : '#3A4A62' };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

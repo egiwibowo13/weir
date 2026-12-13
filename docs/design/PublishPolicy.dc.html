@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir publish policy</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t tbody th{background:#FFFFFF;color:#0F1B2D}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="policies" hint-size="100%,900px"></dc-import>
+</div>
+<main aria-hidden="true" style="flex: 999 1 560px; min-width: 0; padding: 28px 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Policies</h1>
+<div style="height: 240px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px"></div>
+<div style="height: 340px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px"></div>
+</main>
+<div style="position: absolute; inset: 0; background: rgba(15, 27, 45, 0.55); display: flex; align-items: flex-start; justify-content: center; padding: 80px 16px; box-sizing: border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="dlg" style="width: 100%; max-width: 600px; background: #FFFFFF; border-radius: 16px; box-shadow: 0 24px 60px rgba(15, 27, 45, 0.25); padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px"><div style="display: flex; flex-direction: column; gap: 4px"><h2 id="dlg" style="margin: 0; font-size: 20px; font-weight: 600">Publish version 4</h2><span style="font-size: 13px; color: #5B6576">Policy set default · version 3 is active now</span></div><a href="Policies.dc.html" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; border: 1px solid #E3E6EB; flex: none"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="#3A4555" stroke-width="1.6" stroke-linecap="round"></path></svg></a></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; color: #5B6576; text-transform: uppercase; letter-spacing: 0.8px">What changes</span>
+<div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid #E3E6EB; border-radius: 10px"><span style="font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #E8F3F1; color: #0B6E6E; flex: none">Added</span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 500; font-family: 'IBM Plex Mono', monospace">no_health_data_to_openai</span><span style="font-size: 12px; color: #5B6576">Health terms sent to OpenAI go to a local model</span></div></div>
+<div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid #E3E6EB; border-radius: 10px"><span style="font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00; flex: none">Changed</span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 500; font-family: 'IBM Plex Mono', monospace">block_secrets</span><span style="font-size: 12px; color: #5B6576">Now also detects database connection strings</span></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 10px; background: #F3F6FE; border: 1px solid #C7D5F7">
+<span style="font-size: 13px; font-weight: 600; color: #1A3A9C">Tested on the last 24 hours of traffic</span>
+<span style="font-size: 13px; color: #1A3A9C; line-height: 1.55">140 requests would get a different decision: 132 kept local instead of sent to OpenAI, 8 blocked instead of allowed.</span>
+<a href="Activity.dc.html" style="font-size: 13px; font-weight: 500; color: #1E4FD8">See affected requests</a>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Note for this version
+<input type="text" value="Keep health data off OpenAI, per DPO request" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400">
+</label>
+<div style="display: flex; justify-content: flex-end; gap: 10px"><a href="Policies.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; text-decoration: none; font-size: 14px; border: 1px solid #D5DAE1; color: #0F1B2D">Cancel</a><a href="PolicyVersions.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; text-decoration: none; font-size: 14px; background: #0B6E6E; color: #FFFFFF; font-weight: 500">Publish</a></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir applications</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t tbody th{background:#FFFFFF;color:#0F1B2D}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="applications" hint-size="100%,900px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 36px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Applications</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">Each app gets its own keys, privacy mode and limits</p>
+</div>
+<a href="NewApplication.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 8px; background: #0B6E6E; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 500">New application</a>
+</header>
+
+<section aria-label="All applications" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; overflow-x: auto">
+<table class="t" style="min-width: 760px">
+<thead><tr><th scope="col" style="width: 24%">Name</th><th scope="col" style="width: 14%">Privacy mode</th><th scope="col" style="width: 10%">Keys</th><th scope="col" style="width: 16%">Requests (24h)</th><th scope="col" style="width: 14%">Protected</th><th scope="col" style="width: 22%">Rate limit</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 600; border-bottom: 1px solid #EEF0F3; background: #F2F8F7">Support Copilot</th><td style="background: #F2F8F7"><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">Balanced</span></td><td style="background: #F2F8F7">3</td><td style="background: #F2F8F7; font-family: 'IBM Plex Mono', monospace">21,480</td><td style="background: #F2F8F7">18%</td><td style="background: #F2F8F7">600 per minute</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 600; border-bottom: 1px solid #EEF0F3">Claims Assistant</th><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDECEA; color: #B42318">Strict</span></td><td>2</td><td style="font-family: 'IBM Plex Mono', monospace">9,312</td><td>41%</td><td>200 per minute</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 600; border-bottom: 1px solid #EEF0F3">Internal Search</th><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">Balanced</span></td><td>1</td><td style="font-family: 'IBM Plex Mono', monospace">12,906</td><td>6%</td><td>1,000 per minute</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 600; border-bottom: 1px solid #EEF0F3">Dev Assistant</th><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #EEF0F3; color: #3A4555">Monitor</span></td><td>4</td><td style="font-family: 'IBM Plex Mono', monospace">4,512</td><td>0% (logging only)</td><td>300 per minute</td></tr>
+</tbody>
+</table>
+</section>
+
+<section aria-labelledby="detail" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="detail" style="margin: 0; font-size: 18px; font-weight: 600">Support Copilot</h2>
+<span style="font-size: 13px; color: #5B6576">Project Customer Support AI · created 2 Dec 2026</span>
+</div>
+<a href="EditApplication.dc.html" style="display: inline-flex; align-items: center; text-decoration: none; height: 40px; padding: 0 14px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font-size: 13px; color: #0F1B2D">Edit settings</a>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font-size: 14px; font-weight: 600">Privacy mode</h3>
+<div role="group" aria-label="Privacy mode" style="display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; background: #F1F3F6; border-radius: 10px; align-self: flex-start">
+<sc-for list="{{ modes }}" as="m" hint-placeholder-count="3">
+<button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.pressed }}" style="height: 36px; padding: 0 16px; border: none; border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer; background: {{ m.bg }}; color: {{ m.color }}; font-weight: {{ m.weight }}">{{ m.label }}</button>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 13px; color: #3A4555; line-height: 1.55; max-width: 460px">{{ modeHelp }}</p>
+</div>
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<h3 style="margin: 0; font-size: 14px; font-weight: 600">API keys</h3>
+<a href="CreateKey.dc.html" style="display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; color: #0F1B2D; text-decoration: none; font-size: 13px">Create key</a>
+</div>
+<div style="display: flex; flex-direction: column; border: 1px solid #E3E6EB; border-radius: 10px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #EEF0F3">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 500">Production</span><span style="font-size: 12px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">wr_live_••••3f9a</span></div>
+<span style="font-size: 12px; color: #5B6576; align-self: center">5,120 requests today · used 2 min ago</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #EEF0F3">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 500">Staging</span><span style="font-size: 12px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">wr_test_••••81c2</span></div>
+<span style="font-size: 12px; color: #5B6576; align-self: center">212 requests today · used 3 h ago</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px 14px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 500">Batch jobs</span><span style="font-size: 12px; color: #5B6576; font-family: 'IBM Plex Mono', monospace">wr_live_••••c07d</span></div>
+<span style="font-size: 12px; color: #9A4B00; align-self: center">1,480 today · expires in 6 days</span>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center"><p style="margin: 0; font-size: 12px; color: #5B6576">Keys are shown once when created. Weir stores only a hash.</p><a href="Usage.dc.html" style="font-size: 13px; font-weight: 500">View key usage</a></div>
+</div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'balanced' }; }
+  renderVals() {
+    const help = {
+      monitor: 'Detects and logs sensitive data but never changes a request. Use it to try policies on real traffic.',
+      balanced: 'Masks confidential data before it reaches cloud models and keeps restricted data on local models. If detection fails, the request continues and an alert is sent.',
+      strict: 'Confidential data only goes to providers with zero retention. Responses are fully scanned. If detection fails, the request is blocked.'
+    };
+    const list = [['monitor', 'Monitor'], ['balanced', 'Balanced'], ['strict', 'Strict']];
+    return {
+      modeHelp: help[this.state.mode],
+      modes: list.map(([id, label]) => {
+        const on = this.state.mode === id;
+        return { label, pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', color: on ? '#0F1B2D' : '#5B6576', weight: on ? 600 : 400, pick: () => this.setState({ mode: id }) };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

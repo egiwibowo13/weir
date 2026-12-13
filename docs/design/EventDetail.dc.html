@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir event detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="activity" hint-size="100%,900px"></dc-import>
+</div>
+<main aria-hidden="true" style="flex: 999 1 560px; min-width: 0; padding: 28px 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Activity</h1>
+<div style="height: 54px; background: #E8F3F1; border-radius: 12px"></div>
+<div style="height: 520px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px"></div>
+</main>
+
+<div style="position: absolute; inset: 0; background: rgba(15, 27, 45, 0.45); display: flex; justify-content: flex-end">
+<aside role="dialog" aria-modal="true" aria-labelledby="ev" style="width: 100%; max-width: 520px; background: #FFFFFF; box-shadow: 0 0 40px rgba(15, 27, 45, 0.2); padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; overflow-y: auto">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h2 id="ev" style="margin: 0; font-size: 20px; font-weight: 600">Kept local</h2>
+<span style="font-size: 13px; color: #5B6576">13 Dec 2026, 10:42:11 · Claims Assistant</span>
+</div>
+<a href="Activity.dc.html" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; border: 1px solid #E3E6EB"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="#3A4555" stroke-width="1.6" stroke-linecap="round"></path></svg></a>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; font-size: 13px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5B6576">Data class</span><span style="font-weight: 600; color: #B42318">Restricted</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5B6576">Privacy mode</span><span style="font-weight: 500">Strict</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5B6576">API key</span><span style="font-family: 'IBM Plex Mono', monospace">Claims prod, ••••a51e</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5B6576">End user</span><span style="font-family: 'IBM Plex Mono', monospace">hashed 9c41…e07b</span></div>
+</div>
+
+<section aria-labelledby="det" style="display: flex; flex-direction: column; gap: 10px">
+<h3 id="det" style="margin: 0; font-size: 14px; font-weight: 600">What was found</h3>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #F1F3F6">Person name ×1</span>
+<span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #F1F3F6">NIK ×1</span>
+<span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #F1F3F6">Email address ×1</span>
+</div>
+<p style="margin: 0; font-size: 12px; color: #5B6576">Only the type and count are recorded. The values and the prompt are never stored.</p>
+</section>
+
+<section aria-labelledby="why" style="display: flex; flex-direction: column; gap: 10px">
+<h3 id="why" style="margin: 0; font-size: 14px; font-weight: 600">Why this decision</h3>
+<ol style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5; color: #3A4555">
+<li>Name, NIK and email together count as Restricted.</li>
+<li>Rule <code style="font-family: 'IBM Plex Mono', monospace; color: #0F1B2D">restricted_stays_local</code> matched, policy set default, version 3.</li>
+<li>Route <code style="font-family: 'IBM Plex Mono', monospace; color: #0F1B2D">chat_default</code> was switched to Llama 3.3 70B on your own server.</li>
+</ol>
+</section>
+
+<section aria-labelledby="perf" style="display: flex; flex-direction: column; gap: 10px">
+<h3 id="perf" style="margin: 0; font-size: 14px; font-weight: 600">Request</h3>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<div style="padding: 12px; border-radius: 10px; background: #F6F7F9; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #5B6576">Weir checks</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500">9 ms</span></div>
+<div style="padding: 12px; border-radius: 10px; background: #F6F7F9; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #5B6576">Model time</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500">1.84 s</span></div>
+<div style="padding: 12px; border-radius: 10px; background: #F6F7F9; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #5B6576">Tokens</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500">612 / 248</span></div>
+</div>
+</section>
+
+<section aria-labelledby="int" style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid #B9DCD9; background: #F2F8F7">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<h3 id="int" style="margin: 0; font-size: 14px; font-weight: 600">Integrity</h3>
+<span style="font-size: 12px; font-weight: 500; color: #0B6E6E">Verified</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #5B6576">Event ID</span><span style="font-family: 'IBM Plex Mono', monospace">evt_01JF8Q2M7K4T</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #5B6576">Hash</span><span style="font-family: 'IBM Plex Mono', monospace">a3f9c2…81d07e</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #5B6576">Previous hash</span><span style="font-family: 'IBM Plex Mono', monospace">7b21e4…c9a530</span></div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" style="height: 40px; padding: 0 14px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Copy as JSON</button>
+<a href="Policies.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #0B6E6E; text-decoration: none; font-size: 13px; font-weight: 500">Open rule</a>
+</div>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

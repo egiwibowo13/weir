@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir detectors</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:500;color:#5B6576;padding:10px 12px;border-bottom:1px solid #E3E6EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #EEF0F3;color:#0F1B2D}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t tbody th{background:#FFFFFF;color:#0F1B2D}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D">
+<div style="flex: 1 1 232px; max-width: 100%">
+<dc-import name="Sidebar" active="detectors" hint-size="100%,900px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 36px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600">Detectors</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">What Weir looks for, and how sensitive each finding is</p>
+</div>
+<button type="button" style="height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #0B6E6E; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Add custom pattern</button>
+</header>
+
+<section aria-labelledby="packs" style="display: flex; flex-direction: column; gap: 12px">
+<h2 id="packs" style="margin: 0; font-size: 16px; font-weight: 600">Detector packs</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #B9DCD9; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 600">Global</span><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #E8F3F1; color: #0B6E6E">Active</span></div>
+<span style="font-size: 13px; color: #5B6576; line-height: 1.5">Email, phone, card numbers, IBAN, IP address, URLs with tokens</span>
+<span style="font-size: 12px; color: #5B6576">14 detectors · recall 99.1% on test set</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #B9DCD9; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 600">Indonesia</span><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #E8F3F1; color: #0B6E6E">Active</span></div>
+<span style="font-size: 13px; color: #5B6576; line-height: 1.5">NIK, NPWP, KK number, BPJS, local bank accounts, plate numbers</span>
+<span style="font-size: 12px; color: #5B6576">9 detectors · recall 98.4% on test set</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #B9DCD9; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 600">Secrets</span><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #E8F3F1; color: #0B6E6E">Active</span></div>
+<span style="font-size: 13px; color: #5B6576; line-height: 1.5">API keys, private keys, access tokens, connection strings</span>
+<span style="font-size: 12px; color: #5B6576">31 patterns</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 600">Names and addresses</span><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">NER service</span></div>
+<span style="font-size: 13px; color: #5B6576; line-height: 1.5">Person names, organizations, free text addresses</span>
+<span style="font-size: 12px; color: #5B6576">Multilingual model · Indonesian accuracy being measured</span>
+</div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-labelledby="all" style="flex: 3 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<h2 id="all" style="margin: 0; font-size: 16px; font-weight: 600">All detectors</h2>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5B6576">Search
+<input type="search" placeholder="Detector name" style="height: 36px; width: 200px; padding: 0 10px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 13px">
+</label>
+</div>
+<div style="overflow-x: auto; border: 1px solid #E3E6EB; border-radius: 10px">
+<table class="t" style="min-width: 640px">
+<thead><tr><th scope="col" style="width: 26%">Detector</th><th scope="col" style="width: 16%">Pack</th><th scope="col" style="width: 22%">How it checks</th><th scope="col" style="width: 20%">Data class</th><th scope="col" style="width: 16%">Hits (24h)</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 500; border-bottom: 1px solid #EEF0F3">NIK</th><td>Indonesia</td><td>Pattern and region code</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">Confidential</span></td><td style="font-family: 'IBM Plex Mono', monospace">1,204</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 500; border-bottom: 1px solid #EEF0F3">NPWP</th><td>Indonesia</td><td>Pattern and checksum</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">Confidential</span></td><td style="font-family: 'IBM Plex Mono', monospace">88</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 500; border-bottom: 1px solid #EEF0F3">Email address</th><td>Global</td><td>Pattern</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDF1E3; color: #9A4B00">Confidential</span></td><td style="font-family: 'IBM Plex Mono', monospace">2,840</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 500; border-bottom: 1px solid #EEF0F3">Card number</th><td>Global</td><td>Pattern and Luhn check</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDECEA; color: #B42318">Restricted</span></td><td style="font-family: 'IBM Plex Mono', monospace">6</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 500; border-bottom: 1px solid #EEF0F3">Health terms</th><td>Global</td><td>Dictionary</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #FDECEA; color: #B42318">Restricted</span></td><td style="font-family: 'IBM Plex Mono', monospace">140</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 12px; font-weight: 500; border-bottom: 1px solid #EEF0F3">Project codename</th><td><span style="color: #1E4FD8">Custom</span></td><td>Your word list</td><td><span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #EEF0F3; color: #3A4555">Internal</span></td><td style="font-family: 'IBM Plex Mono', monospace">57</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section aria-labelledby="classes" style="flex: 2 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="classes" style="margin: 0; font-size: 16px; font-weight: 600">Data classes</h2>
+<p style="margin: 0; font-size: 13px; color: #5B6576; line-height: 1.5">A request takes the highest class found in it.</p>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: #FDECEA"><span style="font-size: 14px; font-weight: 600; color: #B42318">Restricted</span><span style="font-size: 12px; color: #5B3A36; line-height: 1.5">Health, biometrics, children, finances, card numbers. Also name with NIK and address together.</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: #FDF1E3"><span style="font-size: 14px; font-weight: 600; color: #9A4B00">Confidential</span><span style="font-size: 12px; color: #5C4320; line-height: 1.5">Personal identifiers, contact details, secrets</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: #F1F3F6"><span style="font-size: 14px; font-weight: 600; color: #3A4555">Internal</span><span style="font-size: 12px; color: #3A4555; line-height: 1.5">Your custom word lists and company terms</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: #E8F3F1"><span style="font-size: 14px; font-weight: 600; color: #0B6E6E">Public</span><span style="font-size: 12px; color: #2E4F4D; line-height: 1.5">Nothing sensitive found</span></div>
+</div>
+</section>
+</div>
+
+<section aria-labelledby="custom" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="custom" style="margin: 0; font-size: 16px; font-weight: 600">Add custom pattern</h2>
+<p style="margin: 0; font-size: 13px; color: #5B6576">For identifiers only your company uses, like member or contract numbers</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Name
+<input type="text" value="Member number" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Pattern
+<input type="text" value="MBR\d{8}" style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 400">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Data class
+<select style="height: 40px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 400"><option>Confidential</option><option>Restricted</option><option>Internal</option></select>
+</label>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; background: #F6F7F9">
+<span style="font-size: 13px; color: #3A4555">Test: "Please check member <mark style="background: #FDF1E3; color: #9A4B00; padding: 0 3px; border-radius: 3px">MBR20481937</mark> for renewal" · 1 match</span>
+<button type="button" style="height: 40px; padding: 0 16px; border: none; border-radius: 8px; background: #0B6E6E; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Save pattern</button>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

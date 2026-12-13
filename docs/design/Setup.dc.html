@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Set up Weir</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E6E}a:hover{color:#084F4F}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F6F7F9; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #0F1B2D; padding: 40px 24px 64px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 28px">
+<div style="width: 100%; max-width: 760px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" stroke="#0B6E6E" stroke-width="2"></rect><path d="M6 11c3 0 3 3 6 3s3-3 6-3 3 3 4 3" stroke="#0B6E6E" stroke-width="2" stroke-linecap="round"></path><path d="M6 17c3 0 3 3 6 3s3-3 6-3 3 3 4 3" stroke="#0F1B2D" stroke-width="2" stroke-linecap="round"></path></svg>
+<span style="font-size: 18px; font-weight: 600">Set up Weir</span>
+</div>
+<span style="font-size: 13px; color: #5B6576">About 3 minutes</span>
+</div>
+
+<ol aria-label="Steps" style="width: 100%; max-width: 760px; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ steps }}" as="s" hint-placeholder-count="3">
+<li style="display: flex; flex-direction: column; gap: 8px">
+<div style="height: 4px; border-radius: 2px; background: {{ s.bar }}"></div>
+<span style="font-size: 13px; color: {{ s.color }}; font-weight: {{ s.weight }}">{{ s.label }}</span>
+</li>
+</sc-for>
+</ol>
+
+<section style="width: 100%; max-width: 760px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+<sc-if value="{{ s1 }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 24px; font-weight: 600">Connect your first model provider</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">Your apps will reach models through Weir. You can add more providers later.</p>
+</div>
+<div role="radiogroup" aria-label="Provider" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px">
+<sc-for list="{{ providers }}" as="p" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{ p.checked }}" onClick="{{ p.pick }}" style="text-align: left; padding: 16px; border-radius: 12px; border: 2px solid {{ p.border }}; background: {{ p.bg }}; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 15px; font-weight: 600; color: #0F1B2D">{{ p.name }}</span>
+<span style="font-size: 12px; color: #5B6576; line-height: 1.5">{{ p.note }}</span>
+</button>
+</sc-for>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">{{ fieldLabel }}
+<input type="text" placeholder="{{ fieldHint }}" style="height: 44px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 400">
+<span style="font-size: 12px; font-weight: 400; color: #5B6576">Stored encrypted on this server. Never shown in logs.</span>
+</label>
+</div>
+</sc-if>
+
+<sc-if value="{{ s2 }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 24px; font-weight: 600">Create your first application</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">An application is one app or service that will call AI through Weir.</p>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Application name
+<input type="text" value="Support Copilot" style="height: 44px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 400">
+</label>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 500">How careful should Weir be?</span>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="padding: 14px 16px; border-radius: 12px; border: 2px solid #0B6E6E; background: #F2F8F7; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Monitor first <span style="font-size: 12px; font-weight: 500; color: #0B6E6E">Recommended</span></span><span style="font-size: 13px; color: #3A4555">See what Weir would catch for a week before it changes anything</span></div>
+<div style="padding: 14px 16px; border-radius: 12px; border: 1px solid #E3E6EB; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Balanced</span><span style="font-size: 13px; color: #3A4555">Mask personal data and keep restricted data local</span></div>
+<div style="padding: 14px 16px; border-radius: 12px; border: 1px solid #E3E6EB; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Strict</span><span style="font-size: 13px; color: #3A4555">Block anything Weir cannot check with confidence</span></div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ s3 }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 24px; font-weight: 600">Send your first request</h1>
+<p style="margin: 0; font-size: 14px; color: #5B6576">Point any OpenAI SDK at Weir. Only the base URL and key change.</p>
+</div>
+<pre style="margin: 0; padding: 16px; background: #0F1B2D; color: #D7E0EC; border-radius: 10px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre">from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://localhost:8080/v1",
+    api_key="wr_test_5c0e9a…"
+)
+
+reply = client.chat.completions.create(
+    model="chat_default",
+    messages=[{"role": "user",
+               "content": "My email is rina@contoh.co.id, say hi"}]
+)</pre>
+<div role="status" style="display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 10px; background: {{ statusBg }}; color: {{ statusColor }}; font-size: 14px">
+<span style="width: 10px; height: 10px; border-radius: 5px; background: {{ statusDot }}"></span>
+<span>{{ statusText }}</span>
+</div>
+<sc-if value="{{ notReceived }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ simulate }}" style="align-self: flex-start; height: 36px; padding: 0 12px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Show what happens next</button>
+</sc-if>
+</div>
+</sc-if>
+
+<div style="display: flex; justify-content: space-between; gap: 10px; padding-top: 18px; border-top: 1px solid #EEF0F3">
+<sc-if value="{{ canBack }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ back }}" style="height: 44px; padding: 0 18px; border: 1px solid #D5DAE1; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Back</button>
+</sc-if>
+<sc-if value="{{ s1 }}" hint-placeholder-val="{{ true }}">
+<a href="Login.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 4px; font-size: 14px">I already have an account</a>
+</sc-if>
+<sc-if value="{{ notLast }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ next }}" style="height: 44px; padding: 0 20px; border: none; border-radius: 8px; background: #0B6E6E; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">{{ nextLabel }}</button>
+</sc-if>
+<sc-if value="{{ s3 }}" hint-placeholder-val="{{ false }}">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 8px; background: #0B6E6E; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 500">Go to dashboard</a>
+</sc-if>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: 1, provider: 'anthropic', received: false }; }
+  renderVals() {
+    const st = this.state.step;
+    const names = ['Connect a provider', 'Create an application', 'Send a request'];
+    const prov = [
+      ['anthropic', 'Anthropic', 'Claude models in the cloud', 'Anthropic API key', 'Paste your key'],
+      ['openai', 'OpenAI', 'GPT models in the cloud', 'OpenAI API key', 'Paste your key'],
+      ['ollama', 'Ollama', 'Models on your own server', 'Ollama address', 'http://localhost:11434']
+    ];
+    const cur = prov.find((p) => p[0] === this.state.provider);
+    const ok = this.state.received;
+    return {
+      s1: st === 1, s2: st === 2, s3: st === 3,
+      canBack: st > 1, notLast: st < 3,
+      nextLabel: st === 1 ? 'Connect and continue' : 'Create and get a key',
+      next: () => this.setState({ step: st + 1 }),
+      back: () => this.setState({ step: st - 1 }),
+      fieldLabel: cur[3], fieldHint: cur[4],
+      steps: names.map((label, i) => ({ label: (i + 1) + '. ' + label, bar: i + 1 <= st ? '#0B6E6E' : '#D5DAE1', color: i + 1 === st ? '#0F1B2D' : '#5B6576', weight: i + 1 === st ? 600 : 400 })),
+      providers: prov.map(([id, name, note]) => {
+        const on = this.state.provider === id;
+        return { name, note, checked: on ? 'true' : 'false', border: on ? '#0B6E6E' : '#E3E6EB', bg: on ? '#F2F8F7' : '#FFFFFF', pick: () => this.setState({ provider: id }) };
+      }),
+      notReceived: !ok,
+      simulate: () => this.setState({ received: true }),
+      statusText: ok ? 'First request received. Weir found 1 email address. In Monitor mode it is logged, not changed.' : 'Waiting for your first request…',
+      statusBg: ok ? '#E8F3F1' : '#F1F3F6',
+      statusColor: ok ? '#084F4F' : '#3A4555',
+      statusDot: ok ? '#0B6E6E' : '#8B98AA'
+    };
+  }
+}
+</script>
+</body>
+</html>

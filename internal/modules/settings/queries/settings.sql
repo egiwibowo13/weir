@@ -14,3 +14,10 @@ select * from projects order by created_at, id;
 -- name: CreateProject :one
 insert into projects (id, name, default_mode) values ($1, $2, $3)
 returning *;
+
+-- name: LockSettings :exec
+-- Serializes instances that start together, so only one creates the rows.
+select pg_advisory_xact_lock(hashtext('weir.settings'));
+
+-- name: SetProjectMode :exec
+update projects set default_mode = $2 where id = $1;

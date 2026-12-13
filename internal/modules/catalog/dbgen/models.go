@@ -263,6 +263,7 @@ type Provider struct {
 	HealthLatencyMs   *int32
 	ManagedByFile     bool
 	CreatedAt         time.Time
+	Enabled           bool
 }
 
 type Route struct {
@@ -274,4 +275,5 @@ type Route struct {
 	MaxRetries      int32
 	ManagedByFile   bool
 	CreatedAt       time.Time
+	Enabled         bool
 }

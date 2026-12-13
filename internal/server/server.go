@@ -62,7 +62,10 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
 		return err
 	}
 
-	admin := NewAdminHandler(Deps{DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}})
+	app := Wire(Deps{DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}})
+	if err := app.Settings.Sync(ctx, cfg); err != nil {
+		return err
+	}
 
 	var listenConfig net.ListenConfig
 	dataListener, err := listenConfig.Listen(ctx, "tcp", cfg.Server.DataPlaneAddr)
@@ -82,7 +85,7 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
 
 	return serve(ctx, shutdownTimeout,
 		endpoint{newHTTPServer(dataPlaneRouter(logger, registry, database, redis), logger), dataListener},
-		endpoint{newHTTPServer(adminRouter(logger, admin), logger), adminListener},
+		endpoint{newHTTPServer(adminRouter(logger, app.Admin), logger), adminListener},
 	)
 }
 

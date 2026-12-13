@@ -13,6 +13,33 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const disableFileModels = `-- name: DisableFileModels :exec
+update models set enabled = false where managed_by_file and not (slug = any($1::text[]))
+`
+
+func (q *Queries) DisableFileModels(ctx context.Context, keep []string) error {
+	_, err := q.db.Exec(ctx, disableFileModels, keep)
+	return err
+}
+
+const disableFileProviders = `-- name: DisableFileProviders :exec
+update providers set enabled = false where managed_by_file and not (slug = any($1::text[]))
+`
+
+func (q *Queries) DisableFileProviders(ctx context.Context, keep []string) error {
+	_, err := q.db.Exec(ctx, disableFileProviders, keep)
+	return err
+}
+
+const disableFileRoutes = `-- name: DisableFileRoutes :exec
+update routes set enabled = false where managed_by_file and not (name = any($1::text[]))
+`
+
+func (q *Queries) DisableFileRoutes(ctx context.Context, keep []string) error {
+	_, err := q.db.Exec(ctx, disableFileRoutes, keep)
+	return err
+}
+
 const listModels = `-- name: ListModels :many
 select id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok, enabled, managed_by_file, created_at from models order by slug
 `
@@ -50,7 +77,7 @@ func (q *Queries) ListModels(ctx context.Context) ([]Model, error) {
 }
 
 const listProviders = `-- name: ListProviders :many
-select id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at from providers order by slug
+select id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled from providers order by slug
 `
 
 func (q *Queries) ListProviders(ctx context.Context) ([]Provider, error) {
@@ -79,6 +106,7 @@ func (q *Queries) ListProviders(ctx context.Context) ([]Provider, error) {
 			&i.HealthLatencyMs,
 			&i.ManagedByFile,
 			&i.CreatedAt,
+			&i.Enabled,
 		); err != nil {
 			return nil, err
 		}
@@ -91,7 +119,7 @@ func (q *Queries) ListProviders(ctx context.Context) ([]Provider, error) {
 }
 
 const listRoutes = `-- name: ListRoutes :many
-select id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, created_at from routes order by name
+select id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, created_at, enabled from routes order by name
 `
 
 func (q *Queries) ListRoutes(ctx context.Context) ([]Route, error) {
@@ -112,6 +140,7 @@ func (q *Queries) ListRoutes(ctx context.Context) ([]Route, error) {
 			&i.MaxRetries,
 			&i.ManagedByFile,
 			&i.CreatedAt,
+			&i.Enabled,
 		); err != nil {
 			return nil, err
 		}
@@ -198,13 +227,19 @@ func (q *Queries) UpsertModel(ctx context.Context, arg UpsertModelParams) (Model
 }
 
 const upsertProvider = `-- name: UpsertProvider :one
-insert into providers (id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, managed_by_file)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+insert into providers (id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, managed_by_file, enabled)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 on conflict (slug) do update set
   kind = excluded.kind, base_url = excluded.base_url, credentials_enc = excluded.credentials_enc,
   location = excluded.location, zero_retention = excluded.zero_retention, training_use = excluded.training_use,
-  posture_source_url = excluded.posture_source_url, managed_by_file = excluded.managed_by_file
-returning id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at
+  posture_source_url = excluded.posture_source_url, managed_by_file = excluded.managed_by_file, enabled = excluded.enabled,
+  posture_verified_at = case when (providers.location, providers.zero_retention, providers.training_use, providers.posture_source_url)
+    is not distinct from (excluded.location, excluded.zero_retention, excluded.training_use, excluded.posture_source_url)
+    then providers.posture_verified_at end,
+  posture_verified_by = case when (providers.location, providers.zero_retention, providers.training_use, providers.posture_source_url)
+    is not distinct from (excluded.location, excluded.zero_retention, excluded.training_use, excluded.posture_source_url)
+    then providers.posture_verified_by end
+returning id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled
 `
 
 type UpsertProviderParams struct {
@@ -218,6 +253,7 @@ type UpsertProviderParams struct {
 	TrainingUse      TriState
 	PostureSourceUrl *string
 	ManagedByFile    bool
+	Enabled          bool
 }
 
 func (q *Queries) UpsertProvider(ctx context.Context, arg UpsertProviderParams) (Provider, error) {
@@ -232,6 +268,7 @@ func (q *Queries) UpsertProvider(ctx context.Context, arg UpsertProviderParams) 
 		arg.TrainingUse,
 		arg.PostureSourceUrl,
 		arg.ManagedByFile,
+		arg.Enabled,
 	)
 	var i Provider
 	err := row.Scan(
@@ -251,17 +288,19 @@ func (q *Queries) UpsertProvider(ctx context.Context, arg UpsertProviderParams) 
 		&i.HealthLatencyMs,
 		&i.ManagedByFile,
 		&i.CreatedAt,
+		&i.Enabled,
 	)
 	return i, err
 }
 
 const upsertRoute = `-- name: UpsertRoute :one
-insert into routes (id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file)
-values ($1, $2, $3, $4, $5, $6, $7)
+insert into routes (id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, enabled)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
 on conflict (name) do update set
   primary_model_id = excluded.primary_model_id, fallback_model_id = excluded.fallback_model_id,
-  timeout_ms = excluded.timeout_ms, max_retries = excluded.max_retries, managed_by_file = excluded.managed_by_file
-returning id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, created_at
+  timeout_ms = excluded.timeout_ms, max_retries = excluded.max_retries, managed_by_file = excluded.managed_by_file,
+  enabled = excluded.enabled
+returning id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, created_at, enabled
 `
 
 type UpsertRouteParams struct {
@@ -272,6 +311,7 @@ type UpsertRouteParams struct {
 	TimeoutMs       int32
 	MaxRetries      int32
 	ManagedByFile   bool
+	Enabled         bool
 }
 
 func (q *Queries) UpsertRoute(ctx context.Context, arg UpsertRouteParams) (Route, error) {
@@ -283,6 +323,7 @@ func (q *Queries) UpsertRoute(ctx context.Context, arg UpsertRouteParams) (Route
 		arg.TimeoutMs,
 		arg.MaxRetries,
 		arg.ManagedByFile,
+		arg.Enabled,
 	)
 	var i Route
 	err := row.Scan(
@@ -294,6 +335,7 @@ func (q *Queries) UpsertRoute(ctx context.Context, arg UpsertRouteParams) (Route
 		&i.MaxRetries,
 		&i.ManagedByFile,
 		&i.CreatedAt,
+		&i.Enabled,
 	)
 	return i, err
 }

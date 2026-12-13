@@ -879,6 +879,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 
 **T10 · Tipe OpenAI dan provider OpenAI compatible** (P0, T05) · `catalog/providers`
 - Tipe request/response Chat, Embeddings, Models. Adapter OpenAI compatible (dipakai OpenAI dan Ollama), non streaming dan streaming SSE.
+- `base_url` untuk `openai` dan `openai_compatible` sudah termasuk path versi (contoh `https://host/v1`); untuk `ollama` alamat server, `/v1` ditambahkan otomatis. Field tak dikenal disimpan di `Extra`; varian huruf besar/kecil dari field yang dikenal dibuang.
 - **Test:** mock server `httptest` yang meniru OpenAI, termasuk stream dengan `[DONE]` dan usage di chunk akhir.
 
 **T11 · Provider Anthropic** (P0, T10)
@@ -945,6 +946,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 
 **T24 · Integrasi privasi ke pipeline** (P0, T13, T20, T23)
 - Pasang langkah 4 sampai 8 di pipeline. Route switch untuk `kept_local`. Detokenisasi stream.
+- **Perlu diputuskan sebelum task ini:** field tak dikenal (`Extra`, misalnya `metadata`, `prediction`), `user`, deskripsi tool, argumen `tool_calls`, dan input embeddings berupa token ID bisa membawa teks yang tidak ikut di scan.
 - Header `X-Weir-Decision`.
 - **Test:** e2e dengan mock provider yang memastikan provider menerima teks bertoken, client menerima teks asli, request restricted ke provider lokal, block mengembalikan 403 format OpenAI.
 

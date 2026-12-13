@@ -1,0 +1,56 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/weirhq/weir/internal/modules/apps"
+	"github.com/weirhq/weir/internal/modules/audit"
+	"github.com/weirhq/weir/internal/modules/catalog"
+	"github.com/weirhq/weir/internal/modules/identity"
+	"github.com/weirhq/weir/internal/modules/policy"
+	"github.com/weirhq/weir/internal/modules/privacy"
+	"github.com/weirhq/weir/internal/modules/reporting"
+	"github.com/weirhq/weir/internal/modules/settings"
+	"github.com/weirhq/weir/internal/modules/usage"
+	"github.com/weirhq/weir/internal/platform/cache"
+	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/weirhq/weir/internal/platform/crypto"
+	"github.com/weirhq/weir/internal/platform/db"
+)
+
+// Deps holds the platform handles shared by all modules.
+type Deps struct {
+	DB     *db.DB
+	Cache  *cache.Client
+	Crypto *crypto.Cipher
+	Clock  clock.Clock
+}
+
+// NewAdminHandler wires every module and returns the admin API handler.
+func NewAdminHandler(d Deps) http.Handler {
+	auditMod := audit.New(audit.Deps{DB: d.DB, Clock: d.Clock})
+	identityMod := identity.New(identity.Deps{DB: d.DB, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer()})
+	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service()})
+	catalogMod := catalog.New(catalog.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer()})
+	privacyMod := privacy.New(privacy.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer()})
+	policyMod := policy.New(policy.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Privacy: privacyMod.Service()})
+	settingsMod := settings.New(settings.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Policy: policyMod.Service()})
+	usageMod := usage.New(usage.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Apps: appsMod.Service()})
+	reportingMod := reporting.New(reporting.Deps{DB: d.DB, Clock: d.Clock})
+
+	r := chi.NewRouter()
+	r.Route("/admin/v1", func(r chi.Router) {
+		auditMod.Routes(r)
+		identityMod.Routes(r)
+		appsMod.Routes(r)
+		catalogMod.Routes(r)
+		privacyMod.Routes(r)
+		policyMod.Routes(r)
+		settingsMod.Routes(r)
+		usageMod.Routes(r)
+		reportingMod.Routes(r)
+	})
+	return r
+}

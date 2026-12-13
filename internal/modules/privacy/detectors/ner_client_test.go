@@ -74,6 +74,52 @@ func TestNER(t *testing.T) {
 	}
 }
 
+func TestNERPacksTexts(t *testing.T) {
+	var calls atomic.Int32
+	d := NewNER(nerMock(t, &calls).URL, time.Second).(*ner)
+	texts := make([]string, 300)
+	for i := range texts {
+		texts[i] = "é halo Budi"
+	}
+	texts[7], texts[8] = "", "  "
+	texts[299] = strings.Repeat("kata ", 2000) + "Budi" // two chunks
+	got, err := d.DetectAll(context.Background(), texts)
+	if err != nil || len(got) != len(texts) {
+		t.Fatal(len(got), err)
+	}
+	for i, spans := range got {
+		want := 1
+		if i == 7 || i == 8 {
+			want = 0
+		}
+		if len(spans) != want || (want == 1 && texts[i][spans[0].Start:spans[0].End] != "Budi") {
+			t.Fatalf("text %d: %+v", i, spans)
+		}
+	}
+	if n := calls.Load(); n > 4 {
+		t.Errorf("%d calls for 300 texts", n)
+	}
+	if got := d.Budget(texts); got != time.Duration(calls.Load()+1)*time.Second {
+		t.Errorf("budget %v for %d calls", got, calls.Load())
+	}
+}
+
+// An entity that the model stretches over two packed texts is cut between them.
+func TestNEREntityOverSeparator(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"entities":[{"type":"PERSON","start":0,"end":10,"score":0.9}]}`)
+	}))
+	t.Cleanup(server.Close)
+	texts := []string{"Budi", "Santoso"} // sent as "Budi\n\nSantoso"
+	got, err := NewNER(server.URL, time.Second).(*ner).DetectAll(context.Background(), texts)
+	if err != nil || len(got[0]) != 1 || len(got[1]) != 1 {
+		t.Fatal(got, err)
+	}
+	if a, b := texts[0][got[0][0].Start:got[0][0].End], texts[1][got[1][0].Start:got[1][0].End]; a != "Budi" || b != "Sant" {
+		t.Errorf("%q %q", a, b)
+	}
+}
+
 func TestNERFailures(t *testing.T) {
 	const text = "Budi Santoso rahasia"
 	release := make(chan struct{})

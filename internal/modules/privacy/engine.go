@@ -4,7 +4,12 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/weirhq/weir/internal/modules/privacy/detectors"
 )
 
 // defaultTimeout bounds one detector over all texts of a request, and is added
@@ -63,7 +68,7 @@ func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
 		return ScanResult{}, err
 	}
 	for t := range out.Texts {
-		out.Texts[t], out.Nested[t] = merge(out.Texts[t], len(texts[t]))
+		out.Texts[t], out.Nested[t] = merge(out.Texts[t], texts[t])
 	}
 	return out, nil
 }
@@ -98,9 +103,12 @@ func run(ctx context.Context, d Detector, texts []string) (out detection) {
 
 // merge keeps, of spans that overlap, the one with the highest score and then
 // the longest. A dropped span that lies inside a longer kept one is returned as
-// nested; other dropped spans are rival readings of the same text. Spans
-// outside the text are dropped. Both results are in text order.
-func merge(spans []Span, length int) (kept, nested []Span) {
+// nested; other dropped spans are rival readings of the same text. A dropped
+// free text span, such as a name that runs into a phone number, keeps the parts
+// nothing else covers. Spans outside the text are dropped. Both results are in
+// text order.
+func merge(spans []Span, text string) (kept, nested []Span) {
+	length := len(text)
 	spans = slices.DeleteFunc(spans, func(s Span) bool { return s.Start < 0 || s.End > length || s.Start >= s.End })
 	slices.SortFunc(spans, func(a, b Span) int {
 		return cmp.Or(
@@ -113,21 +121,66 @@ func merge(spans []Span, length int) (kept, nested []Span) {
 	// Kept spans are disjoint and so are those of one detector, so this stays
 	// linear in the text length however many spans there are.
 	owner := make([]int32, length) // 1 + index into kept
-	for _, s := range spans {
-		if i := slices.IndexFunc(owner[s.Start:s.End], func(o int32) bool { return o != 0 }); i >= 0 {
-			k := kept[owner[s.Start+i]-1]
-			if k.Start <= s.Start && s.End <= k.End && s.End-s.Start < k.End-k.Start {
-				nested = append(nested, s)
-			}
-			continue
-		}
+	keep := func(s Span) {
 		kept = append(kept, s)
 		for i := s.Start; i < s.End; i++ {
 			owner[i] = int32(len(kept))
 		}
 	}
+	for _, s := range spans {
+		if i := slices.IndexFunc(owner[s.Start:s.End], func(o int32) bool { return o != 0 }); i >= 0 {
+			k := kept[owner[s.Start+i]-1]
+			if k.Start <= s.Start && s.End <= k.End && s.End-s.Start < k.End-k.Start {
+				nested = append(nested, s)
+			} else if detectors.FreeText(s.Type) {
+				for _, piece := range uncovered(s, owner, text) {
+					keep(piece)
+				}
+			}
+			continue
+		}
+		keep(s)
+	}
 	byStart := func(a, b Span) int { return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(a.Type, b.Type)) }
 	slices.SortFunc(kept, byStart)
 	slices.SortFunc(nested, byStart)
 	return kept, nested
+}
+
+// uncovered returns the parts of s that no kept span covers and that still hold
+// a word.
+func uncovered(s Span, owner []int32, text string) []Span {
+	var out []Span
+	for start := s.Start; start < s.End; {
+		if owner[start] != 0 {
+			start++
+			continue
+		}
+		end := start
+		for end < s.End && owner[end] == 0 {
+			end++
+		}
+		from, to := start, end
+		start = end
+		for from < to && !wordStart(text[from:to]) {
+			_, size := utf8.DecodeRuneInString(text[from:to])
+			from += size
+		}
+		for to > from {
+			r, size := utf8.DecodeLastRuneInString(text[from:to])
+			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+				break
+			}
+			to -= size
+		}
+		if utf8.RuneCountInString(text[from:to]) >= 2 && strings.ContainsFunc(text[from:to], unicode.IsLetter) {
+			out = append(out, Span{Type: s.Type, Start: from, End: to, Score: s.Score})
+		}
+	}
+	return out
+}
+
+func wordStart(s string) bool {
+	r, _ := utf8.DecodeRuneInString(s)
+	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }

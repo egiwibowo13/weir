@@ -19,6 +19,7 @@ import (
 	"github.com/weirhq/weir/internal/modules/usage"
 	"github.com/weirhq/weir/internal/platform/cache"
 	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/weirhq/weir/internal/platform/config"
 	"github.com/weirhq/weir/internal/platform/crypto"
 	"github.com/weirhq/weir/internal/platform/db"
 )
@@ -30,6 +31,7 @@ type Deps struct {
 	Crypto *crypto.Cipher
 	Clock  clock.Clock
 	Logger *slog.Logger
+	NER    config.NER // the zero value leaves the NER service off
 }
 
 // App is the wired application.
@@ -53,7 +55,7 @@ func Wire(d Deps) App {
 	auditMod := audit.New(audit.Deps{DB: d.DB, Clock: d.Clock})
 	identityMod := identity.New(identity.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Logger: d.Logger})
 	catalogMod := catalog.New(catalog.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Logger: d.Logger})
-	privacyMod := privacy.New(privacy.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer()})
+	privacyMod := privacy.New(privacy.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), NER: d.NER})
 	policyMod := policy.New(policy.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Privacy: privacyMod.Service()})
 	settingsMod := settings.New(settings.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Policy: policyMod.Service()})
 	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service(), Projects: settingsMod.Service(), Logger: d.Logger})

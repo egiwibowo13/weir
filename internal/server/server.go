@@ -62,7 +62,7 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
 		return err
 	}
 
-	app := Wire(Deps{DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}, Logger: logger})
+	app := Wire(Deps{DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}, Logger: logger, NER: cfg.Privacy.NER})
 	if err := app.Settings.Sync(ctx, cfg); err != nil {
 		return err
 	}

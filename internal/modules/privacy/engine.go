@@ -42,10 +42,13 @@ type batcher interface {
 
 // Scan implements Engine.
 func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
-	scanned := make([]string, len(texts))
-	offsets := make([][]int32, len(texts))
+	var scanned []string
+	var read []view
+	var source []int // for each scanned view, the text it came from
 	for t, text := range texts {
-		scanned[t], offsets[t] = normalize(text)
+		for _, v := range views(text) {
+			scanned, read, source = append(scanned, v.text), append(read, v), append(source, t)
+		}
 	}
 	limit := e.limit(scanned)
 	limited := make([]context.Context, len(e.detectors))
@@ -78,8 +81,9 @@ func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
 			out.Failed = append(out.Failed, d.ID())
 		}
 		// A detector may return what it found before it failed.
-		for t, spans := range found.spans {
-			out.Texts[t] = append(out.Texts[t], original(spans, offsets[t], len(scanned[t]))...)
+		for i, spans := range found.spans {
+			t := source[i]
+			out.Texts[t] = append(out.Texts[t], read[i].original(spans)...)
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -124,12 +128,10 @@ func run(ctx context.Context, d Detector, texts []string) (out detection) {
 }
 
 // merge keeps, of spans that overlap, the one with the highest score and then
-// the longest. A dropped span of another type that lies within a kept one,
-// including one of the same extent, is returned as nested, so that its data
-// class and policies still count. A dropped
-// free text span, such as a name that runs into a phone number, keeps the parts
-// nothing else covers. Spans outside the text are dropped. Both results are in
-// text order.
+// the longest. A dropped span keeps the parts nothing else covers, so no
+// detected byte is left in the open. A dropped span of another type is also
+// returned as nested, so that its data class and policies still count. Spans
+// outside the text are dropped. Both results are in text order.
 func merge(spans []Span, text string) (kept, nested []Span) {
 	length := len(text)
 	spans = slices.DeleteFunc(spans, func(s Span) bool { return s.Start < 0 || s.End > length || s.Start >= s.End })
@@ -151,28 +153,36 @@ func merge(spans []Span, text string) (kept, nested []Span) {
 		}
 	}
 	for _, s := range spans {
-		if i := slices.IndexFunc(owner[s.Start:s.End], func(o int32) bool { return o != 0 }); i >= 0 {
-			k := kept[owner[s.Start+i]-1]
-			if k.Start <= s.Start && s.End <= k.End && s.Type != k.Type {
-				nested = append(nested, s)
-			} else if detectors.FreeText(s.Type) {
-				for _, piece := range uncovered(s, owner, text) {
-					keep(piece)
-				}
-			}
+		i := slices.IndexFunc(owner[s.Start:s.End], func(o int32) bool { return o != 0 })
+		if i < 0 {
+			keep(s)
 			continue
 		}
-		keep(s)
+		winner := kept[owner[s.Start+i]-1]
+		within := winner.Start <= s.Start && s.End <= winner.End
+		if !within {
+			for _, piece := range uncovered(s, owner, text) {
+				keep(piece)
+			}
+		}
+		if s.Type != winner.Type {
+			nested = append(nested, s)
+		}
 	}
 	byStart := func(a, b Span) int { return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(a.Type, b.Type)) }
 	slices.SortFunc(kept, byStart)
 	slices.SortFunc(nested, byStart)
-	return kept, nested
+	return kept, slices.Compact(nested)
 }
 
-// uncovered returns the parts of s that no kept span covers and that still hold
-// a word.
+// uncovered returns the parts of s that no kept span covers and that hold a
+// letter or a digit. Free text is also trimmed to its words.
 func uncovered(s Span, owner []int32, text string) []Span {
+	alnum := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	trim := unicode.IsSpace
+	if detectors.FreeText(s.Type) {
+		trim = func(r rune) bool { return !alnum(r) }
+	}
 	var out []Span
 	for start := s.Start; start < s.End; {
 		if owner[start] != 0 {
@@ -183,27 +193,17 @@ func uncovered(s Span, owner []int32, text string) []Span {
 		for end < s.End && owner[end] == 0 {
 			end++
 		}
-		from, to := start, end
+		from := end - len(strings.TrimLeftFunc(text[start:end], trim))
+		to := from + len(strings.TrimRightFunc(text[from:end], trim))
 		start = end
-		for from < to && !wordStart(text[from:to]) {
-			_, size := utf8.DecodeRuneInString(text[from:to])
-			from += size
+		piece := text[from:to]
+		if !strings.ContainsFunc(piece, alnum) {
+			continue
 		}
-		for to > from {
-			r, size := utf8.DecodeLastRuneInString(text[from:to])
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
-				break
-			}
-			to -= size
+		if detectors.FreeText(s.Type) && (utf8.RuneCountInString(piece) < 2 || !strings.ContainsFunc(piece, unicode.IsLetter)) {
+			continue
 		}
-		if utf8.RuneCountInString(text[from:to]) >= 2 && strings.ContainsFunc(text[from:to], unicode.IsLetter) {
-			out = append(out, Span{Type: s.Type, Start: from, End: to, Score: s.Score})
-		}
+		out = append(out, Span{Type: s.Type, Start: from, End: to, Score: s.Score})
 	}
 	return out
-}
-
-func wordStart(s string) bool {
-	r, _ := utf8.DecodeRuneInString(s)
-	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }

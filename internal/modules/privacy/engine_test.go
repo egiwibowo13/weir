@@ -32,12 +32,13 @@ func TestMerge(t *testing.T) {
 		in   []Span
 		want []string
 	}{
-		"apart and in order":    {[]Span{s("B", 5, 8, .5), s("A", 0, 3, .5)}, []string{"A", "B"}},
-		"touching stay":         {[]Span{s("A", 0, 3, .5), s("B", 3, 6, .5)}, []string{"A", "B"}},
-		"higher score wins":     {[]Span{s("LONG", 0, 9, .5), s("SURE", 2, 4, .9)}, []string{"SURE"}},
-		"same score, longer":    {[]Span{s("SHORT", 0, 4, .9), s("LONG", 2, 9, .9)}, []string{"LONG"}},
-		"loser frees neighbour": {[]Span{s("MID", 2, 6, .8), s("TOP", 5, 9, .9), s("LEFT", 0, 3, .5)}, []string{"LEFT", "TOP"}},
-		"invalid dropped":       {[]Span{s("A", -1, 3, 1), s("B", 4, 4, 1), s("C", 2, 99, 1), s("D", 0, 1, .1)}, []string{"D"}},
+		"apart and in order": {[]Span{s("B", 5, 8, .5), s("A", 0, 3, .5)}, []string{"A", "B"}},
+		"touching stay":      {[]Span{s("A", 0, 3, .5), s("B", 3, 6, .5)}, []string{"A", "B"}},
+		"higher score wins":  {[]Span{s("LONG", 0, 9, .5), s("SURE", 2, 4, .9)}, []string{"LONG", "SURE", "LONG"}},
+		"same score, longer": {[]Span{s("SHORT", 0, 4, .9), s("LONG", 2, 9, .9)}, []string{"SHORT", "LONG"}},
+		"within, gone":       {[]Span{s("IN", 3, 5, .5), s("OUT", 2, 9, .9)}, []string{"OUT"}},
+		"rest of a loser":    {[]Span{s("MID", 2, 6, .8), s("TOP", 5, 9, .9), s("LEFT", 0, 3, .5)}, []string{"LEFT", "MID", "TOP"}},
+		"invalid dropped":    {[]Span{s("A", -1, 3, 1), s("B", 4, 4, 1), s("C", 2, 99, 1), s("D", 0, 1, .1)}, []string{"D"}},
 	} {
 		var got []string
 		kept, _ := merge(tt.in, "abcdefghij")

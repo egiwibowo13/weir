@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // PackSecrets is the detector pack for credentials.
@@ -73,12 +74,41 @@ var basicAuth = regexp.MustCompile(`(?i)basic\s+([A-Za-z0-9+/]{8,512}={0,2})`)
 // queryNext is the start of the next parameter of a query string.
 var queryNext = regexp.MustCompile(`&[A-Za-z0-9_\-]{1,40}=`)
 
-const maxValue = 512 // bytes of a generic secret that are looked at
+// maxValue is how much of a value is looked at to judge it, which keeps many
+// rejected names linear. An accepted value is then covered to its real end.
+const maxValue = 512
+
+// closingQuote returns where the quote that ends body is, skipping escaped ones,
+// or -1.
+func closingQuote(body, quote string) int {
+	for from := 0; ; {
+		n := strings.Index(body[from:], quote)
+		if n < 0 {
+			return -1
+		}
+		n += from
+		slashes := 0
+		for slashes < n && body[n-slashes-1] == '\\' {
+			slashes++
+		}
+		if len(quote) > 1 || slashes%2 == 0 {
+			return n
+		}
+		from = n + 1
+	}
+}
 
 // valueAt returns the value that starts at i: the content of a quoted string, or
-// else everything up to a space.
-func valueAt(text string, i int) (start, end int) {
-	window := text[i:min(len(text), i+maxValue)]
+// else everything up to a space. It looks at no more than limit bytes.
+func valueAt(text string, i, limit int) (start, end int) {
+	stop := len(text)
+	if stop-i > limit {
+		stop = i + limit
+		for stop > i && !utf8.RuneStart(text[stop]) {
+			stop--
+		}
+	}
+	window := text[i:stop]
 	escaped := strings.HasPrefix(window, `\`) && len(window) > 1 && strings.IndexByte("\"'", window[1]) >= 0
 	if escaped {
 		window, i = window[1:], i+1
@@ -89,7 +119,7 @@ func valueAt(text string, i int) (start, end int) {
 			quote = `\` + quote
 		}
 		body := window[1:]
-		if n := strings.Index(body, quote); n >= 0 {
+		if n := closingQuote(body, quote); n >= 0 {
 			body = body[:n]
 		}
 		if n := strings.IndexByte(body, '\n'); n >= 0 {
@@ -97,7 +127,12 @@ func valueAt(text string, i int) (start, end int) {
 		}
 		return i + 1, i + 1 + len(body)
 	}
-	if n := strings.IndexFunc(window, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("\"'`", r) }); n >= 0 {
+	// Chinese, Japanese and Korean are written without spaces.
+	ends := func(r rune) bool {
+		return unicode.IsSpace(r) || strings.ContainsRune("\"'`", r) ||
+			unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul)
+	}
+	if n := strings.IndexFunc(window, ends); n >= 0 {
 		window = window[:n]
 	}
 	if next := queryNext.FindStringIndex(window); next != nil {
@@ -169,10 +204,25 @@ func findAPIKeys(text string) []match {
 				found = append(found, match{m[2], m[3], scoreSecret})
 			}
 		}
-		out = addApart(out, found)
+		out = append(out, found...)
 	}
-	out = addApart(out, findBasicAuth(text))
-	return addApart(out, findAssigned(text))
+	out = append(out, findBasicAuth(text)...)
+	return join(append(out, findAssigned(text)...))
+}
+
+// join unites matches that overlap, so that two readings of one credential, such
+// as a key id followed by its secret, never leave a part of either uncovered.
+func join(found []match) []match {
+	slices.SortFunc(found, func(a, b match) int { return a.start - b.start })
+	var out []match
+	for _, m := range found {
+		if last := len(out) - 1; last >= 0 && m.start < out[last].end {
+			out[last].end = max(out[last].end, m.end)
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 func findBasicAuth(text string) []match {
@@ -196,11 +246,20 @@ func findAssigned(text string) []match {
 	var out []match
 	covered := 0
 	for _, m := range assigned.FindAllStringSubmatchIndex(text, -1) {
-		start, end := valueAt(text, m[1])
+		if m[1] < covered {
+			continue // inside a value already taken
+		}
+		start, end := valueAt(text, m[1], maxValue)
+		separator := text[m[2]:m[3]]
 		// After a bare space only a long value counts, as in "Bearer <token>".
-		spaceOnly := strings.TrimSpace(text[m[2]:m[3]]) == ""
-		if start < covered || (spaceOnly && end-start < 16) || end-start < 8 || !looksRandom(text[start:end]) {
+		// Without ":" or "=" a quoted phrase is prose about passwords.
+		spaceOnly := strings.TrimSpace(separator) == ""
+		prose := !strings.ContainsAny(separator, ":=") && strings.ContainsAny(text[start:end], " \t")
+		if prose || (spaceOnly && end-start < 16) || end-start < 8 || !looksRandom(text[start:end]) {
 			continue
+		}
+		if end-m[1] >= maxValue-utf8.UTFMax {
+			start, end = valueAt(text, m[1], len(text))
 		}
 		covered = end
 		out = append(out, match{start, end, scoreSecret})

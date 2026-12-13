@@ -34,8 +34,10 @@ func validCard(d []byte) bool {
 }
 
 // findCards reads digits joined by single spaces or hyphens. It tries every
-// group as a start, so a number before a card does not hide it. It is written by
-// hand as a pattern tried at every group is far too slow on long rows of digits.
+// group as a start, also inside a number already found, as the first window that
+// passes Luhn may begin before the real card and end inside it. Overlapping
+// windows are joined. It is written by hand as a pattern tried at every group is
+// far too slow on long rows of digits.
 func findCards(text string) []match {
 	digit := func(i int) bool { return i < len(text) && text[i] >= '0' && text[i] <= '9' }
 	var out []match
@@ -62,8 +64,11 @@ func findCards(text string) []match {
 		}
 		for n := count; n >= minCard; n-- {
 			if end := ends[n]; end > 0 && !wordAfter(text, end) && validCard(number[:n]) {
-				out = append(out, match{start, end, scoreCard})
-				start = end - 1
+				if last := len(out) - 1; last >= 0 && start < out[last].end {
+					out[last].end = max(out[last].end, end)
+				} else {
+					out = append(out, match{start, end, scoreCard})
+				}
 				break
 			}
 		}

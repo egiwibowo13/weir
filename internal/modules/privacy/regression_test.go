@@ -2,10 +2,12 @@ package privacy
 
 import (
 	"context"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // found lists what a scan reports for one text, as "TYPE=value". Nested
@@ -128,5 +130,121 @@ func TestRejectedMatchesStayLinear(t *testing.T) {
 			t.Errorf("%s: failed %v %v after %v", name, got.Failed, err, time.Since(start))
 		}
 		t.Logf("%s 2MB: %v", name, time.Since(start).Round(time.Millisecond))
+	}
+}
+
+// An invisible character may be all that separates a label from its value.
+func TestInvisibleCharactersAsSeparators(t *testing.T) {
+	aws := "AKIA" + "IOSFODNN7EXAMPLE"
+	for text, want := range map[string]string{
+		"kartu\u200b" + card:        "CREDIT_CARD=" + card,
+		"hp\u200b081234567890":      "PHONE=081234567890",
+		"Budi\u200b081234567890":    "PHONE=081234567890",
+		"NIK\u00ad3174010101900001": "ID_NIK=3174010101900001",
+		"key\u200b" + skKey:         "SECRET_API_KEY=" + skKey,
+		"key\u200b" + aws:           "SECRET_API_KEY=" + aws,
+	} {
+		if got := found(t, text); !slices.Contains(got, want) {
+			t.Errorf("%q: %q lacks %s", text, got, want)
+		}
+	}
+}
+
+// uncoveredDigits returns the digits of text[from:] that no span covers.
+func uncoveredDigits(t *testing.T, svc Service, text string, from int) string {
+	t.Helper()
+	got, err := svc.Scan(context.Background(), []string{text})
+	if err != nil || len(got.Failed) != 0 {
+		t.Fatal(got.Failed, err)
+	}
+	var open []byte
+	for i := from; i < len(text); i++ {
+		covered := slices.ContainsFunc(got.Texts[0], func(s Span) bool { return s.Start <= i && i < s.End })
+		if !covered && text[i] >= '0' && text[i] <= '9' {
+			open = append(open, text[i])
+		}
+	}
+	return string(open)
+}
+
+// Numbers next to numbers form windows that pass for something else. Whatever
+// wins, every digit of a phone or card must stay covered.
+func TestEveryDigitIsCovered(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	group := func(n int) string {
+		out := make([]byte, n)
+		for i := range out {
+			out[i] = byte('0' + random.IntN(10))
+		}
+		return string(out)
+	}
+	phone := func() string { return "08" + group(2) + " " + group(4) + " " + group(4) }
+	spacedCard := func() string {
+		number := []byte("5" + group(15))
+		for check := byte('0'); check <= '9'; check++ {
+			number[15] = check
+			sum := 0
+			for i := range 16 {
+				n := int(number[15-i] - '0')
+				if i%2 == 1 {
+					if n *= 2; n > 9 {
+						n -= 9
+					}
+				}
+				sum += n
+			}
+			if sum%10 == 0 {
+				break
+			}
+		}
+		s := string(number)
+		return s[:4] + " " + s[4:8] + " " + s[8:12] + " " + s[12:]
+	}
+	svc := New(Deps{}).Service()
+	for range 2000 {
+		for _, c := range []struct{ prefix, value string }{
+			{"hp ", phone() + " " + phone()},
+			{"rek ", phone() + " " + phone() + " " + phone()},
+			{"qty " + group(1) + " ", spacedCard()},
+			{"tgl " + group(4) + " ", spacedCard()},
+		} {
+			if open := uncoveredDigits(t, svc, c.prefix+c.value, len(c.prefix)); open != "" {
+				t.Fatalf("%q leaves %s", c.prefix+c.value, open)
+			}
+		}
+	}
+}
+
+func TestLongAndJoinedSecrets(t *testing.T) {
+	aws := "AKIA" + "IOSFODNN7EXAMPLE"
+	long := strings.Repeat("Zx9qLm3vTr8kPa", 70)
+	for text, value := range map[string]string{
+		"token=" + long:                                    long,
+		`password: "` + long + `" ok`:                      long,
+		"token=abc123def456," + aws:                        "abc123def456," + aws,
+		"password: Zx9qLm3vTr8kPa," + aws:                  "Zx9qLm3vTr8kPa," + aws,
+		"password: " + aws + ":wJalr9XUtn":                 aws + ":wJalr9XUtn",
+		`{"password":"ab\"cd1234XYZ99"}`:                   `ab\"cd1234XYZ99`,
+		"token: ab1cd2ef3" + strings.Repeat("\u4e2d", 300): "ab1cd2ef3",
+	} {
+		if got := found(t, text); !slices.Equal(got, []string{"SECRET_API_KEY=" + value}) {
+			t.Errorf("%.60q: %.80q", text, got)
+		}
+	}
+	// A long value without spaces in another script stays valid UTF 8.
+	for _, s := range found(t, "token=a1b2c3d4"+strings.Repeat("é", 600)) {
+		if !utf8.ValidString(s) {
+			t.Error("a span cuts a character")
+		}
+	}
+	for _, text := range []string{
+		`Set the password "at least 8 characters" now`,
+		`the token "item 1 of the list" is shown`,
+		`secret "we meet at 10 tomorrow"`,
+		`password is "lupa lagi 2 kali"`,
+	} {
+		if got := found(t, text); len(got) != 0 {
+			t.Errorf("%q: %q", text, got)
+		}
 	}
 }

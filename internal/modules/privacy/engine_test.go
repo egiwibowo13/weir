@@ -40,7 +40,8 @@ func TestMerge(t *testing.T) {
 		"invalid dropped":       {[]Span{s("A", -1, 3, 1), s("B", 4, 4, 1), s("C", 2, 99, 1), s("D", 0, 1, .1)}, []string{"D"}},
 	} {
 		var got []string
-		for _, span := range merge(tt.in, 10) {
+		kept, _ := merge(tt.in, 10)
+		for _, span := range kept {
 			got = append(got, span.Type)
 		}
 		if !slices.Equal(got, tt.want) {
@@ -173,6 +174,41 @@ func TestScanIndonesiaOverlaps(t *testing.T) {
 		}
 		if !slices.Equal(types, []string{want}) {
 			t.Errorf("%q: %v, want %s", text, types, want)
+		}
+	}
+}
+
+// A secret or card inside a URL is covered by the URL, and still reported.
+func TestScanNested(t *testing.T) {
+	text := "buka https://x.id/a?token=1&api_key=" + "sk-" + "proj-4fQz8Lm2Xc7Vb1Nk9Rt5Wy3H&cc=4111111111111111"
+	got, err := New(Deps{}).Service().Scan(context.Background(), []string{text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := func(spans []Span) (out []string) {
+		for _, s := range spans {
+			out = append(out, s.Type)
+		}
+		return out
+	}
+	if !slices.Equal(types(got.Texts[0]), []string{"URL_WITH_TOKEN"}) {
+		t.Errorf("kept %v", types(got.Texts[0]))
+	}
+	if n := types(got.Nested[0]); !slices.Contains(n, "SECRET_API_KEY") || !slices.Contains(n, "CREDIT_CARD") {
+		t.Errorf("nested %v", n)
+	}
+}
+
+func TestScanSecretOverlaps(t *testing.T) {
+	for text, want := range map[string]string{
+		"postgres://weir:s3cret@db.contoh.id/x":    "DB_CONNECTION", // also reads as an email
+		"password: budi1234@contoh.co.id":          "SECRET_API_KEY",
+		"pasien diabetes":                          "HEALTH_TERMS",
+		"token=eyJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.x9": "JWT",
+	} {
+		got, err := New(Deps{}).Service().Scan(context.Background(), []string{text})
+		if err != nil || len(got.Texts[0]) != 1 || got.Texts[0][0].Type != want {
+			t.Errorf("%q: %+v %v", text, got.Texts, err)
 		}
 	}
 }

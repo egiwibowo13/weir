@@ -133,7 +133,9 @@ var tables = map[string]table{
 	},
 }
 
-func allDetectors() []Detector { return append(Global(), Indonesia()...) }
+func allDetectors() []Detector {
+	return slices.Concat(Global(), Indonesia(), Secrets(), Dictionaries())
+}
 
 func TestDetectors(t *testing.T) {
 	all := allDetectors()
@@ -144,8 +146,11 @@ func TestDetectors(t *testing.T) {
 		t.Run(d.ID(), func(t *testing.T) {
 			table := tables[d.ID()]
 			wantPack := PackGlobal
-			if strings.HasPrefix(d.ID(), "ID_") {
+			switch {
+			case strings.HasPrefix(d.ID(), "ID_"):
 				wantPack = PackIndonesia
+			case slices.ContainsFunc(Secrets(), func(s Detector) bool { return s.ID() == d.ID() }):
+				wantPack = PackSecrets
 			}
 			if d.Pack() != wantPack || len(table.found) < 10 || len(table.none) < 10 {
 				t.Fatalf("pack %s, %d positive, %d negative", d.Pack(), len(table.found), len(table.none))

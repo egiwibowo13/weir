@@ -1,0 +1,190 @@
+# Health terms, English. One term per line, matched as whole words without regard to case.
+# Source: compiled for Weir from general medical vocabulary. It is not copied from a
+# published list or coding system. Words with a common everyday meaning (cold, virus,
+# obat, sakit) are left out on purpose, as a match makes a request restricted.
+diabetes
+diabetic
+hypertension
+high blood pressure
+low blood pressure
+heart disease
+heart attack
+heart failure
+coronary artery disease
+arrhythmia
+atrial fibrillation
+angina
+cardiac arrest
+stroke patient
+aneurysm
+thrombosis
+embolism
+anemia
+leukemia
+lymphoma
+melanoma
+carcinoma
+sarcoma
+tumor
+breast cancer
+lung cancer
+colon cancer
+prostate cancer
+cervical cancer
+liver cancer
+chemotherapy
+radiotherapy
+radiation therapy
+metastasis
+biopsy
+asthma
+bronchitis
+pneumonia
+tuberculosis
+emphysema
+chronic obstructive pulmonary disease
+copd
+sleep apnea
+covid-19
+influenza
+hepatitis
+cirrhosis
+fatty liver
+gallstones
+pancreatitis
+gastritis
+gerd
+stomach ulcer
+irritable bowel syndrome
+crohn's disease
+ulcerative colitis
+appendicitis
+hemorrhoids
+kidney failure
+kidney disease
+kidney stones
+dialysis
+urinary tract infection
+hiv
+aids
+syphilis
+gonorrhea
+chlamydia
+herpes
+sexually transmitted disease
+epilepsy
+seizures
+migraine
+parkinson's disease
+alzheimer's disease
+dementia
+multiple sclerosis
+cerebral palsy
+meningitis
+encephalitis
+paralysis
+neuropathy
+autism
+adhd
+down syndrome
+major depression
+depressive disorder
+anxiety disorder
+panic disorder
+bipolar disorder
+schizophrenia
+psychosis
+ptsd
+obsessive compulsive disorder
+eating disorder
+anorexia
+bulimia
+insomnia
+suicidal
+self harm
+addiction
+alcoholism
+substance abuse
+psychiatrist
+psychotherapy
+antidepressant
+antipsychotic
+arthritis
+rheumatoid arthritis
+osteoarthritis
+osteoporosis
+gout
+scoliosis
+herniated disc
+bone fracture
+amputation
+psoriasis
+eczema
+dermatitis
+leprosy
+scabies
+lupus
+fibromyalgia
+thyroid disorder
+hypothyroidism
+hyperthyroidism
+obesity
+high cholesterol
+hyperlipidemia
+malaria
+dengue fever
+typhoid
+cholera
+measles
+chickenpox
+rubella
+mumps
+tetanus
+polio
+rabies
+sepsis
+cataract
+glaucoma
+blindness
+deafness
+pregnancy
+pregnant
+miscarriage
+abortion
+infertility
+contraception
+ivf
+menopause
+endometriosis
+cesarean section
+prenatal
+diagnosis
+diagnosed with
+prognosis
+medical record
+medical history
+lab result
+blood test
+blood type
+blood sugar
+prescription
+insulin
+metformin
+amlodipine
+antiretroviral
+antibiotic
+chronic illness
+terminal illness
+disability
+organ transplant
+surgery
+hospitalized
+intensive care
+allergy
+immunodeficiency
+autoimmune disease
+genetic disorder
+dna test
+hemophilia
+thalassemia
+sickle cell

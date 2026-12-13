@@ -1,0 +1,218 @@
+# Health terms, Indonesian. One term per line, matched as whole words without regard to case.
+# Source: compiled for Weir from general medical vocabulary. It is not copied from a
+# published list or coding system. Words with a common everyday meaning (cold, virus,
+# obat, sakit) are left out on purpose, as a match makes a request restricted.
+diabetes
+kencing manis
+gula darah
+hipertensi
+darah tinggi
+tekanan darah tinggi
+darah rendah
+penyakit jantung
+serangan jantung
+gagal jantung
+jantung koroner
+aritmia
+angina
+henti jantung
+pasien stroke
+aneurisma
+trombosis
+emboli
+anemia
+kurang darah
+leukemia
+kanker darah
+limfoma
+melanoma
+karsinoma
+sarkoma
+tumor
+kanker
+kanker payudara
+kanker paru
+kanker usus
+kanker prostat
+kanker serviks
+kanker hati
+kemoterapi
+radioterapi
+terapi radiasi
+metastasis
+biopsi
+asma
+bronkitis
+pneumonia
+radang paru
+tuberkulosis
+tbc
+penyakit paru obstruktif
+sesak napas kronis
+apnea tidur
+covid-19
+influenza
+hepatitis
+sirosis
+perlemakan hati
+batu empedu
+pankreatitis
+radang lambung
+maag kronis
+asam lambung
+tukak lambung
+radang usus
+usus buntu
+wasir
+ambeien
+gagal ginjal
+penyakit ginjal
+batu ginjal
+cuci darah
+hemodialisis
+infeksi saluran kemih
+hiv
+aids
+odha
+sifilis
+raja singa
+gonore
+kencing nanah
+klamidia
+herpes
+penyakit menular seksual
+infeksi menular seksual
+epilepsi
+ayan
+kejang
+migrain
+parkinson
+alzheimer
+demensia
+pikun
+sklerosis ganda
+lumpuh otak
+meningitis
+radang otak
+kelumpuhan
+neuropati
+autisme
+sindrom down
+gangguan jiwa
+odgj
+depresi berat
+gangguan depresi
+gangguan kecemasan
+serangan panik
+gangguan bipolar
+skizofrenia
+psikosis
+gangguan stres pascatrauma
+gangguan obsesif kompulsif
+gangguan makan
+anoreksia
+bulimia
+insomnia
+bunuh diri
+menyakiti diri
+kecanduan
+ketergantungan alkohol
+penyalahgunaan narkoba
+psikiater
+psikoterapi
+antidepresan
+antipsikotik
+rematik
+radang sendi
+pengapuran sendi
+osteoporosis
+asam urat
+skoliosis
+saraf terjepit
+patah tulang
+amputasi
+psoriasis
+eksim
+dermatitis
+kusta
+kudis
+lupus
+fibromialgia
+gangguan tiroid
+hipotiroid
+hipertiroid
+obesitas
+kolesterol tinggi
+malaria
+demam berdarah
+tifus
+kolera
+campak
+cacar air
+rubela
+gondongan
+tetanus
+polio
+rabies
+sepsis
+katarak
+glaukoma
+kebutaan
+tuli
+tunanetra
+tunarungu
+tunagrahita
+hamil
+kehamilan
+keguguran
+aborsi
+kemandulan
+infertilitas
+kontrasepsi
+bayi tabung
+menopause
+endometriosis
+operasi caesar
+diagnosis
+diagnosa
+didiagnosis
+prognosis
+rekam medis
+riwayat penyakit
+riwayat medis
+hasil lab
+hasil laboratorium
+tes darah
+golongan darah
+resep dokter
+insulin
+metformin
+amlodipine
+antiretroviral
+antibiotik
+penyakit kronis
+penyakit menahun
+stadium akhir
+disabilitas
+penyandang cacat
+transplantasi organ
+operasi bedah
+rawat inap
+opname
+alergi
+penyakit autoimun
+kelainan genetik
+tes dna
+hemofilia
+talasemia
+vertigo
+sinusitis
+amandel
+difteri
+batuk rejan
+cacingan
+diare akut
+disentri
+gizi buruk
+stunting
+kurang gizi

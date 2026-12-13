@@ -909,7 +909,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - `internal/modules/privacy`: registry detector, `Engine.Scan` paralel per detector dengan batas waktu, merge span yang tumpang tindih (ambil yang skor tertinggi, lalu yang terpanjang).
 - Detector `EMAIL`, `PHONE`, `CREDIT_CARD`, `IBAN`, `IP_ADDRESS`, `URL_WITH_TOKEN`.
 - **Test:** table test positif dan negatif per detector (minimal 10 kasus masing masing), termasuk teks bahasa Indonesia.
-- Catatan implementasi: `Scan` hanya error jika context selesai. Detector yang timeout (2 detik per detector untuk semua teks, ditambah 2 detik per MiB), error, atau panic masuk `ScanResult.Failed`; T24 menerapkan fail open/closed dari daftar itu. Saat span tumpang tindih, yang kalah dibuang utuh: bagian di luar span pemenang tidak tertutup, dan tipenya tidak ikut klasifikasi (T19 perlu memutuskan apakah itu cukup, misal kartu di dalam URL bertoken). Detector dan tipe `Span` ada di `privacy/detectors`, di-alias dari `api.go`.
+- Catatan implementasi: `Scan` hanya error jika context selesai. Detector yang timeout (2 detik per detector untuk semua teks, ditambah 2 detik per MiB), error, atau panic masuk `ScanResult.Failed`; T24 menerapkan fail open/closed dari daftar itu. Saat span tumpang tindih, yang kalah dibuang dari `Texts`: bagian di luar span pemenang tidak tertutup. Temuan yang berada utuh di dalam pemenang tetap dilaporkan di `Nested` (ditambahkan di T17). Detector dan tipe `Span` ada di `privacy/detectors`, di-alias dari `api.go`.
 
 **T16 · Detector Indonesia** (P0, T15)
 - `ID_NIK`, `ID_NPWP`, `ID_KK`, `ID_BPJS`, `ID_BANK_ACCOUNT`, `ID_PLATE` sesuai 8.1.
@@ -919,6 +919,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 **T17 · Detector secrets dan dictionary** (P0, T15)
 - Pola secret, entropi Shannon dengan kata kunci, `PRIVATE_KEY`, `JWT`, `DB_CONNECTION`. Dictionary `HEALTH_TERMS` (daftar awal minimal 150 istilah EN + ID, dari sumber terbuka, cantumkan sumbernya di file).
 - **Test:** contoh key palsu berformat benar terdeteksi, hash git biasa tidak terdeteksi.
+- Catatan implementasi: ID detector secrets adalah `SECRET_API_KEY` (format provider + nilai acak setelah nama seperti password/token/api_key), `PRIVATE_KEY`, `JWT`, `DB_CONNECTION` (URI skema apa pun yang berisi password). `HEALTH_TERMS` ada di pack `global`; daftarnya (186 EN, 214 ID) disusun sendiri dari kosakata medis umum, bukan disalin dari daftar terbit, dan dicatat begitu di header file. `ScanResult.Nested` memuat temuan di dalam span yang lebih panjang (secret atau kartu di dalam URL bertoken); T19 dan T23 wajib menghitungnya untuk kelas dan policy. Scan 32 KB sekitar 10 ms (8 core), 24 ms pada teks buatan yang sangat padat nomor identitas; diperiksa lagi di T49.
 
 **T18 · Container NER** (P0, T15)
 - `/ner`: FastAPI `POST /analyze {text, language?} → {entities:[{type,start,end,score}]}`, `GET /healthz`. Presidio Analyzer + spaCy model multibahasa (pilih model resmi spaCy yang mendukung entitas orang, lokasi, organisasi). Petakan ke `PERSON`, `ORG`, `ADDRESS`.

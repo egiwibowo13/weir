@@ -1,6 +1,8 @@
 package privacy
 
 import (
+	"slices"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weirhq/weir/internal/modules/audit"
@@ -24,7 +26,12 @@ type Module struct {
 
 // New builds the module.
 func New(deps Deps) *Module {
-	return &Module{deps: deps, svc: service{NewEngine(append(detectors.Global(), detectors.Indonesia()...), defaultTimeout)}}
+	return &Module{deps: deps, svc: service{NewEngine(builtin(), defaultTimeout)}}
+}
+
+// builtin lists the detectors that ship with Weir.
+func builtin() []Detector {
+	return slices.Concat(detectors.Global(), detectors.Indonesia(), detectors.Secrets(), detectors.Dictionaries())
 }
 
 // Service returns the module service.

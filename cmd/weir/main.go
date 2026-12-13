@@ -21,10 +21,10 @@ var version = "dev"
 const usage = "usage: weir <serve|migrate|admin|verify-audit|version>"
 
 func main() {
-	os.Exit(run(os.Args[1:], os.LookupEnv, os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], os.LookupEnv, os.Stdin, os.Stdout, os.Stderr))
 }
 
-func run(args []string, env config.LookupFunc, stdout, stderr io.Writer) int {
+func run(args []string, env config.LookupFunc, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprintln(stderr, usage)
 		return 2
@@ -37,7 +37,9 @@ func run(args []string, env config.LookupFunc, stdout, stderr io.Writer) int {
 		return serve(args[1:], env, stdout, stderr)
 	case "migrate":
 		return migrate(args[1:], env, stdout, stderr)
-	case "admin", "verify-audit":
+	case "admin":
+		return admin(args[1:], env, stdin, stdout, stderr)
+	case "verify-audit":
 		fmt.Fprintf(stderr, "weir %s: not implemented yet\n", args[0])
 		return 1
 	default:

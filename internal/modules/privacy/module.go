@@ -4,6 +4,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weirhq/weir/internal/modules/audit"
+	"github.com/weirhq/weir/internal/modules/privacy/detectors"
 	"github.com/weirhq/weir/internal/platform/clock"
 	"github.com/weirhq/weir/internal/platform/db"
 )
@@ -18,16 +19,17 @@ type Deps struct {
 // Module is the privacy module.
 type Module struct {
 	deps Deps
+	svc  service
 }
 
 // New builds the module.
 func New(deps Deps) *Module {
-	return &Module{deps: deps}
+	return &Module{deps: deps, svc: service{NewEngine(detectors.Global(), defaultTimeout)}}
 }
 
 // Service returns the module service.
 func (m *Module) Service() Service {
-	return service{}
+	return m.svc
 }
 
 // Routes registers the admin API routes of the module.

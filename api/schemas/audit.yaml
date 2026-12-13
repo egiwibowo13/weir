@@ -1,0 +1,323 @@
+# Schemas of the audit module.
+Detection:
+  type: object
+  required:
+  - type
+  - count
+  properties:
+    type:
+      type: string
+    count:
+      type: integer
+  additionalProperties: false
+Event:
+  type: object
+  required:
+  - id
+  - seq
+  - ts
+  - kind
+  - application_id
+  - application
+  - data_class
+  - decision
+  - detections
+  - matched_rules
+  - model
+  - action
+  - target_type
+  - target_id
+  - admin
+  properties:
+    id:
+      type: string
+    seq:
+      type: integer
+    ts:
+      type: string
+      format: date-time
+    kind:
+      type: string
+      enum:
+      - request
+      - admin
+    application_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    application:
+      type:
+      - string
+      - 'null'
+    data_class:
+      type:
+      - string
+      - 'null'
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+      - null
+    decision:
+      type:
+      - string
+      - 'null'
+      enum:
+      - allowed
+      - masked
+      - kept_local
+      - blocked
+      - logged_only
+      - rate_limited
+      - budget_blocked
+      - error
+      - null
+    detections:
+      type: array
+      items:
+        $ref: '#/Detection'
+    matched_rules:
+      type: array
+      items:
+        type: string
+    model:
+      type:
+      - string
+      - 'null'
+    action:
+      type:
+      - string
+      - 'null'
+    target_type:
+      type:
+      - string
+      - 'null'
+    target_id:
+      type:
+      - string
+      - 'null'
+    admin:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+EventPage:
+  type: object
+  required:
+  - data
+  - next_cursor
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/Event'
+    next_cursor:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+EventDetail:
+  type: object
+  required:
+  - id
+  - seq
+  - ts
+  - kind
+  - application_id
+  - application
+  - data_class
+  - decision
+  - detections
+  - matched_rules
+  - model
+  - action
+  - target_type
+  - target_id
+  - admin
+  - api_key_id
+  - api_key
+  - end_user_hash
+  - route_name
+  - provider
+  - mode
+  - output_detections
+  - policy_version
+  - tokens_in
+  - tokens_out
+  - cost_usd
+  - latency_weir_ms
+  - latency_model_ms
+  - status_code
+  - error_code
+  - warnings
+  - prev_hash
+  - hash
+  properties:
+    id:
+      type: string
+    seq:
+      type: integer
+    ts:
+      type: string
+      format: date-time
+    kind:
+      type: string
+      enum:
+      - request
+      - admin
+    application_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    application:
+      type:
+      - string
+      - 'null'
+    data_class:
+      type:
+      - string
+      - 'null'
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+      - null
+    decision:
+      type:
+      - string
+      - 'null'
+      enum:
+      - allowed
+      - masked
+      - kept_local
+      - blocked
+      - logged_only
+      - rate_limited
+      - budget_blocked
+      - error
+      - null
+    detections:
+      type: array
+      items:
+        $ref: '#/Detection'
+    matched_rules:
+      type: array
+      items:
+        type: string
+    model:
+      type:
+      - string
+      - 'null'
+    action:
+      type:
+      - string
+      - 'null'
+    target_type:
+      type:
+      - string
+      - 'null'
+    target_id:
+      type:
+      - string
+      - 'null'
+    admin:
+      type:
+      - string
+      - 'null'
+    api_key_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    api_key:
+      type:
+      - string
+      - 'null'
+    end_user_hash:
+      type:
+      - string
+      - 'null'
+    route_name:
+      type:
+      - string
+      - 'null'
+    provider:
+      type:
+      - string
+      - 'null'
+    mode:
+      type:
+      - string
+      - 'null'
+      enum:
+      - monitor
+      - balanced
+      - strict
+      - null
+    output_detections:
+      type: array
+      items:
+        $ref: '#/Detection'
+    policy_version:
+      type:
+      - integer
+      - 'null'
+    tokens_in:
+      type:
+      - integer
+      - 'null'
+    tokens_out:
+      type:
+      - integer
+      - 'null'
+    cost_usd:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    latency_weir_ms:
+      type:
+      - integer
+      - 'null'
+    latency_model_ms:
+      type:
+      - integer
+      - 'null'
+    status_code:
+      type:
+      - integer
+      - 'null'
+    error_code:
+      type:
+      - string
+      - 'null'
+    warnings:
+      type: array
+      items:
+        type: string
+    prev_hash:
+      type: string
+    hash:
+      type: string
+  additionalProperties: false
+VerifyResult:
+  type: object
+  required:
+  - ok
+  - checked
+  - first_bad_seq
+  properties:
+    ok:
+      type: boolean
+    checked:
+      type: integer
+    first_bad_seq:
+      type:
+      - integer
+      - 'null'
+  additionalProperties: false

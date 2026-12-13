@@ -1,0 +1,200 @@
+# Admin and privacy API paths of the privacy module. x-weir-task marks work still to do.
+/admin/v1/detectors:
+  get:
+    operationId: listDetectors
+    summary: Built in and custom detectors
+    tags:
+    - privacy
+    x-weir-task: T34
+    security:
+    - session: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/DetectorList
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/detectors/{detector_id}:
+  parameters:
+  - name: detector_id
+    in: path
+    required: true
+    schema:
+      type: string
+  patch:
+    operationId: updateDetector
+    summary: Enable or reclassify
+    tags:
+    - privacy
+    x-weir-task: T34
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/privacy.yaml#/DetectorPatch
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/Detector
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/detectors/custom:
+  post:
+    operationId: createCustomDetector
+    summary: Add a custom detector
+    tags:
+    - privacy
+    x-weir-task: T39
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/privacy.yaml#/NewCustomDetector
+    responses:
+      '201':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/Detector
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/detectors/custom/test:
+  post:
+    operationId: testCustomDetector
+    summary: Test a pattern
+    tags:
+    - privacy
+    x-weir-task: T39
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/privacy.yaml#/CustomTestRequest
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/CustomTestResult
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/detectors/custom/{id}:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  delete:
+    operationId: deleteCustomDetector
+    summary: Delete a custom detector
+    tags:
+    - privacy
+    x-weir-task: T39
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/privacy/v1/scan:
+  post:
+    operationId: privacyScan
+    summary: Standalone scan
+    tags:
+    - privacy
+    x-weir-task: T21
+    security:
+    - apiKey: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/privacy.yaml#/ScanRequest
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/ScanResponse
+      default:
+        $ref: ../openapi.yaml#/components/responses/OpenAIError
+  servers:
+  - url: http://localhost:8080
+/privacy/v1/transform:
+  post:
+    operationId: privacyTransform
+    summary: Standalone transform
+    tags:
+    - privacy
+    x-weir-task: T21
+    security:
+    - apiKey: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/privacy.yaml#/TransformRequest
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/TransformResponse
+      default:
+        $ref: ../openapi.yaml#/components/responses/OpenAIError
+  servers:
+  - url: http://localhost:8080
+/privacy/v1/restore:
+  post:
+    operationId: privacyRestore
+    summary: Standalone restore
+    tags:
+    - privacy
+    x-weir-task: T21
+    security:
+    - apiKey: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/privacy.yaml#/RestoreRequest
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/privacy.yaml#/RestoreResponse
+      default:
+        $ref: ../openapi.yaml#/components/responses/OpenAIError
+  servers:
+  - url: http://localhost:8080

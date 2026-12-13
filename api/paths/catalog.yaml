@@ -1,0 +1,327 @@
+# Admin and privacy API paths of the catalog module. x-weir-task marks work still to do.
+/admin/v1/providers:
+  get:
+    operationId: listProviders
+    summary: List providers
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+    parameters:
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/ProviderPage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  post:
+    operationId: createProvider
+    summary: Create a provider
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/NewProvider
+    responses:
+      '201':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Provider
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/providers/{id}:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  patch:
+    operationId: updateProvider
+    summary: Update a provider
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/ProviderPatch
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Provider
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  delete:
+    operationId: deleteProvider
+    summary: Delete a provider
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/models:
+  get:
+    operationId: listModels
+    summary: List models
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+    parameters:
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/ModelPage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  post:
+    operationId: createModel
+    summary: Create a model
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/NewModel
+    responses:
+      '201':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Model
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/models/{id}:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  patch:
+    operationId: updateModel
+    summary: Update a model
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/ModelPatch
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Model
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  delete:
+    operationId: deleteModel
+    summary: Delete a model
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/routes:
+  get:
+    operationId: listRoutes
+    summary: List routes
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+    parameters:
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/RoutePage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  post:
+    operationId: createRoute
+    summary: Create a route
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/NewRoute
+    responses:
+      '201':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Route
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/routes/{id}:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  patch:
+    operationId: updateRoute
+    summary: Update a route
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/catalog.yaml#/RoutePatch
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/Route
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  delete:
+    operationId: deleteRoute
+    summary: Delete a route
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/providers/{id}/test:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  post:
+    operationId: testProvider
+    summary: Test the connection
+    tags:
+    - catalog
+    x-weir-task: T32
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/catalog.yaml#/ProviderTest
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error

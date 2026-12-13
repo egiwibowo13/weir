@@ -1,0 +1,66 @@
+# Schemas of the settings module.
+Settings:
+  type: object
+  description: managed_by_file lists the fields that weir.yaml sets and that are read only.
+  required:
+  - name
+  - timezone
+  - default_mode
+  - detector_packs
+  - ner_enabled
+  - retention_days
+  - managed_by_file
+  properties:
+    name:
+      type: string
+    timezone:
+      type: string
+    default_mode:
+      type: string
+      enum:
+      - monitor
+      - balanced
+      - strict
+    detector_packs:
+      type: array
+      items:
+        type: string
+        enum:
+        - global
+        - indonesia
+        - secrets
+    ner_enabled:
+      type: boolean
+    retention_days:
+      type: integer
+    managed_by_file:
+      type: array
+      items:
+        type: string
+  additionalProperties: false
+SettingsPatch:
+  type: object
+  properties:
+    name:
+      type: string
+    timezone:
+      type: string
+    default_mode:
+      type: string
+      enum:
+      - monitor
+      - balanced
+      - strict
+    detector_packs:
+      type: array
+      items:
+        type: string
+        enum:
+        - global
+        - indonesia
+        - secrets
+    ner_enabled:
+      type: boolean
+    retention_days:
+      type: integer
+  additionalProperties: false

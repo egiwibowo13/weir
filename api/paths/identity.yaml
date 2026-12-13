@@ -1,0 +1,220 @@
+# Admin and privacy API paths of the identity module. x-weir-task marks work still to do.
+/admin/v1/setup/status:
+  get:
+    operationId: getSetupStatus
+    summary: Whether the first admin is missing
+    tags:
+    - identity
+    security: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity.yaml#/SetupStatus
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/setup:
+  post:
+    operationId: setup
+    summary: Create the first admin with the setup token
+    tags:
+    - identity
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/identity.yaml#/SetupRequest
+    responses:
+      '201':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity.yaml#/Session
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/auth/login:
+  post:
+    operationId: login
+    summary: Sign in
+    tags:
+    - identity
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/identity.yaml#/LoginRequest
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity.yaml#/Session
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/auth/logout:
+  post:
+    operationId: logout
+    summary: Sign out
+    tags:
+    - identity
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/auth/me:
+  get:
+    operationId: getMe
+    summary: Current session
+    tags:
+    - identity
+    security:
+    - session: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity.yaml#/Session
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/admins:
+  get:
+    operationId: listAdmins
+    summary: Admins and pending invites
+    tags:
+    - identity
+    x-weir-task: T36
+    security:
+    - session: []
+    parameters:
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity.yaml#/AdminAccountPage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/admins/invites:
+  post:
+    operationId: inviteAdmin
+    summary: Invite an admin
+    tags:
+    - identity
+    x-weir-task: T36
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/identity.yaml#/InviteRequest
+    responses:
+      '201':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity.yaml#/Invite
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/admins/invites/{id}:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  delete:
+    operationId: cancelInvite
+    summary: Cancel an invite
+    tags:
+    - identity
+    x-weir-task: T36
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/admins/invites/{token}/accept:
+  parameters:
+  - name: token
+    in: path
+    required: true
+    schema:
+      type: string
+  post:
+    operationId: acceptInvite
+    summary: Accept an invite
+    tags:
+    - identity
+    x-weir-task: T36
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/identity.yaml#/AcceptInviteRequest
+    responses:
+      '201':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/identity.yaml#/Session
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/admins/{id}:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  delete:
+    operationId: removeAdmin
+    summary: Remove an admin
+    tags:
+    - identity
+    x-weir-task: T36
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error

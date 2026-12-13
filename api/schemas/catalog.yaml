@@ -1,0 +1,427 @@
+# Schemas of the catalog module.
+Posture:
+  type: object
+  required:
+  - location
+  - zero_retention
+  - training_use
+  - source_url
+  - verified_at
+  - verified_by
+  properties:
+    location:
+      type: string
+    zero_retention:
+      type: string
+      enum:
+      - not_set
+      - enabled
+      - not_available
+      - local_only
+    training_use:
+      type: string
+      enum:
+      - 'yes'
+      - 'no'
+      - unknown
+    source_url:
+      type:
+      - string
+      - 'null'
+    verified_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    verified_by:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+PostureInput:
+  type: object
+  properties:
+    location:
+      type: string
+    zero_retention:
+      type: string
+      enum:
+      - not_set
+      - enabled
+      - not_available
+      - local_only
+    training_use:
+      type: string
+      enum:
+      - 'yes'
+      - 'no'
+      - unknown
+    source_url:
+      type:
+      - string
+      - 'null'
+    verified:
+      type: boolean
+  additionalProperties: false
+Provider:
+  type: object
+  required:
+  - id
+  - slug
+  - kind
+  - base_url
+  - has_credentials
+  - posture
+  - health
+  - health_checked_at
+  - health_latency_ms
+  - enabled
+  - managed_by_file
+  properties:
+    id:
+      type: string
+      format: uuid
+    slug:
+      type: string
+    kind:
+      type: string
+      enum:
+      - openai
+      - anthropic
+      - ollama
+      - openai_compatible
+    base_url:
+      type:
+      - string
+      - 'null'
+    has_credentials:
+      type: boolean
+    posture:
+      $ref: '#/Posture'
+    health:
+      type: string
+      enum:
+      - unknown
+      - healthy
+      - slow
+      - down
+    health_checked_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    health_latency_ms:
+      type:
+      - integer
+      - 'null'
+    enabled:
+      type: boolean
+    managed_by_file:
+      type: boolean
+  additionalProperties: false
+ProviderPage:
+  type: object
+  required:
+  - data
+  - next_cursor
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/Provider'
+    next_cursor:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+NewProvider:
+  type: object
+  required:
+  - slug
+  - kind
+  properties:
+    slug:
+      type: string
+    kind:
+      type: string
+      enum:
+      - openai
+      - anthropic
+      - ollama
+      - openai_compatible
+    base_url:
+      type:
+      - string
+      - 'null'
+    api_key:
+      type:
+      - string
+      - 'null'
+    posture:
+      $ref: '#/PostureInput'
+  additionalProperties: false
+ProviderPatch:
+  type: object
+  properties:
+    base_url:
+      type:
+      - string
+      - 'null'
+    api_key:
+      type: string
+    posture:
+      $ref: '#/PostureInput'
+    enabled:
+      type: boolean
+  additionalProperties: false
+ProviderTest:
+  type: object
+  required:
+  - ok
+  - latency_ms
+  - error
+  properties:
+    ok:
+      type: boolean
+    latency_ms:
+      type:
+      - integer
+      - 'null'
+    error:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+Model:
+  type: object
+  required:
+  - id
+  - slug
+  - provider_id
+  - provider_model
+  - display_name
+  - max_class
+  - price_in_per_mtok
+  - price_out_per_mtok
+  - latency_p95_ms
+  - enabled
+  - managed_by_file
+  properties:
+    id:
+      type: string
+      format: uuid
+    slug:
+      type: string
+    provider_id:
+      type: string
+      format: uuid
+    provider_model:
+      type: string
+    display_name:
+      type: string
+    max_class:
+      type: string
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+    price_in_per_mtok:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    price_out_per_mtok:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    latency_p95_ms:
+      type:
+      - integer
+      - 'null'
+    enabled:
+      type: boolean
+    managed_by_file:
+      type: boolean
+  additionalProperties: false
+ModelPage:
+  type: object
+  required:
+  - data
+  - next_cursor
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/Model'
+    next_cursor:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+NewModel:
+  type: object
+  required:
+  - slug
+  - provider_id
+  - provider_model
+  - display_name
+  - max_class
+  properties:
+    slug:
+      type: string
+    provider_id:
+      type: string
+      format: uuid
+    provider_model:
+      type: string
+    display_name:
+      type: string
+    max_class:
+      type: string
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+    price_in_per_mtok:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    price_out_per_mtok:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+  additionalProperties: false
+ModelPatch:
+  type: object
+  properties:
+    provider_model:
+      type: string
+    display_name:
+      type: string
+    max_class:
+      type: string
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+    price_in_per_mtok:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    price_out_per_mtok:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    enabled:
+      type: boolean
+  additionalProperties: false
+Route:
+  type: object
+  required:
+  - id
+  - name
+  - primary_model_id
+  - fallback_model_id
+  - timeout_ms
+  - max_retries
+  - used_by
+  - requests_24h
+  - enabled
+  - managed_by_file
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    primary_model_id:
+      type: string
+      format: uuid
+    fallback_model_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    timeout_ms:
+      type: integer
+    max_retries:
+      type: integer
+    used_by:
+      type: array
+      items:
+        type: string
+    requests_24h:
+      type: integer
+    enabled:
+      type: boolean
+    managed_by_file:
+      type: boolean
+  additionalProperties: false
+RoutePage:
+  type: object
+  required:
+  - data
+  - next_cursor
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/Route'
+    next_cursor:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+NewRoute:
+  type: object
+  required:
+  - name
+  - primary_model_id
+  properties:
+    name:
+      type: string
+    primary_model_id:
+      type: string
+      format: uuid
+    fallback_model_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    timeout_ms:
+      type: integer
+    max_retries:
+      type: integer
+  additionalProperties: false
+RoutePatch:
+  type: object
+  properties:
+    primary_model_id:
+      type: string
+      format: uuid
+    fallback_model_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    timeout_ms:
+      type: integer
+    max_retries:
+      type: integer
+    enabled:
+      type: boolean
+  additionalProperties: false

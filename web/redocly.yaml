@@ -1,0 +1,10 @@
+extends:
+  - recommended
+rules:
+  # Public routes declare an empty security list on purpose.
+  security-defined: error
+  # /events/verify and /events/{id} are distinct methods and paths in the router.
+  no-ambiguous-paths: off
+  operation-4xx-response: off
+  # The server URLs are local defaults of a self hosted product.
+  no-server-example.com: off

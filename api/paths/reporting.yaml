@@ -1,0 +1,28 @@
+# Admin and privacy API paths of the reporting module. x-weir-task marks work still to do.
+/admin/v1/overview:
+  get:
+    operationId: getOverview
+    summary: Overview dashboard
+    tags:
+    - reporting
+    x-weir-task: T30
+    security:
+    - session: []
+    parameters:
+    - name: range
+      in: query
+      schema:
+        type: string
+        enum:
+        - 24h
+        - 7d
+        - 30d
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reporting.yaml#/Overview
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error

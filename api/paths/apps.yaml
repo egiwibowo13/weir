@@ -1,0 +1,197 @@
+# Admin and privacy API paths of the apps module. x-weir-task marks work still to do.
+/admin/v1/applications:
+  get:
+    operationId: listApplications
+    summary: List applications
+    tags:
+    - apps
+    security:
+    - session: []
+    parameters:
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/apps.yaml#/ApplicationPage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  post:
+    operationId: createApplication
+    summary: Create an application
+    tags:
+    - apps
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/apps.yaml#/NewApplication
+    responses:
+      '201':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/apps.yaml#/Application
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/applications/{id}:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  get:
+    operationId: getApplication
+    summary: Get an application
+    tags:
+    - apps
+    security:
+    - session: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/apps.yaml#/Application
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  patch:
+    operationId: updateApplication
+    summary: Update an application
+    tags:
+    - apps
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/apps.yaml#/ApplicationPatch
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/apps.yaml#/Application
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  delete:
+    operationId: deleteApplication
+    summary: Delete and revoke all keys
+    tags:
+    - apps
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/applications/{id}/keys:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  get:
+    operationId: listKeys
+    summary: List API keys
+    tags:
+    - apps
+    security:
+    - session: []
+    parameters:
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/apps.yaml#/APIKeyPage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  post:
+    operationId: createKey
+    summary: Create an API key
+    tags:
+    - apps
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/apps.yaml#/NewAPIKey
+    responses:
+      '201':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/apps.yaml#/CreatedAPIKey
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/keys/{id}/revoke:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  post:
+    operationId: revokeKey
+    summary: Revoke an API key
+    tags:
+    - apps
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/apps.yaml#/APIKey
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error

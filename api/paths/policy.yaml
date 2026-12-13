@@ -1,0 +1,217 @@
+# Admin and privacy API paths of the policy module. x-weir-task marks work still to do.
+/admin/v1/policy-sets/default:
+  get:
+    operationId: getPolicySet
+    summary: Active version and draft
+    tags:
+    - policy
+    x-weir-task: T33
+    security:
+    - session: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/policy.yaml#/PolicySet
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/policy-sets/default/versions:
+  get:
+    operationId: listPolicyVersions
+    summary: Version history
+    tags:
+    - policy
+    x-weir-task: T43
+    security:
+    - session: []
+    parameters:
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/policy.yaml#/PolicyVersionPage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/policy-sets/default/versions/{v}:
+  parameters:
+  - name: v
+    in: path
+    required: true
+    schema:
+      type: integer
+  get:
+    operationId: getPolicyVersion
+    summary: One version
+    tags:
+    - policy
+    x-weir-task: T43
+    security:
+    - session: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/policy.yaml#/PolicyVersionDetail
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/policy-sets/default/draft:
+  put:
+    operationId: saveDraft
+    summary: Save the draft
+    tags:
+    - policy
+    x-weir-task: T33
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/policy.yaml#/DraftRequest
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/policy.yaml#/PolicyVersionDetail
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/policy-sets/default/draft/validate:
+  post:
+    operationId: validateDraft
+    summary: Validate YAML
+    tags:
+    - policy
+    x-weir-task: T33
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/policy.yaml#/DraftRequest
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/policy.yaml#/ValidationResult
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/policy-sets/default/draft/impact:
+  post:
+    operationId: draftImpact
+    summary: Re evaluate the last 24 hours
+    tags:
+    - policy
+    x-weir-task: T42
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/policy.yaml#/ImpactResult
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/policy-sets/default/publish:
+  post:
+    operationId: publishPolicy
+    summary: Publish the draft
+    tags:
+    - policy
+    x-weir-task: T43
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/policy.yaml#/PublishRequest
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/policy.yaml#/PolicyVersionDetail
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/policy-sets/default/rollback:
+  post:
+    operationId: rollbackPolicy
+    summary: Roll back to a version
+    tags:
+    - policy
+    x-weir-task: T43
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/policy.yaml#/RollbackRequest
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/policy.yaml#/PolicyVersionDetail
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/simulate:
+  post:
+    operationId: simulate
+    summary: Try a sample prompt
+    tags:
+    - policy
+    x-weir-task: T42
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/policy.yaml#/SimulateRequest
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/policy.yaml#/SimulateResult
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error

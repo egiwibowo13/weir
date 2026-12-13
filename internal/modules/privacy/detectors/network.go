@@ -28,7 +28,7 @@ func findIPs(text string) []match {
 			continue
 		}
 		if addr, err := netip.ParseAddr(text[start:end]); err == nil && addr.Is6() {
-			out = append(out, match{start, end})
+			out = append(out, match{start, end, scoreIP})
 		}
 	}
 	var v4 []match
@@ -38,7 +38,7 @@ func findIPs(text string) []match {
 			continue
 		}
 		if _, err := netip.ParseAddr(text[start:end]); err == nil {
-			v4 = append(v4, match{start, end})
+			v4 = append(v4, match{start, end, scoreIP})
 		}
 	}
 	return addApart(out, v4) // the IPv4 part of an IPv6 address is not listed again
@@ -92,7 +92,7 @@ func findTokenURLs(text string) []match {
 	for _, m := range urlPattern.FindAllStringIndex(text, -1) {
 		raw := strings.TrimRight(text[m[0]:m[1]], ".,;:!?)]}")
 		if hasSecret(raw) {
-			out = append(out, match{m[0], m[0] + len(raw)})
+			out = append(out, match{m[0], m[0] + len(raw), scoreURL})
 		}
 	}
 	return out

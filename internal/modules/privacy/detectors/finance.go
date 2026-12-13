@@ -41,7 +41,7 @@ func findCards(text string) []match {
 			continue
 		}
 		if end, ok := longestValid(text, m[0], m[1], validCard); ok {
-			out = append(out, match{m[0], end})
+			out = append(out, match{m[0], end, scoreCard})
 		}
 	}
 	return out
@@ -71,7 +71,7 @@ func findIBANs(text string) []match {
 			continue
 		}
 		if end, ok := longestValid(text, m[0], m[1], validIBAN); ok {
-			out = append(out, match{m[0], end})
+			out = append(out, match{m[0], end, scoreIBAN})
 		}
 	}
 	return out

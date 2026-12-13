@@ -21,7 +21,7 @@ func findEmails(text string) []match {
 		if strings.HasSuffix(local, ".") || strings.Contains(local, "..") {
 			continue
 		}
-		out = append(out, match{start, end})
+		out = append(out, match{start, end, scoreEmail})
 	}
 	return out
 }

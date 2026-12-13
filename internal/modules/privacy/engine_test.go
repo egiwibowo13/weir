@@ -98,6 +98,19 @@ func TestScanFailures(t *testing.T) {
 	}
 }
 
+func TestScanLimitGrowsWithSize(t *testing.T) {
+	e := &engine{timeout: time.Second}
+	mib := strings.Repeat("a", 1<<20)
+	for _, tt := range []struct {
+		texts []string
+		want  time.Duration
+	}{{nil, time.Second}, {[]string{"a"}, time.Second}, {[]string{mib}, 2 * time.Second}, {[]string{mib, mib, "a"}, 3 * time.Second}} {
+		if got := e.limit(tt.texts); got != tt.want {
+			t.Errorf("%d texts: %v", len(tt.texts), got)
+		}
+	}
+}
+
 func TestScanRunsInParallel(t *testing.T) {
 	const n = 4
 	started := make(chan struct{}, n)
@@ -133,5 +146,33 @@ func TestScanManyMatches(t *testing.T) {
 	got, err := New(Deps{}).Service().Scan(context.Background(), []string{text})
 	if err != nil || len(got.Failed) != 0 || len(got.Texts[0]) != 4*6000 {
 		t.Fatalf("%d spans, failed %v, %v", len(got.Texts[0]), got.Failed, err)
+	}
+}
+
+// The words around a number decide between detectors that match the same shape.
+func TestScanIndonesiaOverlaps(t *testing.T) {
+	for text, want := range map[string]string{
+		"NIK 3171231505900001":              "ID_NIK",
+		"KK 3171231505900001":               "ID_KK",
+		"NPWP 3171231505900001":             "ID_NPWP",
+		"kartu 4111 1111 1111 1111":         "CREDIT_CARD", // also shaped like a NIK
+		"BPJS 0812345678901":                "ID_BPJS",     // also shaped like a phone
+		"rekening BCA 1234567890":           "ID_BANK_ACCOUNT",
+		"rekening BCA, telp 081234567890":   "PHONE",
+		"bank: NIK 3171231505900001":        "ID_NIK",
+		"plat B 1234 XYZ":                   "ID_PLATE",
+		"NIK 3171231505900001 (bukan 4111)": "ID_NIK",
+	} {
+		got, err := New(Deps{}).Service().Scan(context.Background(), []string{text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var types []string
+		for _, s := range got.Texts[0] {
+			types = append(types, s.Type)
+		}
+		if !slices.Equal(types, []string{want}) {
+			t.Errorf("%q: %v, want %s", text, types, want)
+		}
 	}
 }

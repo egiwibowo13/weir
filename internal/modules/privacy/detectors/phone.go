@@ -58,7 +58,7 @@ func findPhones(text string) []match {
 				continue
 			}
 			if end, ok := longestValid(text, m[0], m[1], validPhone); ok {
-				found = append(found, match{m[0], end})
+				found = append(found, match{m[0], end, scorePhone})
 			}
 		}
 		out = addApart(out, found) // an earlier pattern wins

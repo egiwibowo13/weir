@@ -36,7 +36,10 @@ const (
 	scorePhone = 0.75
 )
 
-type match struct{ start, end int }
+type match struct {
+	start, end int
+	score      float64
+}
 
 // addApart adds the matches of found that overlap none of kept. Both lists are
 // in text order without overlaps of their own, so one pass is enough.
@@ -57,7 +60,6 @@ func addApart(kept, found []match) []match {
 
 type detector struct {
 	id, pack string
-	score    float64
 	find     func(text string) []match
 }
 
@@ -71,7 +73,7 @@ func (d detector) Detect(ctx context.Context, text string) ([]Span, error) {
 	}
 	var out []Span
 	for _, m := range d.find(text) {
-		out = append(out, Span{Type: d.id, Start: m.start, End: m.end, Score: d.score})
+		out = append(out, Span{Type: d.id, Start: m.start, End: m.end, Score: m.score})
 	}
 	return out, ctx.Err()
 }
@@ -79,12 +81,12 @@ func (d detector) Detect(ctx context.Context, text string) ([]Span, error) {
 // Global returns the detectors of the global pack.
 func Global() []Detector {
 	return []Detector{
-		detector{"EMAIL", PackGlobal, scoreEmail, findEmails},
-		detector{"PHONE", PackGlobal, scorePhone, findPhones},
-		detector{"CREDIT_CARD", PackGlobal, scoreCard, findCards},
-		detector{"IBAN", PackGlobal, scoreIBAN, findIBANs},
-		detector{"IP_ADDRESS", PackGlobal, scoreIP, findIPs},
-		detector{"URL_WITH_TOKEN", PackGlobal, scoreURL, findTokenURLs},
+		detector{"EMAIL", PackGlobal, findEmails},
+		detector{"PHONE", PackGlobal, findPhones},
+		detector{"CREDIT_CARD", PackGlobal, findCards},
+		detector{"IBAN", PackGlobal, findIBANs},
+		detector{"IP_ADDRESS", PackGlobal, findIPs},
+		detector{"URL_WITH_TOKEN", PackGlobal, findTokenURLs},
 	}
 }
 

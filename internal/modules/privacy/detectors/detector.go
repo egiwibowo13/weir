@@ -3,6 +3,7 @@ package detectors
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -99,7 +100,10 @@ func Global() []Detector {
 	}
 }
 
-func isWord(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
+// isWord reports whether a value next to r is part of a longer word. An
+// underscore is markdown or a field name, and text such as Chinese is written
+// without spaces, so neither counts.
+func isWord(r rune) bool { return unicode.IsDigit(r) || unicode.Is(unicode.Latin, r) }
 
 // wordBefore and wordAfter report whether a match is glued to a longer word.
 func wordBefore(text string, i int) bool {
@@ -110,6 +114,37 @@ func wordBefore(text string, i int) bool {
 func wordAfter(text string, i int) bool {
 	r, size := utf8.DecodeRuneInString(text[i:])
 	return size > 0 && isWord(r)
+}
+
+// scan offers the matches of pattern to accept, from left to right. accept
+// returns where the value it took ends. A rejected match does not hide what is
+// inside it: the search goes on at its next group. pattern must have a bounded
+// length, or this would be quadratic.
+func scan(text string, pattern *regexp.Regexp, accept func(start, end int) (int, bool)) {
+	for pos := 0; pos < len(text); {
+		m := pattern.FindStringIndex(text[pos:])
+		if m == nil {
+			return
+		}
+		start, end := pos+m[0], pos+m[1]
+		if taken, ok := accept(start, end); ok {
+			pos = taken
+		} else {
+			pos = nextGroup(text, start, end)
+		}
+	}
+}
+
+// nextGroup returns the first place after start, inside the match, where a run
+// of letters or digits begins. Without one it returns end.
+func nextGroup(text string, start, end int) int {
+	alnum := func(b byte) bool { return b >= '0' && b <= '9' || b >= 'A' && b <= 'Z' || b >= 'a' && b <= 'z' }
+	for i := start + 1; i < end; i++ {
+		if alnum(text[i]) && !alnum(text[i-1]) {
+			return i
+		}
+	}
+	return end
 }
 
 // digits returns the ASCII digits of s.

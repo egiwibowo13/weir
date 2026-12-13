@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-var emailPattern = regexp.MustCompile(`[A-Za-z0-9._%+'\-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}`)
+var emailPattern = regexp.MustCompile(`[\p{Latin}0-9._%+'\-]+@(?:[\p{Latin}0-9](?:[\p{Latin}0-9\-]{0,61}[\p{Latin}0-9])?\.)+[\p{Latin}]{2,63}`)
 
 func findEmails(text string) []match {
 	var out []match

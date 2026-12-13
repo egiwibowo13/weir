@@ -149,3 +149,59 @@ func TestNERFailures(t *testing.T) {
 		server.Close()
 	}
 }
+
+// A proxy set for provider traffic must not see the raw text.
+func TestNERIgnoresProxy(t *testing.T) {
+	transport, ok := NewNER("http://ner:8000", time.Second).(*ner).client.Transport.(*http.Transport)
+	if !ok || transport.Proxy != nil {
+		t.Error("the NER client may use a proxy")
+	}
+}
+
+func TestNERKeepsPartialResults(t *testing.T) {
+	var calls atomic.Int32
+	mock := nerMock(t, new(atomic.Int32))
+	failing := map[int32]bool{2: true}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if failing[calls.Add(1)] {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		mock.Config.Handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+	text := "Budi " + strings.Repeat("x", nerChunk-10)
+	texts := []string{text, text, text, text}
+	d := NewNER(server.URL, time.Second).(*ner)
+
+	got, err := d.DetectAll(context.Background(), texts)
+	if err == nil || len(got[0]) != 1 || len(got[1]) != 0 || len(got[2]) != 1 || len(got[3]) != 1 {
+		t.Fatalf("one failed call: %v %v", got, err)
+	}
+
+	calls.Store(0)
+	failing = map[int32]bool{2: true, 3: true}
+	got, err = d.DetectAll(context.Background(), texts)
+	if err == nil || len(got[0]) != 1 || len(got[3]) != 0 || calls.Load() != 3 {
+		t.Fatalf("two failed calls in a row: %v %v, %d calls", got, err, calls.Load())
+	}
+}
+
+// A name at the cut between two chunks is seen whole in the second one.
+func TestNERChunksOverlap(t *testing.T) {
+	text := strings.Repeat("a", nerChunk-13) + " Budi Santoso " + strings.Repeat("b ", 100)
+	calls := pack([]string{text})
+	whole := false
+	for _, call := range calls {
+		for _, p := range call {
+			whole = whole || strings.Contains(text[p.from:p.to], "Budi Santoso")
+		}
+	}
+	if len(calls) != 2 || !whole {
+		t.Errorf("%d calls, name whole: %v", len(calls), whole)
+	}
+	if got := union([]Span{{Type: "PERSON", Start: 5, End: 9}, {Type: "PERSON", Start: 0, End: 6}, {Type: "ORG", Start: 1, End: 3}}); len(got) != 2 ||
+		got[0].Start != 0 || got[0].End != 9 {
+		t.Errorf("%+v", got)
+	}
+}

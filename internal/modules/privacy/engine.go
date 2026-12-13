@@ -42,19 +42,24 @@ type batcher interface {
 
 // Scan implements Engine.
 func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
-	limit := e.limit(texts)
+	scanned := make([]string, len(texts))
+	offsets := make([][]int32, len(texts))
+	for t, text := range texts {
+		scanned[t], offsets[t] = normalize(text)
+	}
+	limit := e.limit(scanned)
 	limited := make([]context.Context, len(e.detectors))
 	results := make([]chan detection, len(e.detectors))
 	for i, d := range e.detectors {
 		budget := limit
 		if batch, ok := d.(batcher); ok {
-			budget = max(budget, batch.Budget(texts))
+			budget = max(budget, batch.Budget(scanned))
 		}
 		var cancel context.CancelFunc
 		limited[i], cancel = context.WithTimeout(ctx, budget)
 		defer cancel()
 		results[i] = make(chan detection, 1) // buffered, a late detector never blocks
-		go func() { results[i] <- run(limited[i], d, texts) }()
+		go func() { results[i] <- run(limited[i], d, scanned) }()
 	}
 
 	out := ScanResult{Texts: make([][]Span, len(texts)), Nested: make([][]Span, len(texts))}
@@ -71,10 +76,10 @@ func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
 		}
 		if found.err != nil {
 			out.Failed = append(out.Failed, d.ID())
-			continue
 		}
+		// A detector may return what it found before it failed.
 		for t, spans := range found.spans {
-			out.Texts[t] = append(out.Texts[t], spans...)
+			out.Texts[t] = append(out.Texts[t], original(spans, offsets[t], len(scanned[t]))...)
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -104,7 +109,7 @@ func run(ctx context.Context, d Detector, texts []string) (out detection) {
 		}
 	}()
 	if batch, ok := d.(batcher); ok {
-		out.spans, out.err = batch.DetectAll(ctx, texts)
+		out.spans, out.err = batch.DetectAll(ctx, texts) // partial on error
 		return out
 	}
 	out.spans = make([][]Span, len(texts))
@@ -119,8 +124,9 @@ func run(ctx context.Context, d Detector, texts []string) (out detection) {
 }
 
 // merge keeps, of spans that overlap, the one with the highest score and then
-// the longest. A dropped span that lies inside a longer kept one is returned as
-// nested; other dropped spans are rival readings of the same text. A dropped
+// the longest. A dropped span of another type that lies within a kept one,
+// including one of the same extent, is returned as nested, so that its data
+// class and policies still count. A dropped
 // free text span, such as a name that runs into a phone number, keeps the parts
 // nothing else covers. Spans outside the text are dropped. Both results are in
 // text order.
@@ -147,7 +153,7 @@ func merge(spans []Span, text string) (kept, nested []Span) {
 	for _, s := range spans {
 		if i := slices.IndexFunc(owner[s.Start:s.End], func(o int32) bool { return o != 0 }); i >= 0 {
 			k := kept[owner[s.Start+i]-1]
-			if k.Start <= s.Start && s.End <= k.End && s.End-s.Start < k.End-k.Start {
+			if k.Start <= s.Start && s.End <= k.End && s.Type != k.Type {
 				nested = append(nested, s)
 			} else if detectors.FreeText(s.Type) {
 				for _, piece := range uncovered(s, owner, text) {

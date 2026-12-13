@@ -135,11 +135,13 @@ func identityKind(text string, start, end int) int {
 // numbers returns the matches of pattern that stand alone and pass keep.
 func numbers(text string, pattern *regexp.Regexp, score float64, keep func(start, end int) bool) []match {
 	var out []match
-	for _, m := range pattern.FindAllStringIndex(text, -1) {
-		if wholeNumber(text, m[0], m[1]) && keep(m[0], m[1]) {
-			out = append(out, match{m[0], m[1], score})
+	scan(text, pattern, func(start, end int) (int, bool) {
+		if !wholeNumber(text, start, end) || !keep(start, end) {
+			return 0, false
 		}
-	}
+		out = append(out, match{start, end, score})
+		return end, true
+	})
 	return out
 }
 
@@ -242,15 +244,20 @@ var plateRegions = func() map[string]bool {
 
 func findPlates(text string) []match {
 	var out []match
-	for _, m := range platePattern.FindAllStringSubmatchIndex(text, -1) {
-		region, number := text[m[2]:m[3]], text[m[6]:m[7]]
+	scan(text, platePattern, func(start, end int) (int, bool) {
+		m := platePattern.FindStringSubmatchIndex(text[start:end])
+		if m == nil {
+			return 0, false
+		}
+		region, number := text[start+m[2]:start+m[3]], text[start+m[6]:start+m[7]]
 		spaced := m[5] > m[4] && m[9] > m[8]
 		joined := m[5] == m[4] && m[9] == m[8]
 		// Written together, short forms such as H2O are not plates.
-		if !plateRegions[region] || (!spaced && (!joined || len(number) < 3)) || !wholeNumber(text, m[0], m[1]) {
-			continue
+		if !plateRegions[region] || (!spaced && (!joined || len(number) < 3)) || !wholeNumber(text, start, end) {
+			return 0, false
 		}
-		out = append(out, match{m[0], m[1], scorePlate})
-	}
+		out = append(out, match{start, end, scorePlate})
+		return end, true
+	})
 	return out
 }

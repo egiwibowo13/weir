@@ -265,3 +265,18 @@ func TestScanBatchBudget(t *testing.T) {
 		t.Errorf("%v %v", got.Failed, err)
 	}
 }
+
+type partial struct{ slowBatch }
+
+func (partial) DetectAll(context.Context, []string) ([][]Span, error) {
+	return [][]Span{{{Type: "PERSON", Start: 0, End: 4, Score: 0.4}}}, errDetectorPanic
+}
+
+// What a detector found before it failed is kept.
+func TestScanKeepsPartialResults(t *testing.T) {
+	got, err := NewEngine([]Detector{partial{slowBatch{fake: fake{id: "NER"}}}}, time.Second).
+		Scan(context.Background(), []string{"Budi"})
+	if err != nil || !slices.Equal(got.Failed, []string{"NER"}) || len(got.Texts[0]) != 1 {
+		t.Errorf("%+v %v", got, err)
+	}
+}

@@ -909,6 +909,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - `internal/modules/privacy`: registry detector, `Engine.Scan` paralel per detector dengan batas waktu, merge span yang tumpang tindih (ambil yang skor tertinggi, lalu yang terpanjang).
 - Detector `EMAIL`, `PHONE`, `CREDIT_CARD`, `IBAN`, `IP_ADDRESS`, `URL_WITH_TOKEN`.
 - **Test:** table test positif dan negatif per detector (minimal 10 kasus masing masing), termasuk teks bahasa Indonesia.
+- Catatan implementasi: `Scan` hanya error jika context selesai. Detector yang timeout (2 detik per detector untuk semua teks), error, atau panic masuk `ScanResult.Failed`; T24 menerapkan fail open/closed dari daftar itu. Saat span tumpang tindih, yang kalah dibuang utuh: bagian di luar span pemenang tidak tertutup, dan tipenya tidak ikut klasifikasi (T19 perlu memutuskan apakah itu cukup, misal kartu di dalam URL bertoken). Detector dan tipe `Span` ada di `privacy/detectors`, di-alias dari `api.go`.
 
 **T16 · Detector Indonesia** (P0, T15)
 - `ID_NIK`, `ID_NPWP`, `ID_KK`, `ID_BPJS`, `ID_BANK_ACCOUNT`, `ID_PLATE` sesuai 8.1.

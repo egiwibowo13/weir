@@ -44,3 +44,7 @@ values ($1, $2, $3, $4, $5);
 select * from admin_invites
 where accepted_at is null and cancelled_at is null and expires_at > sqlc.arg(now)
 order by created_at, id;
+
+-- name: LockAdminCreation :exec
+-- Makes "is this the first admin" safe across instances.
+select pg_advisory_xact_lock(hashtext('weir.identity'));

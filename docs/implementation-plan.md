@@ -858,6 +858,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - Endpoint setup, login, logout, me, session cookie + CSRF, lock 5 kali gagal login per email selama 15 menit.
 - CLI `weir admin create --email --name` (minta password via stdin) dan `weir admin reset --email`.
 - Event admin (login, logout, setup) masuk audit (stub writer dulu jika T25 belum ada, pakai interface).
+- Detail: sesi 12 jam. Password 12 sampai 128 karakter. Respons setup, login, dan me: `{id, email, name, is_owner, csrf_token}`. POST tanpa sesi wajib `Content-Type: application/json`. Lock memakai Redis (`weir:login:{sha256(email)}`, TTL 15 menit) dengan cadangan in memory saat Redis mati.
 - **Test:** alur setup sekali pakai, token salah ditolak, CSRF wajib, session expired.
 
 **T08 · API key management backend** (P0, T07) · modul `apps`

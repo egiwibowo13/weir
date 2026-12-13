@@ -273,6 +273,16 @@ func (q *Queries) ListPendingInvites(ctx context.Context, now time.Time) ([]Admi
 	return items, nil
 }
 
+const lockAdminCreation = `-- name: LockAdminCreation :exec
+select pg_advisory_xact_lock(hashtext('weir.identity'))
+`
+
+// Makes "is this the first admin" safe across instances.
+func (q *Queries) LockAdminCreation(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockAdminCreation)
+	return err
+}
+
 const setAdminPassword = `-- name: SetAdminPassword :exec
 update admins set password_hash = $2 where id = $1
 `

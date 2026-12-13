@@ -62,9 +62,19 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
 		return err
 	}
 
-	app := Wire(Deps{DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}})
+	app := Wire(Deps{DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}, Logger: logger})
 	if err := app.Settings.Sync(ctx, cfg); err != nil {
 		return err
+	}
+
+	token, needed, err := app.Identity.StartSetup(ctx)
+	if err != nil {
+		return err
+	}
+	if needed {
+		// The only credential ever logged, on purpose (plan Q22). It stops
+		// working once the first admin exists.
+		logger.Warn("no admin yet: open the dashboard and enter this setup token", slog.String("setup_token", token))
 	}
 
 	var listenConfig net.ListenConfig

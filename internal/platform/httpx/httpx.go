@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mime"
 	"net/http"
 	"runtime/debug"
 	"time"
@@ -27,6 +28,28 @@ func JSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body) // the client may be gone
+}
+
+// maxJSONBody bounds admin API request bodies.
+const maxJSONBody = 64 << 10
+
+// DecodeJSON reads a JSON request body into v. It requires the JSON content
+// type, which a cross site HTML form cannot send.
+func DecodeJSON(w http.ResponseWriter, r *http.Request, v any) *apierror.Error {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		return &apierror.Error{
+			Status: http.StatusUnsupportedMediaType, Code: "unsupported_media_type",
+			Message: "Content type must be application/json",
+		}
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONBody))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(v); err != nil {
+		// The decoder error can quote the body, so it is not returned.
+		return &apierror.Error{Status: http.StatusBadRequest, Code: "invalid_body", Message: "Request body is not valid"}
+	}
+	return nil
 }
 
 // RequestID assigns a ULID to each request. A value sent by the client is

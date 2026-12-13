@@ -1,36 +1,66 @@
 package identity
 
 import (
+	"log/slog"
+	"sync"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weirhq/weir/internal/modules/audit"
+	"github.com/weirhq/weir/internal/platform/cache"
 	"github.com/weirhq/weir/internal/platform/clock"
 	"github.com/weirhq/weir/internal/platform/crypto"
 	"github.com/weirhq/weir/internal/platform/db"
 )
 
-// Deps holds everything the module needs.
+// Deps holds everything the module needs. Cache and Audit are optional, so the
+// command line can manage admins with only a database.
 type Deps struct {
 	DB     *db.DB
+	Cache  *cache.Client
 	Crypto *crypto.Cipher
 	Clock  clock.Clock
 	Audit  audit.Writer
+	Logger *slog.Logger
 }
 
 // Module is the identity module.
 type Module struct {
-	deps Deps
+	svc *service
 }
 
 // New builds the module.
 func New(deps Deps) *Module {
-	return &Module{deps: deps}
+	if deps.Clock == nil {
+		deps.Clock = clock.System{}
+	}
+	if deps.Logger == nil {
+		deps.Logger = slog.New(slog.DiscardHandler)
+	}
+	return &Module{svc: &service{
+		deps:     deps,
+		throttle: newThrottle(deps.Cache, deps.Clock),
+		hashing:  make(chan struct{}, maxConcurrentHashes),
+		dummyHash: sync.OnceValue(func() string {
+			return crypto.HashPassword("no admin has this password")
+		}),
+	}}
 }
 
 // Service returns the module service.
 func (m *Module) Service() Service {
-	return service{}
+	return m.svc
 }
 
-// Routes registers the admin API routes of the module.
-func (m *Module) Routes(r chi.Router) {}
+// PublicRoutes registers the routes that work without a session.
+func (m *Module) PublicRoutes(r chi.Router) {
+	r.Get("/setup/status", m.svc.handleSetupStatus)
+	r.Post("/setup", m.svc.handleSetup)
+	r.Post("/auth/login", m.svc.handleLogin)
+}
+
+// Routes registers the routes behind RequireAdmin.
+func (m *Module) Routes(r chi.Router) {
+	r.Post("/auth/logout", m.svc.handleLogout)
+	r.Get("/auth/me", m.svc.handleMe)
+}

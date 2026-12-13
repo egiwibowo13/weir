@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -26,6 +27,7 @@ type Deps struct {
 	Cache  *cache.Client
 	Crypto *crypto.Cipher
 	Clock  clock.Clock
+	Logger *slog.Logger
 }
 
 // App is the wired application.
@@ -34,12 +36,14 @@ type App struct {
 	Admin http.Handler
 	// Settings applies weir.yaml at startup.
 	Settings settings.Service
+	// Identity starts the first admin setup.
+	Identity identity.Service
 }
 
 // Wire builds every module.
 func Wire(d Deps) App {
 	auditMod := audit.New(audit.Deps{DB: d.DB, Clock: d.Clock})
-	identityMod := identity.New(identity.Deps{DB: d.DB, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer()})
+	identityMod := identity.New(identity.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Logger: d.Logger})
 	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service()})
 	catalogMod := catalog.New(catalog.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer()})
 	privacyMod := privacy.New(privacy.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer()})
@@ -50,15 +54,19 @@ func Wire(d Deps) App {
 
 	r := chi.NewRouter()
 	r.Route("/admin/v1", func(r chi.Router) {
-		auditMod.Routes(r)
-		identityMod.Routes(r)
-		appsMod.Routes(r)
-		catalogMod.Routes(r)
-		privacyMod.Routes(r)
-		policyMod.Routes(r)
-		settingsMod.Routes(r)
-		usageMod.Routes(r)
-		reportingMod.Routes(r)
+		identityMod.PublicRoutes(r)
+		r.Group(func(r chi.Router) {
+			r.Use(identityMod.Service().RequireAdmin)
+			auditMod.Routes(r)
+			identityMod.Routes(r)
+			appsMod.Routes(r)
+			catalogMod.Routes(r)
+			privacyMod.Routes(r)
+			policyMod.Routes(r)
+			settingsMod.Routes(r)
+			usageMod.Routes(r)
+			reportingMod.Routes(r)
+		})
 	})
-	return App{Admin: r, Settings: settingsMod.Service()}
+	return App{Admin: r, Settings: settingsMod.Service(), Identity: identityMod.Service()}
 }

@@ -99,8 +99,9 @@ func closingQuote(body, quote string) int {
 }
 
 // valueAt returns the value that starts at i: the content of a quoted string, or
-// else everything up to a space. It looks at no more than limit bytes.
-func valueAt(text string, i, limit int) (start, end int) {
+// else everything up to a space. It looks at no more than limit bytes; cut
+// reports that the value may go on past them.
+func valueAt(text string, i, limit int) (start, end int, cut bool) {
 	stop := len(text)
 	if stop-i > limit {
 		stop = i + limit
@@ -125,7 +126,7 @@ func valueAt(text string, i, limit int) (start, end int) {
 		if n := strings.IndexByte(body, '\n'); n >= 0 {
 			body = body[:n]
 		}
-		return i + 1, i + 1 + len(body)
+		return i + 1, i + 1 + len(body), stop < len(text) && i+1+len(body) == stop
 	}
 	// Chinese, Japanese and Korean are written without spaces.
 	ends := func(r rune) bool {
@@ -145,17 +146,26 @@ func valueAt(text string, i, limit int) (start, end int) {
 			window = window[:next[0]]
 		}
 	}
+	cut = stop < len(text) && i+len(window) == stop
 	// Punctuation that ends a sentence or closes a bracket opened before the
 	// value is not part of it. "!" stays, as passwords end in it.
+	// The first opening brackets are looked up once: searching again for every
+	// byte that is cut would be quadratic.
+	open := map[byte]int{
+		')': strings.IndexByte(window, '('),
+		']': strings.IndexByte(window, '['),
+		'}': strings.IndexByte(window, '{'),
+	}
 	for window != "" {
 		last := window[len(window)-1]
-		open := map[byte]string{')': "(", ']': "[", '}': "{"}[last]
-		if strings.IndexByte(".,;\\", last) < 0 && (open == "" || strings.Contains(window, open)) {
+		first, closing := open[last]
+		balanced := closing && first >= 0 && first < len(window)
+		if strings.IndexByte(".,;\\", last) < 0 && (!closing || balanced) {
 			break
 		}
 		window = window[:len(window)-1]
 	}
-	return i, i + len(window)
+	return i, i + len(window), cut
 }
 
 // secretNames holds a part of every name of assigned.
@@ -260,7 +270,7 @@ func findAssigned(text string) []match {
 		if m[1] < covered {
 			continue // inside a value already taken
 		}
-		start, end := valueAt(text, m[1], maxValue)
+		start, end, cut := valueAt(text, m[1], maxValue)
 		separator := text[m[2]:m[3]]
 		// After a bare space only a long value counts, as in "Bearer <token>".
 		// Without ":" or "=" a quoted phrase is prose about passwords.
@@ -269,8 +279,8 @@ func findAssigned(text string) []match {
 		if prose || (spaceOnly && end-start < 16) || end-start < 8 || !looksRandom(text[start:end]) {
 			continue
 		}
-		if end-m[1] >= maxValue-utf8.UTFMax {
-			start, end = valueAt(text, m[1], len(text))
+		if cut {
+			start, end, _ = valueAt(text, m[1], len(text))
 		}
 		covered = end
 		out = append(out, match{start, end, scoreSecret})

@@ -248,3 +248,21 @@ func TestLongAndJoinedSecrets(t *testing.T) {
 		}
 	}
 }
+
+// Trimming what follows a long value must stay linear, or a row of brackets
+// would switch off secret detection for the whole request.
+func TestLongValueWithTrailingPunctuation(t *testing.T) {
+	value := strings.Repeat("aZ3kP9qL", 70)
+	for _, mark := range []string{")", "]", "}", ".", ","} {
+		text := "password=" + value + strings.Repeat(mark, 4<<20) + " token=Qw8eRt5yUi2oPa"
+		got := found(t, text)
+		if len(got) != 2 || got[0] != "SECRET_API_KEY="+value || got[1] != "SECRET_API_KEY=Qw8eRt5yUi2oPa" {
+			t.Errorf("%s: %d findings", mark, len(got))
+		}
+	}
+	// Punctuation at the edge of the first look does not end the value.
+	long := value[:505] + "......." + value
+	if got := found(t, "token="+long); !slices.Equal(got, []string{"SECRET_API_KEY=" + long}) {
+		t.Errorf("%d findings", len(got))
+	}
+}

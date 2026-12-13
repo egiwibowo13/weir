@@ -40,6 +40,121 @@ func (q *Queries) DisableFileRoutes(ctx context.Context, keep []string) error {
 	return err
 }
 
+const getModelTarget = `-- name: GetModelTarget :one
+select m.id, m.slug, m.provider_id, m.provider_model, m.display_name, m.max_class, m.price_in_per_mtok, m.price_out_per_mtok, m.enabled, m.managed_by_file, m.created_at, p.id, p.slug, p.kind, p.base_url, p.credentials_enc, p.location, p.zero_retention, p.training_use, p.posture_source_url, p.posture_verified_at, p.posture_verified_by, p.health, p.health_checked_at, p.health_latency_ms, p.managed_by_file, p.created_at, p.enabled
+from models m join providers p on p.id = m.provider_id
+where m.id = $1 and m.enabled and p.enabled
+`
+
+type GetModelTargetRow struct {
+	Model    Model
+	Provider Provider
+}
+
+func (q *Queries) GetModelTarget(ctx context.Context, id uuid.UUID) (GetModelTargetRow, error) {
+	row := q.db.QueryRow(ctx, getModelTarget, id)
+	var i GetModelTargetRow
+	err := row.Scan(
+		&i.Model.ID,
+		&i.Model.Slug,
+		&i.Model.ProviderID,
+		&i.Model.ProviderModel,
+		&i.Model.DisplayName,
+		&i.Model.MaxClass,
+		&i.Model.PriceInPerMtok,
+		&i.Model.PriceOutPerMtok,
+		&i.Model.Enabled,
+		&i.Model.ManagedByFile,
+		&i.Model.CreatedAt,
+		&i.Provider.ID,
+		&i.Provider.Slug,
+		&i.Provider.Kind,
+		&i.Provider.BaseUrl,
+		&i.Provider.CredentialsEnc,
+		&i.Provider.Location,
+		&i.Provider.ZeroRetention,
+		&i.Provider.TrainingUse,
+		&i.Provider.PostureSourceUrl,
+		&i.Provider.PostureVerifiedAt,
+		&i.Provider.PostureVerifiedBy,
+		&i.Provider.Health,
+		&i.Provider.HealthCheckedAt,
+		&i.Provider.HealthLatencyMs,
+		&i.Provider.ManagedByFile,
+		&i.Provider.CreatedAt,
+		&i.Provider.Enabled,
+	)
+	return i, err
+}
+
+const getModelTargetBySlug = `-- name: GetModelTargetBySlug :one
+select m.id, m.slug, m.provider_id, m.provider_model, m.display_name, m.max_class, m.price_in_per_mtok, m.price_out_per_mtok, m.enabled, m.managed_by_file, m.created_at, p.id, p.slug, p.kind, p.base_url, p.credentials_enc, p.location, p.zero_retention, p.training_use, p.posture_source_url, p.posture_verified_at, p.posture_verified_by, p.health, p.health_checked_at, p.health_latency_ms, p.managed_by_file, p.created_at, p.enabled
+from models m join providers p on p.id = m.provider_id
+where m.slug = $1 and m.enabled and p.enabled
+`
+
+type GetModelTargetBySlugRow struct {
+	Model    Model
+	Provider Provider
+}
+
+func (q *Queries) GetModelTargetBySlug(ctx context.Context, slug string) (GetModelTargetBySlugRow, error) {
+	row := q.db.QueryRow(ctx, getModelTargetBySlug, slug)
+	var i GetModelTargetBySlugRow
+	err := row.Scan(
+		&i.Model.ID,
+		&i.Model.Slug,
+		&i.Model.ProviderID,
+		&i.Model.ProviderModel,
+		&i.Model.DisplayName,
+		&i.Model.MaxClass,
+		&i.Model.PriceInPerMtok,
+		&i.Model.PriceOutPerMtok,
+		&i.Model.Enabled,
+		&i.Model.ManagedByFile,
+		&i.Model.CreatedAt,
+		&i.Provider.ID,
+		&i.Provider.Slug,
+		&i.Provider.Kind,
+		&i.Provider.BaseUrl,
+		&i.Provider.CredentialsEnc,
+		&i.Provider.Location,
+		&i.Provider.ZeroRetention,
+		&i.Provider.TrainingUse,
+		&i.Provider.PostureSourceUrl,
+		&i.Provider.PostureVerifiedAt,
+		&i.Provider.PostureVerifiedBy,
+		&i.Provider.Health,
+		&i.Provider.HealthCheckedAt,
+		&i.Provider.HealthLatencyMs,
+		&i.Provider.ManagedByFile,
+		&i.Provider.CreatedAt,
+		&i.Provider.Enabled,
+	)
+	return i, err
+}
+
+const getRouteByName = `-- name: GetRouteByName :one
+select id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, created_at, enabled from routes where name = $1 and enabled
+`
+
+func (q *Queries) GetRouteByName(ctx context.Context, name string) (Route, error) {
+	row := q.db.QueryRow(ctx, getRouteByName, name)
+	var i Route
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.PrimaryModelID,
+		&i.FallbackModelID,
+		&i.TimeoutMs,
+		&i.MaxRetries,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
+	)
+	return i, err
+}
+
 const listModels = `-- name: ListModels :many
 select id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok, enabled, managed_by_file, created_at from models order by slug
 `
@@ -111,6 +226,35 @@ func (q *Queries) ListProviders(ctx context.Context) ([]Provider, error) {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRouteNames = `-- name: ListRouteNames :many
+select r.name from routes r
+join models m on m.id = r.primary_model_id
+join providers p on p.id = m.provider_id
+where r.enabled and m.enabled and p.enabled
+order by r.name
+`
+
+// Only routes that can be served.
+func (q *Queries) ListRouteNames(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listRouteNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

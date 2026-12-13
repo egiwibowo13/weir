@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"net/http"
 	"slices"
+	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,11 +16,16 @@ import (
 	"github.com/weirhq/weir/internal/modules/catalog/dbgen"
 )
 
-type service struct{ deps Deps }
+type service struct {
+	deps     Deps
+	client   *http.Client // shared by all adapters
+	adapters sync.Map     // adapterKey to providers.Provider
+	wait     func(context.Context, time.Duration) error
+}
 
 // SyncFile applies the file in one transaction. Entities that left the file are
 // disabled, not deleted, because other rows may refer to them.
-func (s service) SyncFile(ctx context.Context, file FileCatalog) error {
+func (s *service) SyncFile(ctx context.Context, file FileCatalog) error {
 	err := s.deps.DB.WithTx(ctx, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		providers, err := s.syncProviders(ctx, q, file)
@@ -36,7 +44,7 @@ func (s service) SyncFile(ctx context.Context, file FileCatalog) error {
 	return nil
 }
 
-func (s service) syncProviders(ctx context.Context, q *dbgen.Queries, file FileCatalog) (map[string]uuid.UUID, error) {
+func (s *service) syncProviders(ctx context.Context, q *dbgen.Queries, file FileCatalog) (map[string]uuid.UUID, error) {
 	ids := map[string]uuid.UUID{}
 	// A sorted order keeps concurrent instances from deadlocking.
 	for _, slug := range slices.Sorted(maps.Keys(file.Providers)) {

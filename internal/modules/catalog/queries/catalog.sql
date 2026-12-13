@@ -51,3 +51,24 @@ update models set enabled = false where managed_by_file and not (slug = any(sqlc
 
 -- name: DisableFileRoutes :exec
 update routes set enabled = false where managed_by_file and not (name = any(sqlc.arg(keep)::text[]));
+
+-- name: GetRouteByName :one
+select * from routes where name = $1 and enabled;
+
+-- name: GetModelTarget :one
+select sqlc.embed(m), sqlc.embed(p)
+from models m join providers p on p.id = m.provider_id
+where m.id = $1 and m.enabled and p.enabled;
+
+-- name: GetModelTargetBySlug :one
+select sqlc.embed(m), sqlc.embed(p)
+from models m join providers p on p.id = m.provider_id
+where m.slug = $1 and m.enabled and p.enabled;
+
+-- name: ListRouteNames :many
+-- Only routes that can be served.
+select r.name from routes r
+join models m on m.id = r.primary_model_id
+join providers p on p.id = m.provider_id
+where r.enabled and m.enabled and p.enabled
+order by r.name;

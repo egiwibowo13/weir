@@ -13,7 +13,11 @@ import (
 	"github.com/weirhq/weir/internal/platform/db/dbtest"
 )
 
-type fakeCatalog struct{ file catalog.FileCatalog }
+// fakeCatalog implements the one method settings uses.
+type fakeCatalog struct {
+	catalog.Service
+	file catalog.FileCatalog
+}
 
 func (f *fakeCatalog) SyncFile(_ context.Context, file catalog.FileCatalog) error {
 	f.file = file

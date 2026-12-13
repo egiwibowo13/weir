@@ -888,6 +888,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 
 **T12 · Route resolver, timeout, retry** (P0, T10, T06) · modul `catalog`
 - Resolve `model` dari request ke route atau model slug. Timeout per route, retry sesuai 8.6.
+- Nama route menang atas slug model. Akses langsung ke model: timeout 30 detik, 2 retry. Timeout berlaku per percobaan; untuk stream berarti batas sampai chunk pertama lalu jeda antar chunk. Retry stream hanya sebelum chunk pertama. Koneksi ditolak tidak di retry (hanya 5xx dan timeout).
 - **Test:** retry hanya untuk 5xx/timeout, tidak untuk 4xx; timeout dihormati.
 
 **T13 · Handler data plane tanpa privasi** (P0, T08, T12) · `internal/gateway`

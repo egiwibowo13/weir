@@ -106,7 +106,7 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
 	defer logger.Info("weir stopped")
 
 	return serve(ctx, shutdownTimeout,
-		endpoint{newHTTPServer(dataPlaneRouter(logger, registry, database, redis), logger), dataListener},
+		endpoint{newHTTPServer(dataPlaneRouter(logger, registry, database, redis, app.Gateway.Routes), logger), dataListener},
 		endpoint{newHTTPServer(adminRouter(logger, app.Admin), logger), adminListener},
 	)
 }
@@ -143,7 +143,7 @@ type pinger interface {
 
 // dataPlaneRouter serves the public port. It has no blanket timeout because
 // model responses stream for as long as the route allows.
-func dataPlaneRouter(logger *slog.Logger, registry *prometheus.Registry, database, redis pinger) http.Handler {
+func dataPlaneRouter(logger *slog.Logger, registry *prometheus.Registry, database, redis pinger, v1 func(chi.Router)) http.Handler {
 	r := chi.NewRouter()
 	r.Use(httpx.RequestID, httpx.Log(logger), httpx.Recover(logger, apierror.WriteOpenAI))
 	r.Group(func(r chi.Router) {
@@ -154,6 +154,7 @@ func dataPlaneRouter(logger *slog.Logger, registry *prometheus.Registry, databas
 		r.Get("/readyz", readyz(database, redis))
 		r.Method(http.MethodGet, "/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
 	})
+	r.Route("/v1", v1)
 	return r
 }
 

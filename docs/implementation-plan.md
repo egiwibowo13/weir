@@ -894,6 +894,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 **T13 · Handler data plane tanpa privasi** (P0, T08, T12) · `internal/gateway`
 - `/v1/chat/completions` (stream dan non stream), `/v1/embeddings`, `/v1/models`, format error 7.4, header response.
 - Pipeline dibuat sebagai rangkaian langkah (8.6) dengan langkah privasi berupa no op dulu.
+- Error tambahan: `invalid_request` (400), `request_too_large` (413, batas 16 MiB), `upstream_rejected` (provider menjawab 400/413/422, pesan provider diteruskan ke pemanggil saja), 429 `rate_limited` dari provider. Provider 401/403 menjadi 502. `X-Weir-Data-Class` baru dikirim setelah klasifikasi ada (T24).
 - **Test:** end to end dengan mock provider memakai OpenAI Go SDK sebagai client.
 
 **T14 · Provider health check** (P0, T12) · modul `catalog`

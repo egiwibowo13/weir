@@ -60,8 +60,9 @@ func (e *UpstreamError) Error() string {
 
 var identifier = regexp.MustCompile(`^[a-z][a-z0-9_.]{0,63}$`)
 
-// errResponse hides decoder messages, which can quote the response.
-var errResponse = errors.New("providers: invalid response from provider")
+// ErrInvalidResponse stands for decoder errors, whose messages can quote the
+// response.
+var ErrInvalidResponse = errors.New("providers: invalid response from provider")
 
 // NewHTTPClient returns the client for provider calls. It does not follow
 // redirects, which could resend a prompt to another host. Deadlines come from

@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/weirhq/weir/internal/gateway"
 	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/modules/audit"
 	"github.com/weirhq/weir/internal/modules/catalog"
@@ -40,6 +41,8 @@ type App struct {
 	Identity identity.Service
 	// Apps checks API keys.
 	Apps apps.Service
+	// Gateway serves the data plane under /v1.
+	Gateway *gateway.Gateway
 }
 
 // Wire builds every module.
@@ -70,5 +73,8 @@ func Wire(d Deps) App {
 			reportingMod.Routes(r)
 		})
 	})
-	return App{Admin: r, Settings: settingsMod.Service(), Identity: identityMod.Service(), Apps: appsMod.Service()}
+	return App{
+		Admin: r, Settings: settingsMod.Service(), Identity: identityMod.Service(), Apps: appsMod.Service(),
+		Gateway: gateway.New(gateway.Deps{Apps: appsMod.Service(), Catalog: catalogMod.Service(), Logger: d.Logger}),
+	}
 }

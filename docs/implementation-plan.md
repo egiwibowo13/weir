@@ -1042,7 +1042,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 ## 12. Progress tracker
 
 ```
-M0  [x] T01 [x] T02 [x] T03 [ ] T04 [ ] T04b [ ] T05 [ ] T06 [ ] T07 [ ] T08 [ ] T09
+M0  [x] T01 [x] T02 [x] T03 [x] T04 [ ] T04b [ ] T05 [ ] T06 [ ] T07 [ ] T08 [ ] T09
 M1  [ ] T10 [ ] T11 [ ] T12 [ ] T13 [ ] T14
 M2  [ ] T15 [ ] T16 [ ] T17 [ ] T18 [ ] T19 [ ] T20 [ ] T21 [ ] T22
 M3  [ ] T23 [ ] T24 [ ] T25 [ ] T26 [ ] T27

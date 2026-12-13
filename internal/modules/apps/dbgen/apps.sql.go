@@ -12,6 +12,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const countActiveKeys = `-- name: CountActiveKeys :one
+select count(*)::int from api_keys where application_id = $1 and revoked_at is null
+`
+
+func (q *Queries) CountActiveKeys(ctx context.Context, applicationID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countActiveKeys, applicationID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createAPIKey = `-- name: CreateAPIKey :one
 insert into api_keys (id, application_id, name, kind, prefix, last4, key_hash, rpm_limit, expires_at, created_by)
 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -112,12 +123,12 @@ func (q *Queries) CreateApplication(ctx context.Context, arg CreateApplicationPa
 	return i, err
 }
 
-const getAPIKeyByHash = `-- name: GetAPIKeyByHash :one
-select id, application_id, name, kind, prefix, last4, key_hash, rpm_limit, expires_at, last_used_at, revoked_at, created_by, created_at from api_keys where key_hash = $1
+const getAPIKey = `-- name: GetAPIKey :one
+select id, application_id, name, kind, prefix, last4, key_hash, rpm_limit, expires_at, last_used_at, revoked_at, created_by, created_at from api_keys where id = $1
 `
 
-func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash []byte) (ApiKey, error) {
-	row := q.db.QueryRow(ctx, getAPIKeyByHash, keyHash)
+func (q *Queries) GetAPIKey(ctx context.Context, id uuid.UUID) (ApiKey, error) {
+	row := q.db.QueryRow(ctx, getAPIKey, id)
 	var i ApiKey
 	err := row.Scan(
 		&i.ID,
@@ -162,12 +173,66 @@ func (q *Queries) GetApplication(ctx context.Context, id uuid.UUID) (Application
 	return i, err
 }
 
-const listAPIKeys = `-- name: ListAPIKeys :many
-select id, application_id, name, kind, prefix, last4, key_hash, rpm_limit, expires_at, last_used_at, revoked_at, created_by, created_at from api_keys where application_id = $1 order by created_at, id
+const getKeyForAuth = `-- name: GetKeyForAuth :one
+select k.id, k.application_id, k.name, k.kind, k.prefix, k.last4, k.key_hash, k.rpm_limit, k.expires_at, k.last_used_at, k.revoked_at, k.created_by, k.created_at, a.id, a.project_id, a.name, a.mode, a.default_route_id, a.rpm_limit, a.tpm_limit, a.tags, a.token_secret_enc, a.token_secret_rotated_at, a.deleted_at, a.created_at, a.updated_at
+from api_keys k join applications a on a.id = k.application_id
+where k.key_hash = $1 and k.revoked_at is null and a.deleted_at is null
 `
 
-func (q *Queries) ListAPIKeys(ctx context.Context, applicationID uuid.UUID) ([]ApiKey, error) {
-	rows, err := q.db.Query(ctx, listAPIKeys, applicationID)
+type GetKeyForAuthRow struct {
+	ApiKey      ApiKey
+	Application Application
+}
+
+func (q *Queries) GetKeyForAuth(ctx context.Context, keyHash []byte) (GetKeyForAuthRow, error) {
+	row := q.db.QueryRow(ctx, getKeyForAuth, keyHash)
+	var i GetKeyForAuthRow
+	err := row.Scan(
+		&i.ApiKey.ID,
+		&i.ApiKey.ApplicationID,
+		&i.ApiKey.Name,
+		&i.ApiKey.Kind,
+		&i.ApiKey.Prefix,
+		&i.ApiKey.Last4,
+		&i.ApiKey.KeyHash,
+		&i.ApiKey.RpmLimit,
+		&i.ApiKey.ExpiresAt,
+		&i.ApiKey.LastUsedAt,
+		&i.ApiKey.RevokedAt,
+		&i.ApiKey.CreatedBy,
+		&i.ApiKey.CreatedAt,
+		&i.Application.ID,
+		&i.Application.ProjectID,
+		&i.Application.Name,
+		&i.Application.Mode,
+		&i.Application.DefaultRouteID,
+		&i.Application.RpmLimit,
+		&i.Application.TpmLimit,
+		&i.Application.Tags,
+		&i.Application.TokenSecretEnc,
+		&i.Application.TokenSecretRotatedAt,
+		&i.Application.DeletedAt,
+		&i.Application.CreatedAt,
+		&i.Application.UpdatedAt,
+	)
+	return i, err
+}
+
+const listAPIKeys = `-- name: ListAPIKeys :many
+select id, application_id, name, kind, prefix, last4, key_hash, rpm_limit, expires_at, last_used_at, revoked_at, created_by, created_at from api_keys
+where application_id = $1 and id > $2::uuid
+order by id
+limit $3
+`
+
+type ListAPIKeysParams struct {
+	ApplicationID uuid.UUID
+	After         uuid.UUID
+	MaxRows       int32
+}
+
+func (q *Queries) ListAPIKeys(ctx context.Context, arg ListAPIKeysParams) ([]ApiKey, error) {
+	rows, err := q.db.Query(ctx, listAPIKeys, arg.ApplicationID, arg.After, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -201,32 +266,48 @@ func (q *Queries) ListAPIKeys(ctx context.Context, applicationID uuid.UUID) ([]A
 }
 
 const listApplications = `-- name: ListApplications :many
-select id, project_id, name, mode, default_route_id, rpm_limit, tpm_limit, tags, token_secret_enc, token_secret_rotated_at, deleted_at, created_at, updated_at from applications where deleted_at is null order by name, id
+select a.id, a.project_id, a.name, a.mode, a.default_route_id, a.rpm_limit, a.tpm_limit, a.tags, a.token_secret_enc, a.token_secret_rotated_at, a.deleted_at, a.created_at, a.updated_at,
+  (select count(*) from api_keys k where k.application_id = a.id and k.revoked_at is null)::int as key_count
+from applications a
+where a.deleted_at is null and a.id > $1::uuid
+order by a.id
+limit $2
 `
 
-func (q *Queries) ListApplications(ctx context.Context) ([]Application, error) {
-	rows, err := q.db.Query(ctx, listApplications)
+type ListApplicationsParams struct {
+	After   uuid.UUID
+	MaxRows int32
+}
+
+type ListApplicationsRow struct {
+	Application Application
+	KeyCount    int32
+}
+
+func (q *Queries) ListApplications(ctx context.Context, arg ListApplicationsParams) ([]ListApplicationsRow, error) {
+	rows, err := q.db.Query(ctx, listApplications, arg.After, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Application
+	var items []ListApplicationsRow
 	for rows.Next() {
-		var i Application
+		var i ListApplicationsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.ProjectID,
-			&i.Name,
-			&i.Mode,
-			&i.DefaultRouteID,
-			&i.RpmLimit,
-			&i.TpmLimit,
-			&i.Tags,
-			&i.TokenSecretEnc,
-			&i.TokenSecretRotatedAt,
-			&i.DeletedAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Application.ID,
+			&i.Application.ProjectID,
+			&i.Application.Name,
+			&i.Application.Mode,
+			&i.Application.DefaultRouteID,
+			&i.Application.RpmLimit,
+			&i.Application.TpmLimit,
+			&i.Application.Tags,
+			&i.Application.TokenSecretEnc,
+			&i.Application.TokenSecretRotatedAt,
+			&i.Application.DeletedAt,
+			&i.Application.CreatedAt,
+			&i.Application.UpdatedAt,
+			&i.KeyCount,
 		); err != nil {
 			return nil, err
 		}
@@ -236,6 +317,55 @@ func (q *Queries) ListApplications(ctx context.Context) ([]Application, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const listKeyIDs = `-- name: ListKeyIDs :many
+select id from api_keys where application_id = $1 and revoked_at is null
+`
+
+func (q *Queries) ListKeyIDs(ctx context.Context, applicationID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listKeyIDs, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockApplication = `-- name: LockApplication :one
+select id, project_id, name, mode, default_route_id, rpm_limit, tpm_limit, tags, token_secret_enc, token_secret_rotated_at, deleted_at, created_at, updated_at from applications where id = $1 and deleted_at is null for update
+`
+
+func (q *Queries) LockApplication(ctx context.Context, id uuid.UUID) (Application, error) {
+	row := q.db.QueryRow(ctx, lockApplication, id)
+	var i Application
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Name,
+		&i.Mode,
+		&i.DefaultRouteID,
+		&i.RpmLimit,
+		&i.TpmLimit,
+		&i.Tags,
+		&i.TokenSecretEnc,
+		&i.TokenSecretRotatedAt,
+		&i.DeletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const revokeAPIKey = `-- name: RevokeAPIKey :execrows
@@ -253,6 +383,37 @@ func (q *Queries) RevokeAPIKey(ctx context.Context, arg RevokeAPIKeyParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const revokeApplicationKeys = `-- name: RevokeApplicationKeys :many
+update api_keys set revoked_at = $1::timestamptz
+where application_id = $2 and revoked_at is null
+returning id
+`
+
+type RevokeApplicationKeysParams struct {
+	Now           time.Time
+	ApplicationID uuid.UUID
+}
+
+func (q *Queries) RevokeApplicationKeys(ctx context.Context, arg RevokeApplicationKeysParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, revokeApplicationKeys, arg.Now, arg.ApplicationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const softDeleteApplication = `-- name: SoftDeleteApplication :exec
@@ -284,4 +445,52 @@ type TouchAPIKeyParams struct {
 func (q *Queries) TouchAPIKey(ctx context.Context, arg TouchAPIKeyParams) error {
 	_, err := q.db.Exec(ctx, touchAPIKey, arg.Now, arg.ID)
 	return err
+}
+
+const updateApplication = `-- name: UpdateApplication :one
+update applications set name = $2, mode = $3, default_route_id = $4, rpm_limit = $5, tpm_limit = $6, tags = $7,
+  updated_at = $8
+where id = $1
+returning id, project_id, name, mode, default_route_id, rpm_limit, tpm_limit, tags, token_secret_enc, token_secret_rotated_at, deleted_at, created_at, updated_at
+`
+
+type UpdateApplicationParams struct {
+	ID             uuid.UUID
+	Name           string
+	Mode           PrivacyMode
+	DefaultRouteID *uuid.UUID
+	RpmLimit       *int32
+	TpmLimit       *int32
+	Tags           []byte
+	UpdatedAt      time.Time
+}
+
+func (q *Queries) UpdateApplication(ctx context.Context, arg UpdateApplicationParams) (Application, error) {
+	row := q.db.QueryRow(ctx, updateApplication,
+		arg.ID,
+		arg.Name,
+		arg.Mode,
+		arg.DefaultRouteID,
+		arg.RpmLimit,
+		arg.TpmLimit,
+		arg.Tags,
+		arg.UpdatedAt,
+	)
+	var i Application
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Name,
+		&i.Mode,
+		&i.DefaultRouteID,
+		&i.RpmLimit,
+		&i.TpmLimit,
+		&i.Tags,
+		&i.TokenSecretEnc,
+		&i.TokenSecretRotatedAt,
+		&i.DeletedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

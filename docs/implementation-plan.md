@@ -866,6 +866,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - Verifikasi key di middleware data plane dengan cache in memory 30 detik. Saat revoke, publish `key_revoked` ke Redis supaya semua instance menghapus cache saat itu juga (8.7).
 - Admin endpoint applications + keys (create, list, revoke), `last_used_at` di-update maksimal sekali per menit.
 - Secret tokenisasi per aplikasi dibuat saat aplikasi dibuat, terenkripsi.
+- Detail: `kind` = `live|test`, `expires_at` opsional (RFC 3339). Daftar memakai cursor berurut waktu buat. Hapus aplikasi = soft delete + revoke semua key; namanya tetap terpakai. Perubahan aplikasi juga mengirim `key_revoked` per key untuk membuang cache. `apps` mendapat project default lewat interface `apps.Projects` yang diimplementasi `settings`.
 - **Test:** key revoked dan expired ditolak 401, key hanya dikembalikan sekali di respons create.
 
 **T09 · OpenAPI spec** (P0, T07)

@@ -103,3 +103,21 @@ func TestSync(t *testing.T) {
 		t.Errorf("settings = %s, err %v", second.Settings, err)
 	}
 }
+
+func TestDefaultProjectID(t *testing.T) {
+	ctx := context.Background()
+	database := dbtest.Start(t)
+	if _, err := database.MigrateUp(ctx); err != nil {
+		t.Fatal(err)
+	}
+	svc := New(Deps{DB: database, Catalog: &fakeCatalog{}, Policy: &fakePolicy{}}).Service()
+	if _, err := svc.DefaultProjectID(ctx); err == nil {
+		t.Error("no error without a project")
+	}
+	if err := svc.Sync(ctx, load(t, "")); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := svc.DefaultProjectID(ctx); err != nil || id.Version() != 7 {
+		t.Errorf("id %v, err %v", id, err)
+	}
+}

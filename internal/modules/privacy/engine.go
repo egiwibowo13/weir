@@ -33,15 +33,28 @@ type detection struct {
 	err   error
 }
 
+// batcher is a detector that handles all texts of a request at once and needs
+// its own time budget, as one that calls another service does.
+type batcher interface {
+	DetectAll(ctx context.Context, texts []string) ([][]Span, error)
+	Budget(texts []string) time.Duration
+}
+
 // Scan implements Engine.
 func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
-	limited, cancel := context.WithTimeout(ctx, e.limit(texts))
-	defer cancel()
-
+	limit := e.limit(texts)
+	limited := make([]context.Context, len(e.detectors))
 	results := make([]chan detection, len(e.detectors))
 	for i, d := range e.detectors {
+		budget := limit
+		if batch, ok := d.(batcher); ok {
+			budget = max(budget, batch.Budget(texts))
+		}
+		var cancel context.CancelFunc
+		limited[i], cancel = context.WithTimeout(ctx, budget)
+		defer cancel()
 		results[i] = make(chan detection, 1) // buffered, a late detector never blocks
-		go func() { results[i] <- run(limited, d, texts) }()
+		go func() { results[i] <- run(limited[i], d, texts) }()
 	}
 
 	out := ScanResult{Texts: make([][]Span, len(texts)), Nested: make([][]Span, len(texts))}
@@ -49,11 +62,11 @@ func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
 		var found detection
 		select {
 		case found = <-results[i]:
-		case <-limited.Done():
+		case <-limited[i].Done():
 			select {
 			case found = <-results[i]: // finished just in time
 			default:
-				found.err = limited.Err()
+				found.err = limited[i].Err()
 			}
 		}
 		if found.err != nil {
@@ -90,6 +103,10 @@ func run(ctx context.Context, d Detector, texts []string) (out detection) {
 			out = detection{err: errDetectorPanic}
 		}
 	}()
+	if batch, ok := d.(batcher); ok {
+		out.spans, out.err = batch.DetectAll(ctx, texts)
+		return out
+	}
 	out.spans = make([][]Span, len(texts))
 	for i, text := range texts {
 		spans, err := d.Detect(ctx, text)

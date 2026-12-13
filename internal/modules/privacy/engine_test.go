@@ -237,3 +237,31 @@ func TestScanFreeTextKeepsUncoveredParts(t *testing.T) {
 		t.Errorf("%+v", kept)
 	}
 }
+
+type slowBatch struct {
+	fake
+	takes, budget time.Duration
+}
+
+func (s slowBatch) Budget([]string) time.Duration { return s.budget }
+
+func (s slowBatch) DetectAll(ctx context.Context, texts []string) ([][]Span, error) {
+	select {
+	case <-time.After(s.takes):
+		return make([][]Span, len(texts)), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// A detector that calls a service gets the time it asks for, without giving the
+// others more.
+func TestScanBatchBudget(t *testing.T) {
+	enough := slowBatch{fake: fake{id: "ENOUGH"}, takes: 80 * time.Millisecond, budget: time.Second}
+	short := slowBatch{fake: fake{id: "SHORT"}, takes: time.Second, budget: 0}
+	stuck := fake{"STUCK", func(ctx context.Context, _ string) ([]Span, error) { <-ctx.Done(); return nil, ctx.Err() }}
+	got, err := NewEngine([]Detector{enough, short, stuck}, 30*time.Millisecond).Scan(context.Background(), []string{"a"})
+	if err != nil || !slices.Equal(got.Failed, []string{"SHORT", "STUCK"}) {
+		t.Errorf("%v %v", got.Failed, err)
+	}
+}

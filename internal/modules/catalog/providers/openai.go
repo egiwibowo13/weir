@@ -129,7 +129,7 @@ func (p *openAI) call(ctx context.Context, method, path string, body, out any) e
 		return fmt.Errorf("providers: read response: %w", err)
 	}
 	if len(data) > maxResponseBytes || json.Unmarshal(data, out) != nil {
-		return errResponse
+		return ErrInvalidResponse
 	}
 	return nil
 }
@@ -186,7 +186,7 @@ func (s *sseStream) event() ([]byte, error) {
 		line, err := s.reader.ReadSlice('\n')
 		size += len(line)
 		if size > maxEventBytes {
-			return nil, errResponse
+			return nil, ErrInvalidResponse
 		}
 		if errors.Is(err, bufio.ErrBufferFull) {
 			// Collect a line longer than the buffer.
@@ -241,7 +241,7 @@ func (s *sseStream) Next() (*ChatChunk, error) {
 	}
 	var chunk ChatChunk
 	if json.Unmarshal(data, &chunk) != nil {
-		return nil, errResponse
+		return nil, ErrInvalidResponse
 	}
 	return &chunk, nil
 }

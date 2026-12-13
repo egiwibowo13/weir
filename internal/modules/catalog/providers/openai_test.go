@@ -225,8 +225,8 @@ func TestStreamFailures(t *testing.T) {
 			var u *UpstreamError
 			return errors.As(err, &u) && u.Code == "overloaded" && strings.Contains(u.Message, sensitive)
 		}},
-		"bad JSON":   {"data: " + sensitive + "\n\n", func(err error) bool { return errors.Is(err, errResponse) }},
-		"huge event": {"data: " + strings.Repeat("x", maxEventBytes+1) + "\n\n", func(err error) bool { return errors.Is(err, errResponse) }},
+		"bad JSON":   {"data: " + sensitive + "\n\n", func(err error) bool { return errors.Is(err, ErrInvalidResponse) }},
+		"huge event": {"data: " + strings.Repeat("x", maxEventBytes+1) + "\n\n", func(err error) bool { return errors.Is(err, ErrInvalidResponse) }},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

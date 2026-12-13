@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/weirhq/weir/internal/platform/cache"
 	"github.com/weirhq/weir/internal/platform/db"
 	"github.com/weirhq/weir/internal/platform/db/dbtest"
@@ -19,6 +21,8 @@ import (
 )
 
 var discard = slog.New(slog.DiscardHandler)
+
+func noRoutes(chi.Router) {}
 
 func get(t *testing.T, h http.Handler, path string) (int, string) {
 	t.Helper()
@@ -56,7 +60,7 @@ func TestDataPlane(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := dataPlaneRouter(discard, registry, tt.database, tt.redis)
+			h := dataPlaneRouter(discard, registry, tt.database, tt.redis, noRoutes)
 			if code, body := get(t, h, "/readyz"); code != tt.code || body != tt.body {
 				t.Errorf("got %d %s", code, body)
 			}
@@ -66,7 +70,7 @@ func TestDataPlane(t *testing.T) {
 		})
 	}
 
-	h := dataPlaneRouter(discard, registry, up, noRedis)
+	h := dataPlaneRouter(discard, registry, up, noRedis, noRoutes)
 	if code, body := get(t, h, "/metrics"); code != 200 || !strings.Contains(body, "weir_redis_errors_total") {
 		t.Errorf("metrics: %d", code)
 	}

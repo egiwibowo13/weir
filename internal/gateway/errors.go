@@ -1,0 +1,93 @@
+package gateway
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+
+	"github.com/weirhq/weir/internal/modules/catalog"
+	"github.com/weirhq/weir/internal/modules/catalog/providers"
+	"github.com/weirhq/weir/internal/platform/apierror"
+	"github.com/weirhq/weir/internal/platform/httpx"
+)
+
+// Error types and codes of the data plane (plan 7.4).
+const (
+	typeInvalidRequest = "invalid_request_error"
+	typeUpstream       = "weir_upstream"
+	typeInternal       = "weir_error"
+
+	codeUpstreamUnavailable = "upstream_unavailable"
+)
+
+func invalidRequest(message string) *apierror.Error {
+	return &apierror.Error{Status: http.StatusBadRequest, Code: "invalid_request", Type: typeInvalidRequest, Message: message}
+}
+
+func notFound(w http.ResponseWriter, _ *http.Request) {
+	apierror.WriteOpenAI(w, &apierror.Error{Status: http.StatusNotFound, Code: "not_found", Type: typeInvalidRequest, Message: "Unknown endpoint"})
+}
+
+func methodNotAllowed(w http.ResponseWriter, _ *http.Request) {
+	apierror.WriteOpenAI(w, &apierror.Error{Status: http.StatusMethodNotAllowed, Code: "method_not_allowed", Type: typeInvalidRequest, Message: "Method not allowed"})
+}
+
+// toClient maps an error to what the caller sees.
+func toClient(err error) *apierror.Error {
+	var apiErr *apierror.Error
+	var upstream *providers.UpstreamError
+	switch {
+	case errors.As(err, &apiErr):
+		return apiErr
+	case errors.Is(err, catalog.ErrRouteNotFound):
+		return &apierror.Error{Status: http.StatusNotFound, Code: "route_not_found", Type: typeInvalidRequest, Message: "The model or route does not exist"}
+	case errors.As(err, &upstream):
+		switch upstream.Status {
+		case http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity:
+			// The caller's own request was refused, so the reason is theirs to see.
+			message := upstream.Message
+			if message == "" {
+				message = "The model provider rejected the request"
+			}
+			return &apierror.Error{Status: upstream.Status, Code: "upstream_rejected", Type: typeInvalidRequest, Message: message}
+		case http.StatusTooManyRequests:
+			return &apierror.Error{Status: http.StatusTooManyRequests, Code: "rate_limited", Type: typeUpstream, Message: "The model provider is rate limiting requests"}
+		}
+		// Includes 401 and 403: a wrong provider credential is not the caller's key.
+		return unavailable()
+	case errors.Is(err, catalog.ErrUpstreamTimeout), isTransport(err):
+		return unavailable()
+	}
+	return &apierror.Error{Status: http.StatusInternalServerError, Code: "internal_error", Type: typeInternal, Message: "Internal error"}
+}
+
+func unavailable() *apierror.Error {
+	return &apierror.Error{Status: http.StatusBadGateway, Code: codeUpstreamUnavailable, Type: typeUpstream, Message: "The model provider is unavailable"}
+}
+
+func (g *Gateway) fail(w http.ResponseWriter, r *http.Request, err error) {
+	if r.Context().Err() != nil && errors.Is(err, context.Canceled) {
+		return // nobody is waiting for the answer
+	}
+	out := toClient(err)
+	if out.Status >= http.StatusInternalServerError || out.Status == http.StatusTooManyRequests {
+		g.logFailure(r, err)
+	}
+	apierror.WriteOpenAI(w, out)
+}
+
+// logFailure records an error. The errors of this pipeline never carry request
+// content or credentials.
+func (g *Gateway) logFailure(r *http.Request, err error) {
+	g.deps.Logger.WarnContext(r.Context(), "data plane request failed",
+		slog.String("request_id", httpx.RequestIDFrom(r.Context())), slog.String("error", err.Error()))
+}
+
+// isTransport reports failures to reach the provider or to read its answer.
+func isTransport(err error) bool {
+	var urlErr *url.Error
+	return errors.As(err, &urlErr) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, providers.ErrInvalidResponse)
+}

@@ -1,2 +1,46 @@
-// Package gateway orchestrates the /v1 data plane pipeline.
+// Package gateway orchestrates the /v1 data plane pipeline (plan 8.6).
+//
+// Nothing here may log or store request or response content.
 package gateway
+
+import (
+	"log/slog"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/weirhq/weir/internal/modules/apps"
+	"github.com/weirhq/weir/internal/modules/catalog"
+)
+
+// Deps holds everything the gateway needs.
+type Deps struct {
+	Apps    apps.Service
+	Catalog catalog.Service
+	Logger  *slog.Logger
+}
+
+// Gateway serves the OpenAI compatible API.
+type Gateway struct {
+	deps  Deps
+	steps []step
+}
+
+// New builds the gateway.
+func New(deps Deps) *Gateway {
+	if deps.Logger == nil {
+		deps.Logger = slog.New(slog.DiscardHandler)
+	}
+	g := &Gateway{deps: deps}
+	g.steps = g.pipeline()
+	return g
+}
+
+// Routes registers the routes, relative to /v1. All of them need an API key.
+func (g *Gateway) Routes(r chi.Router) {
+	r.Use(g.deps.Apps.Authenticate)
+	r.NotFound(notFound)
+	r.MethodNotAllowed(methodNotAllowed)
+	r.Post("/chat/completions", g.chat)
+	r.Post("/embeddings", g.embeddings)
+	r.Get("/models", g.models)
+}

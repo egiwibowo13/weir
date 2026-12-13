@@ -872,6 +872,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 **T09 · OpenAPI spec** (P0, T07)
 - Tulis spec OpenAPI 3.1 untuk seluruh admin API dan privacy API sesuai bagian 7, **dipecah per modul** di `api/paths/<modul>.yaml` dan `api/schemas/<modul>.yaml`, dengan `api/openapi.yaml` sebagai root yang merujuk file tersebut. `make openapi` menggabungkan (bundle) lalu generate tipe TS. Ini mencegah konflik merge saat beberapa task menambah endpoint secara paralel.
 - Tambah test yang memvalidasi file spec dan memastikan setiap route chi terdaftar di spec (dan sebaliknya).
+- Operasi yang belum diimplementasi ditandai `x-weir-task: Txx`. Task tersebut mengerjakan handler modulnya (termasuk task UI yang endpoint backendnya belum punya task sendiri) lalu menghapus tandanya. Test menolak tanda yang tertinggal.
 - **Selesai jika:** `make openapi` menghasilkan `web/src/api/schema.d.ts`.
 
 ### M1 · Gateway core

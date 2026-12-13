@@ -1,0 +1,316 @@
+# Schemas of the usage module.
+UsageTotals:
+  type: object
+  required:
+  - requests
+  - tokens_in
+  - tokens_out
+  - cost_usd
+  properties:
+    requests:
+      type: integer
+    tokens_in:
+      type: integer
+    tokens_out:
+      type: integer
+    cost_usd:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+  additionalProperties: false
+BudgetState:
+  type: object
+  required:
+  - monthly_limit_usd
+  - spent_usd
+  - alert_pct
+  properties:
+    monthly_limit_usd:
+      type: string
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    spent_usd:
+      type: string
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    alert_pct:
+      type: integer
+  additionalProperties: false
+KeyUsage:
+  type: object
+  required:
+  - requests
+  - tokens_in
+  - tokens_out
+  - cost_usd
+  - api_key_id
+  - name
+  - prefix
+  - last4
+  - application_id
+  - application
+  - masked
+  - kept_local
+  - blocked
+  - rate_limited
+  - last_used_at
+  - budget
+  properties:
+    requests:
+      type: integer
+    tokens_in:
+      type: integer
+    tokens_out:
+      type: integer
+    cost_usd:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    api_key_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    prefix:
+      type: string
+    last4:
+      type: string
+    application_id:
+      type: string
+      format: uuid
+    application:
+      type: string
+    masked:
+      type: integer
+    kept_local:
+      type: integer
+    blocked:
+      type: integer
+    rate_limited:
+      type: integer
+    last_used_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    budget:
+      oneOf:
+      - $ref: '#/BudgetState'
+      - type: 'null'
+  additionalProperties: false
+DayUsage:
+  type: object
+  required:
+  - requests
+  - tokens_in
+  - tokens_out
+  - cost_usd
+  - day
+  properties:
+    requests:
+      type: integer
+    tokens_in:
+      type: integer
+    tokens_out:
+      type: integer
+    cost_usd:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    day:
+      type: string
+      format: date
+  additionalProperties: false
+ModelUsage:
+  type: object
+  required:
+  - requests
+  - tokens_in
+  - tokens_out
+  - cost_usd
+  - model_id
+  - model
+  properties:
+    requests:
+      type: integer
+    tokens_in:
+      type: integer
+    tokens_out:
+      type: integer
+    cost_usd:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    model_id:
+      type: string
+      format: uuid
+    model:
+      type: string
+  additionalProperties: false
+Usage:
+  type: object
+  required:
+  - totals
+  - keys
+  - days
+  - models
+  properties:
+    totals:
+      $ref: '#/UsageTotals'
+    keys:
+      type: array
+      items:
+        $ref: '#/KeyUsage'
+    days:
+      type: array
+      items:
+        $ref: '#/DayUsage'
+    models:
+      type: array
+      items:
+        $ref: '#/ModelUsage'
+  additionalProperties: false
+Budget:
+  type: object
+  required:
+  - scope
+  - scope_id
+  - monthly_limit_usd
+  - reset_day
+  - alert_pct
+  - on_exhaust
+  - email_alerts
+  - spent_usd
+  properties:
+    scope:
+      type: string
+      enum:
+      - application
+      - api_key
+    scope_id:
+      type: string
+      format: uuid
+    monthly_limit_usd:
+      type: string
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    reset_day:
+      type: integer
+    alert_pct:
+      type: integer
+    on_exhaust:
+      type: string
+      enum:
+      - block
+      - alert
+      - local
+    email_alerts:
+      type: boolean
+    spent_usd:
+      type: string
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+  additionalProperties: false
+BudgetPage:
+  type: object
+  required:
+  - data
+  - next_cursor
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/Budget'
+    next_cursor:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+BudgetInput:
+  type: object
+  required:
+  - monthly_limit_usd
+  properties:
+    monthly_limit_usd:
+      type: string
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    reset_day:
+      type: integer
+    alert_pct:
+      type: integer
+    on_exhaust:
+      type: string
+      enum:
+      - block
+      - alert
+      - local
+    email_alerts:
+      type: boolean
+  additionalProperties: false
+Alert:
+  type: object
+  required:
+  - id
+  - kind
+  - severity
+  - message
+  - ref_type
+  - ref_id
+  - resolved_at
+  - created_at
+  properties:
+    id:
+      type: string
+      format: uuid
+    kind:
+      type: string
+    severity:
+      type: string
+      enum:
+      - info
+      - warning
+      - critical
+    message:
+      type: string
+    ref_type:
+      type:
+      - string
+      - 'null'
+    ref_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    resolved_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+  additionalProperties: false
+AlertPage:
+  type: object
+  required:
+  - data
+  - next_cursor
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/Alert'
+    next_cursor:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false

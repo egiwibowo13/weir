@@ -1,0 +1,169 @@
+# Schemas of the reporting module.
+Metric:
+  type: object
+  required:
+  - value
+  - previous
+  properties:
+    value:
+      type: integer
+    previous:
+      type: integer
+  additionalProperties: false
+TrafficBucket:
+  type: object
+  required:
+  - start
+  - allowed
+  - masked
+  - kept_local
+  - blocked
+  properties:
+    start:
+      type: string
+      format: date-time
+    allowed:
+      type: integer
+    masked:
+      type: integer
+    kept_local:
+      type: integer
+    blocked:
+      type: integer
+  additionalProperties: false
+DetectionTotal:
+  type: object
+  required:
+  - type
+  - count
+  - data_class
+  properties:
+    type:
+      type: string
+    count:
+      type: integer
+    data_class:
+      type: string
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+  additionalProperties: false
+RecentDecision:
+  type: object
+  required:
+  - event_id
+  - ts
+  - application
+  - data_class
+  - decision
+  - model
+  properties:
+    event_id:
+      type: string
+    ts:
+      type: string
+      format: date-time
+    application:
+      type: string
+    data_class:
+      type: string
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+    decision:
+      type: string
+      enum:
+      - allowed
+      - masked
+      - kept_local
+      - blocked
+      - logged_only
+      - rate_limited
+      - budget_blocked
+      - error
+    model:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+ProviderStatus:
+  type: object
+  required:
+  - id
+  - slug
+  - health
+  - latency_ms
+  properties:
+    id:
+      type: string
+      format: uuid
+    slug:
+      type: string
+    health:
+      type: string
+      enum:
+      - unknown
+      - healthy
+      - slow
+      - down
+    latency_ms:
+      type:
+      - integer
+      - 'null'
+  additionalProperties: false
+Overview:
+  type: object
+  required:
+  - has_requests
+  - requests
+  - protected
+  - kept_local
+  - blocked
+  - estimated_cost_usd
+  - traffic
+  - top_detections
+  - recent
+  - providers
+  - overhead_p95_ms
+  properties:
+    has_requests:
+      type: boolean
+    requests:
+      $ref: '#/Metric'
+    protected:
+      $ref: '#/Metric'
+    kept_local:
+      $ref: '#/Metric'
+    blocked:
+      $ref: '#/Metric'
+    estimated_cost_usd:
+      type:
+      - string
+      - 'null'
+      pattern: ^\d+(\.\d+)?$
+      description: Decimal amount in USD
+    traffic:
+      type: array
+      items:
+        $ref: '#/TrafficBucket'
+    top_detections:
+      type: array
+      items:
+        $ref: '#/DetectionTotal'
+    recent:
+      type: array
+      items:
+        $ref: '#/RecentDecision'
+    providers:
+      type: array
+      items:
+        $ref: '#/ProviderStatus'
+    overhead_p95_ms:
+      type:
+      - integer
+      - 'null'
+  additionalProperties: false

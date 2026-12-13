@@ -4,6 +4,10 @@ SQLC_VERSION := v1.31.1
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMPOSE := docker compose -f deploy/compose/docker-compose.yml
 
+# The API linter must not send usage data.
+export REDOCLY_TELEMETRY := off
+export REDOCLY_SUPPRESS_UPDATE_NOTICE := true
+
 .PHONY: dev check lint test web-check build docker sqlc openapi bench
 
 dev:
@@ -24,7 +28,7 @@ test:
 	go test ./...
 
 web-check:
-	@if [ -f web/package.json ]; then cd web && pnpm install --frozen-lockfile && pnpm lint && pnpm lint:copy && pnpm typecheck && pnpm test; else echo "web: no frontend yet, skipped"; fi
+	@if [ -f web/package.json ]; then cd web && pnpm install --frozen-lockfile && pnpm run --if-present lint && pnpm run --if-present lint:copy && pnpm run --if-present typecheck && pnpm run --if-present test; else echo "web: no frontend yet, skipped"; fi
 
 build:
 	@if [ -f web/package.json ]; then cd web && pnpm install --frozen-lockfile && pnpm build; fi

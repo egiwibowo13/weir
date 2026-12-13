@@ -1,0 +1,182 @@
+# Admin and privacy API paths of the usage module. x-weir-task marks work still to do.
+/admin/v1/usage:
+  get:
+    operationId: getUsage
+    summary: Usage and cost
+    tags:
+    - usage
+    x-weir-task: T36
+    security:
+    - session: []
+    parameters:
+    - name: range
+      in: query
+      schema:
+        type: string
+        enum:
+        - 24h
+        - 7d
+        - 30d
+    - name: application_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+    - name: api_key_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/usage.yaml#/Usage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/budgets:
+  get:
+    operationId: listBudgets
+    summary: List budgets
+    tags:
+    - usage
+    x-weir-task: T40
+    security:
+    - session: []
+    parameters:
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/usage.yaml#/BudgetPage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/budgets/{scope}/{scope_id}:
+  parameters:
+  - name: scope
+    in: path
+    required: true
+    schema:
+      type: string
+      enum:
+      - application
+      - api_key
+  - name: scope_id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  put:
+    operationId: setBudget
+    summary: Set a budget
+    tags:
+    - usage
+    x-weir-task: T40
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/usage.yaml#/BudgetInput
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/usage.yaml#/Budget
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  delete:
+    operationId: deleteBudget
+    summary: Remove a budget
+    tags:
+    - usage
+    x-weir-task: T40
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/alerts:
+  get:
+    operationId: listAlerts
+    summary: List alerts
+    tags:
+    - usage
+    x-weir-task: T45
+    security:
+    - session: []
+    parameters:
+    - name: open
+      in: query
+      schema:
+        type: boolean
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/usage.yaml#/AlertPage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/alerts/{id}/resolve:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  post:
+    operationId: resolveAlert
+    summary: Resolve an alert
+    tags:
+    - usage
+    x-weir-task: T45
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/usage.yaml#/Alert
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error

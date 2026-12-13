@@ -1,0 +1,285 @@
+# Schemas of the apps module.
+Application:
+  type: object
+  required:
+  - id
+  - project_id
+  - name
+  - mode
+  - default_route_id
+  - rpm_limit
+  - tpm_limit
+  - tags
+  - key_count
+  - created_at
+  - updated_at
+  properties:
+    id:
+      type: string
+      format: uuid
+    project_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    mode:
+      type: string
+      enum:
+      - monitor
+      - balanced
+      - strict
+    default_route_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    rpm_limit:
+      type:
+      - integer
+      - 'null'
+    tpm_limit:
+      type:
+      - integer
+      - 'null'
+    tags:
+      type: object
+      additionalProperties:
+        type: string
+    key_count:
+      type: integer
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+  additionalProperties: false
+ApplicationPage:
+  type: object
+  required:
+  - data
+  - next_cursor
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/Application'
+    next_cursor:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+NewApplication:
+  type: object
+  required:
+  - name
+  - mode
+  properties:
+    name:
+      type: string
+    mode:
+      type: string
+      enum:
+      - monitor
+      - balanced
+      - strict
+    default_route_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    rpm_limit:
+      type:
+      - integer
+      - 'null'
+    tpm_limit:
+      type:
+      - integer
+      - 'null'
+    tags:
+      type: object
+      additionalProperties:
+        type: string
+  additionalProperties: false
+ApplicationPatch:
+  type: object
+  description: Absent fields stay. Null clears a nullable field.
+  properties:
+    name:
+      type: string
+    mode:
+      type: string
+      enum:
+      - monitor
+      - balanced
+      - strict
+    default_route_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    rpm_limit:
+      type:
+      - integer
+      - 'null'
+    tpm_limit:
+      type:
+      - integer
+      - 'null'
+    tags:
+      type: object
+      additionalProperties:
+        type: string
+  additionalProperties: false
+APIKey:
+  type: object
+  required:
+  - id
+  - application_id
+  - name
+  - kind
+  - prefix
+  - last4
+  - rpm_limit
+  - expires_at
+  - last_used_at
+  - revoked_at
+  - created_at
+  properties:
+    id:
+      type: string
+      format: uuid
+    application_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    kind:
+      type: string
+      enum:
+      - live
+      - test
+    prefix:
+      type: string
+    last4:
+      type: string
+    rpm_limit:
+      type:
+      - integer
+      - 'null'
+    expires_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    last_used_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    revoked_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+  additionalProperties: false
+CreatedAPIKey:
+  type: object
+  description: The only response that contains the key.
+  required:
+  - id
+  - application_id
+  - name
+  - kind
+  - prefix
+  - last4
+  - rpm_limit
+  - expires_at
+  - last_used_at
+  - revoked_at
+  - created_at
+  - key
+  properties:
+    id:
+      type: string
+      format: uuid
+    application_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    kind:
+      type: string
+      enum:
+      - live
+      - test
+    prefix:
+      type: string
+    last4:
+      type: string
+    rpm_limit:
+      type:
+      - integer
+      - 'null'
+    expires_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    last_used_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    revoked_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+    key:
+      type: string
+  additionalProperties: false
+APIKeyPage:
+  type: object
+  required:
+  - data
+  - next_cursor
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/APIKey'
+    next_cursor:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+NewAPIKey:
+  type: object
+  required:
+  - name
+  - kind
+  properties:
+    name:
+      type: string
+    kind:
+      type: string
+      enum:
+      - live
+      - test
+    rpm_limit:
+      type:
+      - integer
+      - 'null'
+    expires_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+  additionalProperties: false

@@ -1,0 +1,175 @@
+# Admin and privacy API paths of the audit module. x-weir-task marks work still to do.
+/admin/v1/events:
+  get:
+    operationId: listEvents
+    summary: Activity
+    tags:
+    - audit
+    x-weir-task: T35
+    security:
+    - session: []
+    parameters:
+    - name: application_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+    - name: data_class
+      in: query
+      schema:
+        type: string
+        enum:
+        - public
+        - internal
+        - confidential
+        - restricted
+    - name: decision
+      in: query
+      schema:
+        type: string
+        enum:
+        - allowed
+        - masked
+        - kept_local
+        - blocked
+        - logged_only
+        - rate_limited
+        - budget_blocked
+        - error
+    - name: q
+      in: query
+      schema:
+        type: string
+    - name: from
+      in: query
+      schema:
+        type: string
+        format: date-time
+    - name: to
+      in: query
+      schema:
+        type: string
+        format: date-time
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    - name: cursor
+      in: query
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/audit.yaml#/EventPage
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/events/{id}:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+  get:
+    operationId: getEvent
+    summary: Event detail
+    tags:
+    - audit
+    x-weir-task: T35
+    security:
+    - session: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/audit.yaml#/EventDetail
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/events/verify:
+  post:
+    operationId: verifyEvents
+    summary: Verify the hash chain
+    tags:
+    - audit
+    x-weir-task: T25
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/audit.yaml#/VerifyResult
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/events/export.csv:
+  get:
+    operationId: exportEvents
+    summary: Export CSV
+    tags:
+    - audit
+    x-weir-task: T35
+    security:
+    - session: []
+    parameters:
+    - name: application_id
+      in: query
+      schema:
+        type: string
+        format: uuid
+    - name: data_class
+      in: query
+      schema:
+        type: string
+        enum:
+        - public
+        - internal
+        - confidential
+        - restricted
+    - name: decision
+      in: query
+      schema:
+        type: string
+        enum:
+        - allowed
+        - masked
+        - kept_local
+        - blocked
+        - logged_only
+        - rate_limited
+        - budget_blocked
+        - error
+    - name: q
+      in: query
+      schema:
+        type: string
+    - name: from
+      in: query
+      schema:
+        type: string
+        format: date-time
+    - name: to
+      in: query
+      schema:
+        type: string
+        format: date-time
+    responses:
+      '200':
+        description: Success
+        content:
+          text/csv:
+            schema:
+              type: string
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error

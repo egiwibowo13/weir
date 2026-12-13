@@ -1,0 +1,43 @@
+# Admin and privacy API paths of the settings module. x-weir-task marks work still to do.
+/admin/v1/settings:
+  get:
+    operationId: getSettings
+    summary: Organization settings
+    tags:
+    - settings
+    x-weir-task: T36
+    security:
+    - session: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/settings.yaml#/Settings
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  patch:
+    operationId: updateSettings
+    summary: Update settings
+    tags:
+    - settings
+    x-weir-task: T36
+    security:
+    - session: []
+      csrf: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/settings.yaml#/SettingsPatch
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/settings.yaml#/Settings
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error

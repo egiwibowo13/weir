@@ -1,0 +1,275 @@
+# Schemas of the policy module.
+PolicyVersion:
+  type: object
+  required:
+  - version
+  - status
+  - note
+  - published_by
+  - published_at
+  - created_at
+  properties:
+    version:
+      type: integer
+    status:
+      type: string
+      enum:
+      - draft
+      - active
+      - replaced
+    note:
+      type: string
+    published_by:
+      type:
+      - string
+      - 'null'
+    published_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+  additionalProperties: false
+PolicyVersionPage:
+  type: object
+  required:
+  - data
+  - next_cursor
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/PolicyVersion'
+    next_cursor:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+PolicyVersionDetail:
+  type: object
+  required:
+  - version
+  - status
+  - note
+  - published_by
+  - published_at
+  - created_at
+  - source_yaml
+  properties:
+    version:
+      type: integer
+    status:
+      type: string
+      enum:
+      - draft
+      - active
+      - replaced
+    note:
+      type: string
+    published_by:
+      type:
+      - string
+      - 'null'
+    published_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+    source_yaml:
+      type: string
+  additionalProperties: false
+PolicySet:
+  type: object
+  required:
+  - name
+  - managed_by_file
+  - active
+  - draft
+  properties:
+    name:
+      type: string
+    managed_by_file:
+      type: boolean
+    active:
+      oneOf:
+      - $ref: '#/PolicyVersionDetail'
+      - type: 'null'
+    draft:
+      oneOf:
+      - $ref: '#/PolicyVersionDetail'
+      - type: 'null'
+  additionalProperties: false
+DraftRequest:
+  type: object
+  required:
+  - source_yaml
+  properties:
+    source_yaml:
+      type: string
+    note:
+      type: string
+  additionalProperties: false
+PolicyProblem:
+  type: object
+  required:
+  - line
+  - message
+  properties:
+    line:
+      type:
+      - integer
+      - 'null'
+    message:
+      type: string
+  additionalProperties: false
+ValidationResult:
+  type: object
+  required:
+  - valid
+  - errors
+  properties:
+    valid:
+      type: boolean
+    errors:
+      type: array
+      items:
+        $ref: '#/PolicyProblem'
+  additionalProperties: false
+PublishRequest:
+  type: object
+  required:
+  - note
+  properties:
+    note:
+      type: string
+  additionalProperties: false
+RollbackRequest:
+  type: object
+  required:
+  - version
+  properties:
+    version:
+      type: integer
+  additionalProperties: false
+ImpactResult:
+  type: object
+  required:
+  - evaluated
+  - changed
+  - changes
+  properties:
+    evaluated:
+      type: integer
+    changed:
+      type: integer
+    changes:
+      type: array
+      items:
+        $ref: '#/ImpactChange'
+  additionalProperties: false
+ImpactChange:
+  type: object
+  required:
+  - from
+  - to
+  - count
+  properties:
+    from:
+      type: string
+      enum:
+      - allowed
+      - masked
+      - kept_local
+      - blocked
+      - logged_only
+      - rate_limited
+      - budget_blocked
+      - error
+    to:
+      type: string
+      enum:
+      - allowed
+      - masked
+      - kept_local
+      - blocked
+      - logged_only
+      - rate_limited
+      - budget_blocked
+      - error
+    count:
+      type: integer
+  additionalProperties: false
+SimulateRequest:
+  type: object
+  required:
+  - application_id
+  - text
+  properties:
+    application_id:
+      type: string
+      format: uuid
+    text:
+      type: string
+  additionalProperties: false
+TypeCount:
+  type: object
+  required:
+  - type
+  - count
+  properties:
+    type:
+      type: string
+    count:
+      type: integer
+  additionalProperties: false
+SimulateResult:
+  type: object
+  description: transformed_text is returned to the caller only and never stored.
+  required:
+  - data_class
+  - detections
+  - decision
+  - matched_rules
+  - target_model
+  - transformed_text
+  properties:
+    data_class:
+      type: string
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+    detections:
+      type: array
+      items:
+        $ref: '#/TypeCount'
+    decision:
+      type: string
+      enum:
+      - allowed
+      - masked
+      - kept_local
+      - blocked
+      - logged_only
+      - rate_limited
+      - budget_blocked
+      - error
+    matched_rules:
+      type: array
+      items:
+        type: string
+    target_model:
+      type:
+      - string
+      - 'null'
+    transformed_text:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false

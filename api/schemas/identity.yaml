@@ -1,0 +1,170 @@
+# Schemas of the identity module.
+SetupStatus:
+  type: object
+  required:
+  - needs_setup
+  properties:
+    needs_setup:
+      type: boolean
+  additionalProperties: false
+SetupRequest:
+  type: object
+  required:
+  - setup_token
+  - email
+  - name
+  - password
+  properties:
+    setup_token:
+      type: string
+    email:
+      type: string
+      format: email
+    name:
+      type: string
+    password:
+      type: string
+      minLength: 12
+      maxLength: 128
+  additionalProperties: false
+LoginRequest:
+  type: object
+  required:
+  - email
+  - password
+  properties:
+    email:
+      type: string
+      format: email
+    password:
+      type: string
+  additionalProperties: false
+Session:
+  type: object
+  description: The signed in admin. Send csrf_token in X-CSRF-Token.
+  required:
+  - id
+  - email
+  - name
+  - is_owner
+  - csrf_token
+  properties:
+    id:
+      type: string
+      format: uuid
+    email:
+      type: string
+      format: email
+    name:
+      type: string
+    is_owner:
+      type: boolean
+    csrf_token:
+      type: string
+  additionalProperties: false
+AdminAccount:
+  type: object
+  description: An admin or a pending invite.
+  required:
+  - email
+  - name
+  - is_owner
+  - status
+  - admin_since
+  - last_login_at
+  - invited_at
+  properties:
+    id:
+      type: string
+      format: uuid
+    invite_id:
+      type: string
+      format: uuid
+    email:
+      type: string
+      format: email
+    name:
+      type:
+      - string
+      - 'null'
+    is_owner:
+      type: boolean
+    status:
+      type: string
+      enum:
+      - active
+      - invited
+    admin_since:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    last_login_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+    invited_at:
+      type:
+      - string
+      - 'null'
+      format: date-time
+  additionalProperties: false
+AdminAccountPage:
+  type: object
+  required:
+  - data
+  - next_cursor
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/AdminAccount'
+    next_cursor:
+      type:
+      - string
+      - 'null'
+  additionalProperties: false
+InviteRequest:
+  type: object
+  required:
+  - email
+  properties:
+    email:
+      type: string
+      format: email
+  additionalProperties: false
+Invite:
+  type: object
+  description: The link is returned only here.
+  required:
+  - id
+  - email
+  - expires_at
+  - invite_url
+  properties:
+    id:
+      type: string
+      format: uuid
+    email:
+      type: string
+      format: email
+    expires_at:
+      type: string
+      format: date-time
+    invite_url:
+      type: string
+  additionalProperties: false
+AcceptInviteRequest:
+  type: object
+  required:
+  - name
+  - password
+  properties:
+    name:
+      type: string
+    password:
+      type: string
+      minLength: 12
+      maxLength: 128
+  additionalProperties: false

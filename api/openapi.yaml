@@ -1,0 +1,370 @@
+# Root of the API contract. Paths and schemas live in one file per module.
+openapi: 3.1.0
+info:
+  title: Weir API
+  version: 0.1.0
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+  description: Admin API (port 8081) and standalone privacy API (port 8080). The /v1 data plane follows the OpenAI
+    API.
+servers:
+- url: http://localhost:8081
+tags:
+- name: identity
+  description: Module identity
+- name: apps
+  description: Module apps
+- name: catalog
+  description: Module catalog
+- name: policy
+  description: Module policy
+- name: privacy
+  description: Module privacy
+- name: audit
+  description: Module audit
+- name: usage
+  description: Module usage
+- name: settings
+  description: Module settings
+- name: reporting
+  description: Module reporting
+paths:
+  /admin/v1/setup/status:
+    $ref: paths/identity.yaml#/~1admin~1v1~1setup~1status
+  /admin/v1/setup:
+    $ref: paths/identity.yaml#/~1admin~1v1~1setup
+  /admin/v1/auth/login:
+    $ref: paths/identity.yaml#/~1admin~1v1~1auth~1login
+  /admin/v1/auth/logout:
+    $ref: paths/identity.yaml#/~1admin~1v1~1auth~1logout
+  /admin/v1/auth/me:
+    $ref: paths/identity.yaml#/~1admin~1v1~1auth~1me
+  /admin/v1/admins:
+    $ref: paths/identity.yaml#/~1admin~1v1~1admins
+  /admin/v1/admins/invites:
+    $ref: paths/identity.yaml#/~1admin~1v1~1admins~1invites
+  /admin/v1/admins/invites/{id}:
+    $ref: paths/identity.yaml#/~1admin~1v1~1admins~1invites~1%7Bid%7D
+  /admin/v1/admins/invites/{token}/accept:
+    $ref: paths/identity.yaml#/~1admin~1v1~1admins~1invites~1%7Btoken%7D~1accept
+  /admin/v1/admins/{id}:
+    $ref: paths/identity.yaml#/~1admin~1v1~1admins~1%7Bid%7D
+  /admin/v1/applications:
+    $ref: paths/apps.yaml#/~1admin~1v1~1applications
+  /admin/v1/applications/{id}:
+    $ref: paths/apps.yaml#/~1admin~1v1~1applications~1%7Bid%7D
+  /admin/v1/applications/{id}/keys:
+    $ref: paths/apps.yaml#/~1admin~1v1~1applications~1%7Bid%7D~1keys
+  /admin/v1/keys/{id}/revoke:
+    $ref: paths/apps.yaml#/~1admin~1v1~1keys~1%7Bid%7D~1revoke
+  /admin/v1/providers:
+    $ref: paths/catalog.yaml#/~1admin~1v1~1providers
+  /admin/v1/providers/{id}:
+    $ref: paths/catalog.yaml#/~1admin~1v1~1providers~1%7Bid%7D
+  /admin/v1/models:
+    $ref: paths/catalog.yaml#/~1admin~1v1~1models
+  /admin/v1/models/{id}:
+    $ref: paths/catalog.yaml#/~1admin~1v1~1models~1%7Bid%7D
+  /admin/v1/routes:
+    $ref: paths/catalog.yaml#/~1admin~1v1~1routes
+  /admin/v1/routes/{id}:
+    $ref: paths/catalog.yaml#/~1admin~1v1~1routes~1%7Bid%7D
+  /admin/v1/providers/{id}/test:
+    $ref: paths/catalog.yaml#/~1admin~1v1~1providers~1%7Bid%7D~1test
+  /admin/v1/policy-sets/default:
+    $ref: paths/policy.yaml#/~1admin~1v1~1policy-sets~1default
+  /admin/v1/policy-sets/default/versions:
+    $ref: paths/policy.yaml#/~1admin~1v1~1policy-sets~1default~1versions
+  /admin/v1/policy-sets/default/versions/{v}:
+    $ref: paths/policy.yaml#/~1admin~1v1~1policy-sets~1default~1versions~1%7Bv%7D
+  /admin/v1/policy-sets/default/draft:
+    $ref: paths/policy.yaml#/~1admin~1v1~1policy-sets~1default~1draft
+  /admin/v1/policy-sets/default/draft/validate:
+    $ref: paths/policy.yaml#/~1admin~1v1~1policy-sets~1default~1draft~1validate
+  /admin/v1/policy-sets/default/draft/impact:
+    $ref: paths/policy.yaml#/~1admin~1v1~1policy-sets~1default~1draft~1impact
+  /admin/v1/policy-sets/default/publish:
+    $ref: paths/policy.yaml#/~1admin~1v1~1policy-sets~1default~1publish
+  /admin/v1/policy-sets/default/rollback:
+    $ref: paths/policy.yaml#/~1admin~1v1~1policy-sets~1default~1rollback
+  /admin/v1/simulate:
+    $ref: paths/policy.yaml#/~1admin~1v1~1simulate
+  /admin/v1/detectors:
+    $ref: paths/privacy.yaml#/~1admin~1v1~1detectors
+  /admin/v1/detectors/{detector_id}:
+    $ref: paths/privacy.yaml#/~1admin~1v1~1detectors~1%7Bdetector_id%7D
+  /admin/v1/detectors/custom:
+    $ref: paths/privacy.yaml#/~1admin~1v1~1detectors~1custom
+  /admin/v1/detectors/custom/test:
+    $ref: paths/privacy.yaml#/~1admin~1v1~1detectors~1custom~1test
+  /admin/v1/detectors/custom/{id}:
+    $ref: paths/privacy.yaml#/~1admin~1v1~1detectors~1custom~1%7Bid%7D
+  /privacy/v1/scan:
+    $ref: paths/privacy.yaml#/~1privacy~1v1~1scan
+  /privacy/v1/transform:
+    $ref: paths/privacy.yaml#/~1privacy~1v1~1transform
+  /privacy/v1/restore:
+    $ref: paths/privacy.yaml#/~1privacy~1v1~1restore
+  /admin/v1/events:
+    $ref: paths/audit.yaml#/~1admin~1v1~1events
+  /admin/v1/events/{id}:
+    $ref: paths/audit.yaml#/~1admin~1v1~1events~1%7Bid%7D
+  /admin/v1/events/verify:
+    $ref: paths/audit.yaml#/~1admin~1v1~1events~1verify
+  /admin/v1/events/export.csv:
+    $ref: paths/audit.yaml#/~1admin~1v1~1events~1export.csv
+  /admin/v1/usage:
+    $ref: paths/usage.yaml#/~1admin~1v1~1usage
+  /admin/v1/budgets:
+    $ref: paths/usage.yaml#/~1admin~1v1~1budgets
+  /admin/v1/budgets/{scope}/{scope_id}:
+    $ref: paths/usage.yaml#/~1admin~1v1~1budgets~1%7Bscope%7D~1%7Bscope_id%7D
+  /admin/v1/alerts:
+    $ref: paths/usage.yaml#/~1admin~1v1~1alerts
+  /admin/v1/alerts/{id}/resolve:
+    $ref: paths/usage.yaml#/~1admin~1v1~1alerts~1%7Bid%7D~1resolve
+  /admin/v1/settings:
+    $ref: paths/settings.yaml#/~1admin~1v1~1settings
+  /admin/v1/overview:
+    $ref: paths/reporting.yaml#/~1admin~1v1~1overview
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: weir_session
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+    apiKey:
+      type: http
+      scheme: bearer
+  responses:
+    Error:
+      description: Admin API error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    OpenAIError:
+      description: OpenAI compatible error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OpenAIError'
+  schemas:
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            fields:
+              type: object
+              additionalProperties:
+                type: string
+    OpenAIError:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          - type
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            type:
+              type: string
+            param:
+              type:
+              - string
+              - 'null'
+    SetupStatus:
+      $ref: schemas/identity.yaml#/SetupStatus
+    SetupRequest:
+      $ref: schemas/identity.yaml#/SetupRequest
+    LoginRequest:
+      $ref: schemas/identity.yaml#/LoginRequest
+    Session:
+      $ref: schemas/identity.yaml#/Session
+    AdminAccount:
+      $ref: schemas/identity.yaml#/AdminAccount
+    AdminAccountPage:
+      $ref: schemas/identity.yaml#/AdminAccountPage
+    InviteRequest:
+      $ref: schemas/identity.yaml#/InviteRequest
+    Invite:
+      $ref: schemas/identity.yaml#/Invite
+    AcceptInviteRequest:
+      $ref: schemas/identity.yaml#/AcceptInviteRequest
+    Application:
+      $ref: schemas/apps.yaml#/Application
+    ApplicationPage:
+      $ref: schemas/apps.yaml#/ApplicationPage
+    NewApplication:
+      $ref: schemas/apps.yaml#/NewApplication
+    ApplicationPatch:
+      $ref: schemas/apps.yaml#/ApplicationPatch
+    APIKey:
+      $ref: schemas/apps.yaml#/APIKey
+    CreatedAPIKey:
+      $ref: schemas/apps.yaml#/CreatedAPIKey
+    APIKeyPage:
+      $ref: schemas/apps.yaml#/APIKeyPage
+    NewAPIKey:
+      $ref: schemas/apps.yaml#/NewAPIKey
+    Posture:
+      $ref: schemas/catalog.yaml#/Posture
+    PostureInput:
+      $ref: schemas/catalog.yaml#/PostureInput
+    Provider:
+      $ref: schemas/catalog.yaml#/Provider
+    ProviderPage:
+      $ref: schemas/catalog.yaml#/ProviderPage
+    NewProvider:
+      $ref: schemas/catalog.yaml#/NewProvider
+    ProviderPatch:
+      $ref: schemas/catalog.yaml#/ProviderPatch
+    ProviderTest:
+      $ref: schemas/catalog.yaml#/ProviderTest
+    Model:
+      $ref: schemas/catalog.yaml#/Model
+    ModelPage:
+      $ref: schemas/catalog.yaml#/ModelPage
+    NewModel:
+      $ref: schemas/catalog.yaml#/NewModel
+    ModelPatch:
+      $ref: schemas/catalog.yaml#/ModelPatch
+    Route:
+      $ref: schemas/catalog.yaml#/Route
+    RoutePage:
+      $ref: schemas/catalog.yaml#/RoutePage
+    NewRoute:
+      $ref: schemas/catalog.yaml#/NewRoute
+    RoutePatch:
+      $ref: schemas/catalog.yaml#/RoutePatch
+    PolicyVersion:
+      $ref: schemas/policy.yaml#/PolicyVersion
+    PolicyVersionPage:
+      $ref: schemas/policy.yaml#/PolicyVersionPage
+    PolicyVersionDetail:
+      $ref: schemas/policy.yaml#/PolicyVersionDetail
+    PolicySet:
+      $ref: schemas/policy.yaml#/PolicySet
+    DraftRequest:
+      $ref: schemas/policy.yaml#/DraftRequest
+    PolicyProblem:
+      $ref: schemas/policy.yaml#/PolicyProblem
+    ValidationResult:
+      $ref: schemas/policy.yaml#/ValidationResult
+    PublishRequest:
+      $ref: schemas/policy.yaml#/PublishRequest
+    RollbackRequest:
+      $ref: schemas/policy.yaml#/RollbackRequest
+    ImpactResult:
+      $ref: schemas/policy.yaml#/ImpactResult
+    ImpactChange:
+      $ref: schemas/policy.yaml#/ImpactChange
+    SimulateRequest:
+      $ref: schemas/policy.yaml#/SimulateRequest
+    TypeCount:
+      $ref: schemas/policy.yaml#/TypeCount
+    SimulateResult:
+      $ref: schemas/policy.yaml#/SimulateResult
+    Detector:
+      $ref: schemas/privacy.yaml#/Detector
+    DetectorList:
+      $ref: schemas/privacy.yaml#/DetectorList
+    DetectorPatch:
+      $ref: schemas/privacy.yaml#/DetectorPatch
+    NewCustomDetector:
+      $ref: schemas/privacy.yaml#/NewCustomDetector
+    CustomTestRequest:
+      $ref: schemas/privacy.yaml#/CustomTestRequest
+    Match:
+      $ref: schemas/privacy.yaml#/Match
+    CustomTestResult:
+      $ref: schemas/privacy.yaml#/CustomTestResult
+    Message:
+      $ref: schemas/privacy.yaml#/Message
+    Span:
+      $ref: schemas/privacy.yaml#/Span
+    ScanRequest:
+      $ref: schemas/privacy.yaml#/ScanRequest
+    ScanResponse:
+      $ref: schemas/privacy.yaml#/ScanResponse
+    TransformRequest:
+      $ref: schemas/privacy.yaml#/TransformRequest
+    PrivacyTypeCount:
+      $ref: schemas/privacy.yaml#/PrivacyTypeCount
+    TransformResponse:
+      $ref: schemas/privacy.yaml#/TransformResponse
+    RestoreRequest:
+      $ref: schemas/privacy.yaml#/RestoreRequest
+    RestoreResponse:
+      $ref: schemas/privacy.yaml#/RestoreResponse
+    Detection:
+      $ref: schemas/audit.yaml#/Detection
+    Event:
+      $ref: schemas/audit.yaml#/Event
+    EventPage:
+      $ref: schemas/audit.yaml#/EventPage
+    EventDetail:
+      $ref: schemas/audit.yaml#/EventDetail
+    VerifyResult:
+      $ref: schemas/audit.yaml#/VerifyResult
+    UsageTotals:
+      $ref: schemas/usage.yaml#/UsageTotals
+    BudgetState:
+      $ref: schemas/usage.yaml#/BudgetState
+    KeyUsage:
+      $ref: schemas/usage.yaml#/KeyUsage
+    DayUsage:
+      $ref: schemas/usage.yaml#/DayUsage
+    ModelUsage:
+      $ref: schemas/usage.yaml#/ModelUsage
+    Usage:
+      $ref: schemas/usage.yaml#/Usage
+    Budget:
+      $ref: schemas/usage.yaml#/Budget
+    BudgetPage:
+      $ref: schemas/usage.yaml#/BudgetPage
+    BudgetInput:
+      $ref: schemas/usage.yaml#/BudgetInput
+    Alert:
+      $ref: schemas/usage.yaml#/Alert
+    AlertPage:
+      $ref: schemas/usage.yaml#/AlertPage
+    Settings:
+      $ref: schemas/settings.yaml#/Settings
+    SettingsPatch:
+      $ref: schemas/settings.yaml#/SettingsPatch
+    Metric:
+      $ref: schemas/reporting.yaml#/Metric
+    TrafficBucket:
+      $ref: schemas/reporting.yaml#/TrafficBucket
+    DetectionTotal:
+      $ref: schemas/reporting.yaml#/DetectionTotal
+    RecentDecision:
+      $ref: schemas/reporting.yaml#/RecentDecision
+    ProviderStatus:
+      $ref: schemas/reporting.yaml#/ProviderStatus
+    Overview:
+      $ref: schemas/reporting.yaml#/Overview

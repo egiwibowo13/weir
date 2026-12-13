@@ -1,0 +1,276 @@
+# Schemas of the privacy module.
+Detector:
+  type: object
+  required:
+  - detector_id
+  - name
+  - pack
+  - method
+  - data_class
+  - enabled
+  - hits_24h
+  - custom_id
+  properties:
+    detector_id:
+      type: string
+    name:
+      type: string
+    pack:
+      type: string
+      enum:
+      - global
+      - indonesia
+      - secrets
+      - ner
+      - custom
+    method:
+      type: string
+    data_class:
+      type: string
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+    enabled:
+      type: boolean
+    hits_24h:
+      type: integer
+    custom_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+  additionalProperties: false
+DetectorList:
+  type: object
+  required:
+  - data
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/Detector'
+  additionalProperties: false
+DetectorPatch:
+  type: object
+  description: A null data_class restores the default.
+  properties:
+    enabled:
+      type: boolean
+    data_class:
+      type:
+      - string
+      - 'null'
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+      - null
+  additionalProperties: false
+NewCustomDetector:
+  type: object
+  required:
+  - name
+  - kind
+  - data_class
+  properties:
+    name:
+      type: string
+    kind:
+      type: string
+      enum:
+      - pattern
+      - dictionary
+    pattern:
+      type: string
+    words:
+      type: array
+      items:
+        type: string
+    data_class:
+      type: string
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+  additionalProperties: false
+CustomTestRequest:
+  type: object
+  required:
+  - sample
+  properties:
+    pattern:
+      type: string
+    words:
+      type: array
+      items:
+        type: string
+    sample:
+      type: string
+  additionalProperties: false
+Match:
+  type: object
+  required:
+  - start
+  - end
+  properties:
+    start:
+      type: integer
+    end:
+      type: integer
+  additionalProperties: false
+CustomTestResult:
+  type: object
+  required:
+  - matches
+  properties:
+    matches:
+      type: array
+      items:
+        $ref: '#/Match'
+  additionalProperties: false
+Message:
+  type: object
+  required:
+  - role
+  - content
+  properties:
+    role:
+      type: string
+    content:
+      type: string
+  additionalProperties: false
+Span:
+  type: object
+  description: Offsets are UTF 8 bytes.
+  required:
+  - type
+  - start
+  - end
+  - score
+  properties:
+    type:
+      type: string
+    start:
+      type: integer
+    end:
+      type: integer
+    score:
+      type: number
+    message_index:
+      type: integer
+  additionalProperties: false
+ScanRequest:
+  type: object
+  description: Send text or messages.
+  properties:
+    text:
+      type: string
+    messages:
+      type: array
+      items:
+        $ref: '#/Message'
+  additionalProperties: false
+ScanResponse:
+  type: object
+  required:
+  - data_class
+  - detections
+  properties:
+    data_class:
+      type: string
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+    detections:
+      type: array
+      items:
+        $ref: '#/Span'
+  additionalProperties: false
+TransformRequest:
+  type: object
+  required:
+  - action
+  properties:
+    text:
+      type: string
+    messages:
+      type: array
+      items:
+        $ref: '#/Message'
+    action:
+      type: string
+      enum:
+      - tokenize
+      - mask
+  additionalProperties: false
+PrivacyTypeCount:
+  type: object
+  required:
+  - type
+  - count
+  properties:
+    type:
+      type: string
+    count:
+      type: integer
+  additionalProperties: false
+TransformResponse:
+  type: object
+  required:
+  - data_class
+  - detections
+  properties:
+    text:
+      type: string
+    messages:
+      type: array
+      items:
+        $ref: '#/Message'
+    data_class:
+      type: string
+      enum:
+      - public
+      - internal
+      - confidential
+      - restricted
+    detections:
+      type: array
+      items:
+        $ref: '#/PrivacyTypeCount'
+    mapping:
+      type: object
+      additionalProperties:
+        type: string
+  additionalProperties: false
+RestoreRequest:
+  type: object
+  required:
+  - text
+  - mapping
+  properties:
+    text:
+      type: string
+    mapping:
+      type: object
+      additionalProperties:
+        type: string
+  additionalProperties: false
+RestoreResponse:
+  type: object
+  required:
+  - text
+  - unresolved_tokens
+  properties:
+    text:
+      type: string
+    unresolved_tokens:
+      type: array
+      items:
+        type: string
+  additionalProperties: false

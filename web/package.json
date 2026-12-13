@@ -1,0 +1,17 @@
+{
+  "name": "weir-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.17.0",
+  "scripts": {
+    "openapi": "redocly bundle ../api/openapi.yaml -o .openapi.bundle.yaml && openapi-typescript .openapi.bundle.yaml -o src/api/schema.d.ts",
+    "lint": "redocly lint ../api/openapi.yaml",
+    "test": "redocly bundle ../api/openapi.yaml -o .openapi.bundle.yaml && openapi-typescript .openapi.bundle.yaml -o src/api/schema.d.ts --check",
+    "typecheck": "tsc --noEmit --strict --skipLibCheck src/api/schema.d.ts"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.91.0",
+    "openapi-typescript": "7.13.0",
+    "typescript": "^5.9.0"
+  }
+}

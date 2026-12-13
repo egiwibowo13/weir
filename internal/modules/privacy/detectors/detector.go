@@ -3,6 +3,8 @@ package detectors
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 )
@@ -56,6 +58,13 @@ func addApart(kept, found []match) []match {
 		}
 	}
 	return append(out, kept[i:]...)
+}
+
+// mentions reports whether the text holds any of the lower case words. Patterns
+// that need one of them are slow, so this is checked first.
+func mentions(text string, words ...string) bool {
+	lower := strings.ToLower(text)
+	return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(lower, w) })
 }
 
 type detector struct {

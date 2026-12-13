@@ -183,6 +183,9 @@ func findNIKs(text string) []match {
 // word NPWP, as 16 of them are shaped like a NIK.
 func findNPWPs(text string) []match {
 	formatted := numbers(text, npwpFormatted, scoreNPWP, func(int, int) bool { return true })
+	if !mentions(text, "npwp") {
+		return formatted
+	}
 	plain := numbers(text, npwpPlain, scoreNPWP, func(start, end int) bool {
 		return identityKind(text, start, end) == kindNPWP
 	})
@@ -190,18 +193,27 @@ func findNPWPs(text string) []match {
 }
 
 func findKKs(text string) []match {
+	if !mentions(text, "kk", "kartu") {
+		return nil
+	}
 	return numbers(text, sixteenPattern, scoreKK, func(start, end int) bool {
 		return identityKind(text, start, end) == kindKK
 	})
 }
 
 func findBPJS(text string) []match {
+	if !mentions(text, "bpjs") {
+		return nil
+	}
 	return numbers(text, bpjsPattern, scoreBPJS, func(start, end int) bool {
 		return identityKind(text, start, end) == kindBPJS
 	})
 }
 
 func findBankAccounts(text string) []match {
+	if !mentions(text, bankNames...) {
+		return nil
+	}
 	return numbers(text, accountPattern, scoreBank, func(start, end int) bool {
 		number := text[start:end]
 		if n := len(digits(number)); n < 10 || n > 16 || thousandPattern.MatchString(number) {
@@ -214,6 +226,9 @@ func findBankAccounts(text string) []match {
 		return len(keywords(bankWords, text, from, start)) > 0 || len(keywords(bankWords, text, end, to)) > 0
 	})
 }
+
+// bankNames holds a part of every word of bankWords.
+var bankNames = strings.Fields("rek bank bca bri bni mandiri bsi btn cimb niaga permata danamon ocbc panin maybank btpn jago seabank")
 
 // plateRegions are the region codes of Indonesian number plates.
 var plateRegions = func() map[string]bool {

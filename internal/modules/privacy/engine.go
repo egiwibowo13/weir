@@ -39,7 +39,7 @@ func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
 		go func() { results[i] <- run(limited, d, texts) }()
 	}
 
-	out := ScanResult{Texts: make([][]Span, len(texts))}
+	out := ScanResult{Texts: make([][]Span, len(texts)), Nested: make([][]Span, len(texts))}
 	for i, d := range e.detectors {
 		var found detection
 		select {
@@ -63,7 +63,7 @@ func (e *engine) Scan(ctx context.Context, texts []string) (ScanResult, error) {
 		return ScanResult{}, err
 	}
 	for t := range out.Texts {
-		out.Texts[t] = merge(out.Texts[t], len(texts[t]))
+		out.Texts[t], out.Nested[t] = merge(out.Texts[t], len(texts[t]))
 	}
 	return out, nil
 }
@@ -97,8 +97,10 @@ func run(ctx context.Context, d Detector, texts []string) (out detection) {
 }
 
 // merge keeps, of spans that overlap, the one with the highest score and then
-// the longest. Spans outside the text are dropped. The result is in text order.
-func merge(spans []Span, length int) []Span {
+// the longest. A dropped span that lies inside a longer kept one is returned as
+// nested; other dropped spans are rival readings of the same text. Spans
+// outside the text are dropped. Both results are in text order.
+func merge(spans []Span, length int) (kept, nested []Span) {
 	spans = slices.DeleteFunc(spans, func(s Span) bool { return s.Start < 0 || s.End > length || s.Start >= s.End })
 	slices.SortFunc(spans, func(a, b Span) int {
 		return cmp.Or(
@@ -110,17 +112,22 @@ func merge(spans []Span, length int) []Span {
 	})
 	// Kept spans are disjoint and so are those of one detector, so this stays
 	// linear in the text length however many spans there are.
-	taken := make([]bool, length)
-	var kept []Span
+	owner := make([]int32, length) // 1 + index into kept
 	for _, s := range spans {
-		if slices.Contains(taken[s.Start:s.End], true) {
+		if i := slices.IndexFunc(owner[s.Start:s.End], func(o int32) bool { return o != 0 }); i >= 0 {
+			k := kept[owner[s.Start+i]-1]
+			if k.Start <= s.Start && s.End <= k.End && s.End-s.Start < k.End-k.Start {
+				nested = append(nested, s)
+			}
 			continue
 		}
-		for i := s.Start; i < s.End; i++ {
-			taken[i] = true
-		}
 		kept = append(kept, s)
+		for i := s.Start; i < s.End; i++ {
+			owner[i] = int32(len(kept))
+		}
 	}
-	slices.SortFunc(kept, func(a, b Span) int { return cmp.Compare(a.Start, b.Start) })
-	return kept
+	byStart := func(a, b Span) int { return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(a.Type, b.Type)) }
+	slices.SortFunc(kept, byStart)
+	slices.SortFunc(nested, byStart)
+	return kept, nested
 }

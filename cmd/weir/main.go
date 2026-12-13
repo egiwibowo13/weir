@@ -2,12 +2,14 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 
 	"github.com/weirhq/weir/internal/platform/config"
+	"github.com/weirhq/weir/internal/platform/db"
 )
 
 // version is set at build time with -ldflags.
@@ -30,7 +32,9 @@ func run(args []string, env config.LookupFunc, stdout, stderr io.Writer) int {
 		return 0
 	case "serve":
 		return serve(args[1:], env, stdout, stderr)
-	case "migrate", "admin", "verify-audit":
+	case "migrate":
+		return migrate(args[1:], env, stdout, stderr)
+	case "admin", "verify-audit":
 		fmt.Fprintf(stderr, "weir %s: not implemented yet\n", args[0])
 		return 1
 	default:
@@ -56,4 +60,51 @@ func serve(args []string, env config.LookupFunc, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stderr, "weir serve: not implemented yet")
 	return 1
+}
+
+// migrate only needs the database, so it does not load the full configuration.
+func migrate(args []string, env config.LookupFunc, stdout, stderr io.Writer) int {
+	if len(args) != 1 || (args[0] != "up" && args[0] != "status") {
+		fmt.Fprintln(stderr, "usage: weir migrate <up|status>")
+		return 2
+	}
+	url, _ := env("WEIR_DATABASE_URL")
+	if url == "" {
+		fmt.Fprintln(stderr, "WEIR_DATABASE_URL: is required")
+		return 1
+	}
+	if err := runMigrate(context.Background(), args[0], url, stdout); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}
+
+func runMigrate(ctx context.Context, action, url string, stdout io.Writer) error {
+	database, err := db.Open(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+
+	if action == "up" {
+		applied, err := database.MigrateUp(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(stdout, "Applied %d migration(s)\n", applied)
+		return nil
+	}
+	statuses, err := database.MigrationStatus(ctx)
+	if err != nil {
+		return err
+	}
+	for _, s := range statuses {
+		state := "pending"
+		if s.Applied {
+			state = "applied"
+		}
+		fmt.Fprintf(stdout, "%-8s %s\n", state, s.Name)
+	}
+	return nil
 }

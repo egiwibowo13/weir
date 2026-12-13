@@ -2,52 +2,36 @@ version: "2"
 sql:
   - engine: postgresql
     schema: internal/platform/db/migrations
-    queries: internal/modules/audit/queries
-    gen:
-      go:
-        package: dbgen
-        out: internal/modules/audit/dbgen
-        sql_package: pgx/v5
-  - engine: postgresql
-    schema: internal/platform/db/migrations
     queries: internal/modules/identity/queries
     gen:
       go:
         package: dbgen
         out: internal/modules/identity/dbgen
         sql_package: pgx/v5
-  - engine: postgresql
-    schema: internal/platform/db/migrations
-    queries: internal/modules/apps/queries
-    gen:
-      go:
-        package: dbgen
-        out: internal/modules/apps/dbgen
-        sql_package: pgx/v5
-  - engine: postgresql
-    schema: internal/platform/db/migrations
-    queries: internal/modules/catalog/queries
-    gen:
-      go:
-        package: dbgen
-        out: internal/modules/catalog/dbgen
-        sql_package: pgx/v5
-  - engine: postgresql
-    schema: internal/platform/db/migrations
-    queries: internal/modules/privacy/queries
-    gen:
-      go:
-        package: dbgen
-        out: internal/modules/privacy/dbgen
-        sql_package: pgx/v5
-  - engine: postgresql
-    schema: internal/platform/db/migrations
-    queries: internal/modules/policy/queries
-    gen:
-      go:
-        package: dbgen
-        out: internal/modules/policy/dbgen
-        sql_package: pgx/v5
+        omit_unused_structs: true
+        emit_pointers_for_null_types: true
+        overrides: &overrides
+          - db_type: uuid
+            go_type: { import: github.com/google/uuid, type: UUID }
+          - db_type: uuid
+            nullable: true
+            go_type: { import: github.com/google/uuid, type: UUID, pointer: true }
+          - db_type: timestamptz
+            go_type: { import: time, type: Time }
+          - db_type: timestamptz
+            nullable: true
+            go_type: { import: time, type: Time, pointer: true }
+          - db_type: pg_catalog.numeric
+            go_type: { import: github.com/shopspring/decimal, type: Decimal }
+          - db_type: pg_catalog.numeric
+            nullable: true
+            go_type: { import: github.com/shopspring/decimal, type: Decimal, pointer: true }
+          - db_type: pg_catalog.date
+            go_type: { import: time, type: Time }
+          - db_type: date
+            go_type: { import: time, type: Time }
+          - db_type: citext
+            go_type: string
   - engine: postgresql
     schema: internal/platform/db/migrations
     queries: internal/modules/settings/queries
@@ -56,6 +40,64 @@ sql:
         package: dbgen
         out: internal/modules/settings/dbgen
         sql_package: pgx/v5
+        omit_unused_structs: true
+        emit_pointers_for_null_types: true
+        overrides: *overrides
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/apps/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/apps/dbgen
+        sql_package: pgx/v5
+        omit_unused_structs: true
+        emit_pointers_for_null_types: true
+        overrides: *overrides
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/catalog/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/catalog/dbgen
+        sql_package: pgx/v5
+        omit_unused_structs: true
+        emit_pointers_for_null_types: true
+        overrides: *overrides
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/privacy/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/privacy/dbgen
+        sql_package: pgx/v5
+        omit_unused_structs: true
+        emit_pointers_for_null_types: true
+        overrides: *overrides
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/policy/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/policy/dbgen
+        sql_package: pgx/v5
+        omit_unused_structs: true
+        emit_pointers_for_null_types: true
+        overrides: *overrides
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/audit/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/audit/dbgen
+        sql_package: pgx/v5
+        omit_unused_structs: true
+        emit_pointers_for_null_types: true
+        overrides: *overrides
   - engine: postgresql
     schema: internal/platform/db/migrations
     queries: internal/modules/usage/queries
@@ -64,6 +106,9 @@ sql:
         package: dbgen
         out: internal/modules/usage/dbgen
         sql_package: pgx/v5
+        omit_unused_structs: true
+        emit_pointers_for_null_types: true
+        overrides: *overrides
   - engine: postgresql
     schema: internal/platform/db/migrations
     queries: internal/modules/reporting/queries
@@ -72,3 +117,6 @@ sql:
         package: dbgen
         out: internal/modules/reporting/dbgen
         sql_package: pgx/v5
+        omit_unused_structs: true
+        emit_pointers_for_null_types: true
+        overrides: *overrides

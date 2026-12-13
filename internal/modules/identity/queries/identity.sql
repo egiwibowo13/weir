@@ -1,0 +1,46 @@
+-- name: CountAdmins :one
+select count(*) from admins;
+
+-- name: CreateAdmin :one
+insert into admins (id, email, name, password_hash, is_owner)
+values ($1, $2, $3, $4, $5)
+returning *;
+
+-- name: GetAdminByEmail :one
+select * from admins where email = $1;
+
+-- name: GetAdmin :one
+select * from admins where id = $1;
+
+-- name: ListAdmins :many
+select * from admins order by created_at, id;
+
+-- name: TouchAdminLogin :exec
+update admins set last_login_at = $2 where id = $1;
+
+-- name: SetAdminPassword :exec
+update admins set password_hash = $2 where id = $1;
+
+-- name: CreateSession :exec
+insert into admin_sessions (id, admin_id, token_hash, csrf_token, expires_at)
+values ($1, $2, $3, $4, $5);
+
+-- name: GetSessionByTokenHash :one
+select s.*, a.email, a.name, a.is_owner
+from admin_sessions s join admins a on a.id = s.admin_id
+where s.token_hash = $1 and s.expires_at > sqlc.arg(now) and a.disabled_at is null;
+
+-- name: DeleteSession :exec
+delete from admin_sessions where id = $1;
+
+-- name: DeleteSessionsByAdmin :exec
+delete from admin_sessions where admin_id = $1;
+
+-- name: CreateInvite :exec
+insert into admin_invites (id, email, token_hash, invited_by, expires_at)
+values ($1, $2, $3, $4, $5);
+
+-- name: ListPendingInvites :many
+select * from admin_invites
+where accepted_at is null and cancelled_at is null and expires_at > sqlc.arg(now)
+order by created_at, id;

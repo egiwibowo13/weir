@@ -114,12 +114,17 @@ func (s *service) adapter(p dbgen.Provider) (providers.Provider, error) {
 			return nil, fmt.Errorf("credential: %w", err)
 		}
 	}
-	// The Anthropic adapter arrives with T11.
-	built, err := providers.NewOpenAI(providers.OpenAIConfig{
-		Kind: string(p.Kind), BaseURL: baseURL, APIKey: string(apiKey), Client: s.client,
-	})
-	if err != nil {
-		return nil, err
+	var built providers.Provider
+	if string(p.Kind) == providers.KindAnthropic {
+		built = providers.NewAnthropic(providers.AnthropicConfig{BaseURL: baseURL, APIKey: string(apiKey), Client: s.client})
+	} else {
+		var err error
+		built, err = providers.NewOpenAI(providers.OpenAIConfig{
+			Kind: string(p.Kind), BaseURL: baseURL, APIKey: string(apiKey), Client: s.client,
+		})
+		if err != nil {
+			return nil, err
+		}
 	}
 	s.adapters.Store(key, built)
 	return built, nil

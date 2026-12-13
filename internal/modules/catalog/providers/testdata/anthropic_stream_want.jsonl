@@ -1,0 +1,9 @@
+{"id": "msg_1", "object": "chat.completion.chunk", "created": 1000, "model": "vendor-model", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": null}]}
+{"id": "msg_1", "object": "chat.completion.chunk", "created": 1000, "model": "vendor-model", "choices": [{"index": 0, "delta": {"content": "Hello"}, "finish_reason": null}]}
+{"id": "msg_1", "object": "chat.completion.chunk", "created": 1000, "model": "vendor-model", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "", "name": "weather"}, "id": "toolu_1", "type": "function"}]}, "finish_reason": null}]}
+{"id": "msg_1", "object": "chat.completion.chunk", "created": 1000, "model": "vendor-model", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{\"city\":"}}]}, "finish_reason": null}]}
+{"id": "msg_1", "object": "chat.completion.chunk", "created": 1000, "model": "vendor-model", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "\"Jakarta\"}"}}]}, "finish_reason": null}]}
+{"id": "msg_1", "object": "chat.completion.chunk", "created": 1000, "model": "vendor-model", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "function": {"arguments": "", "name": "clock"}, "id": "toolu_2", "type": "function"}]}, "finish_reason": null}]}
+{"id": "msg_1", "object": "chat.completion.chunk", "created": 1000, "model": "vendor-model", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "function": {"arguments": "{}"}}]}, "finish_reason": null}]}
+{"id": "msg_1", "object": "chat.completion.chunk", "created": 1000, "model": "vendor-model", "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}
+{"id": "msg_1", "object": "chat.completion.chunk", "created": 1000, "model": "vendor-model", "choices": [], "usage": {"prompt_tokens": 30, "completion_tokens": 42, "total_tokens": 72, "prompt_tokens_details": {"cached_tokens": 5}}}

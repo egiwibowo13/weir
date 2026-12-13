@@ -39,7 +39,10 @@ func methodNotAllowed(w http.ResponseWriter, _ *http.Request) {
 func toClient(err error) *apierror.Error {
 	var apiErr *apierror.Error
 	var upstream *providers.UpstreamError
+	var unsupported *providers.UnsupportedError
 	switch {
+	case errors.As(err, &unsupported):
+		return invalidRequest(unsupported.Reason)
 	case errors.As(err, &apiErr):
 		return apiErr
 	case errors.Is(err, catalog.ErrRouteNotFound):

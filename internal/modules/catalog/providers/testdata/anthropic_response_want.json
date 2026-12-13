@@ -1,0 +1,8 @@
+{
+  "id": "msg_1", "object": "chat.completion", "created": 1000, "model": "vendor-model",
+  "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {
+    "role": "assistant", "content": "Let me check.",
+    "tool_calls": [{"id": "toolu_1", "type": "function", "function": {"name": "weather", "arguments": "{\"city\": \"Jakarta\"}"}}]
+  }}],
+  "usage": {"prompt_tokens": 115, "completion_tokens": 20, "total_tokens": 135, "prompt_tokens_details": {"cached_tokens": 100}}
+}

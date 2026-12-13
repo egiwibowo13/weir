@@ -132,3 +132,26 @@ func TestServeGracefulShutdown(t *testing.T) {
 		})
 	}
 }
+
+func TestMigrateOnStart(t *testing.T) {
+	ctx := context.Background()
+	database := dbtest.Start(t)
+	for range 2 {
+		if err := migrate(ctx, discard, database, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+	}
+	statuses, err := database.MigrationStatus(ctx)
+	if err != nil || len(statuses) == 0 || !statuses[0].Applied {
+		t.Fatalf("status %+v, err %v", statuses, err)
+	}
+
+	down, err := db.Open(ctx, "postgres://weir:weir@127.0.0.1:1/weir?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(down.Close)
+	if err := migrate(ctx, discard, down, time.Second); err == nil {
+		t.Error("no error without a database")
+	}
+}

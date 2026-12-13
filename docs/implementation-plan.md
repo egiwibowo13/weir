@@ -842,6 +842,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - **Test:** integration test (testcontainers Redis) untuk publish/subscribe dan reconnect setelah Redis restart.
 
 **T05 · Server skeleton** (P0, T02, T04, T04b)
+- `weir serve` menjalankan migrasi otomatis sebelum mendengarkan port (menunggu Postgres maksimal 30 detik, aman untuk banyak instance karena advisory lock). `weir migrate up` tetap tersedia.
 - `internal/server` + `internal/platform/httpx`: dua listener (8080, 8081), middleware request ID, recover, logging slog (tanpa body), timeout, graceful shutdown (SIGTERM, tunggu 20 detik).
 - `/healthz`, `/readyz`, `/metrics` di port 8080.
 - **Test:** `/readyz` 503 jika DB mati, 200 jika hidup, 200 dengan `{"redis":"down"}` jika hanya Redis yang mati.

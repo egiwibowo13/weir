@@ -29,6 +29,7 @@ const (
 	shutdownTimeout = 20 * time.Second
 	adminTimeout    = 30 * time.Second
 	probeTimeout    = 2 * time.Second
+	databaseWait    = 30 * time.Second
 )
 
 // Run starts both listeners and blocks until ctx ends, then shuts down.
@@ -42,6 +43,9 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
 		return err
 	}
 	defer database.Close()
+	if err := migrate(ctx, logger, database, databaseWait); err != nil {
+		return err
+	}
 
 	redis, err := cache.Open(cfg.Env.RedisURL.Reveal(), registry)
 	if err != nil {
@@ -80,6 +84,31 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
 		endpoint{newHTTPServer(dataPlaneRouter(logger, registry, database, redis), logger), dataListener},
 		endpoint{newHTTPServer(adminRouter(logger, admin), logger), adminListener},
 	)
+}
+
+// migrate brings the schema up to date before serving. It first waits for
+// Postgres, which may start at the same time as Weir. Instances that start
+// together are serialized by the migration lock.
+func migrate(ctx context.Context, logger *slog.Logger, database *db.DB, wait time.Duration) error {
+	waitCtx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	for {
+		err := database.Ping(waitCtx)
+		if err == nil {
+			break
+		}
+		select {
+		case <-waitCtx.Done():
+			return fmt.Errorf("server: database unreachable: %w", err)
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+	applied, err := database.MigrateUp(ctx)
+	if err != nil {
+		return err
+	}
+	logger.Info("database migrated", slog.Int("applied", applied))
+	return nil
 }
 
 // pinger is a dependency that /readyz checks.

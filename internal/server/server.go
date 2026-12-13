@@ -1,0 +1,182 @@
+package server
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/weirhq/weir/internal/platform/apierror"
+	"github.com/weirhq/weir/internal/platform/cache"
+	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/weirhq/weir/internal/platform/config"
+	"github.com/weirhq/weir/internal/platform/crypto"
+	"github.com/weirhq/weir/internal/platform/db"
+	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/weirhq/weir/internal/platform/telemetry"
+)
+
+const (
+	shutdownTimeout = 20 * time.Second
+	adminTimeout    = 30 * time.Second
+	probeTimeout    = 2 * time.Second
+)
+
+// Run starts both listeners and blocks until ctx ends, then shuts down.
+func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
+	logger := telemetry.NewLogger(logOutput, cfg.Env.LogLevel)
+	cache.SetLogger(logger)
+	registry := telemetry.NewRegistry()
+
+	database, err := db.Open(ctx, cfg.Env.DatabaseURL.Reveal())
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+
+	redis, err := cache.Open(cfg.Env.RedisURL.Reveal(), registry)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = redis.Close() }()
+
+	key, err := base64.StdEncoding.DecodeString(cfg.Env.MasterKey.Reveal())
+	if err != nil {
+		return errors.New("server: master key is not base64")
+	}
+	cipher, err := crypto.NewCipher(key)
+	if err != nil {
+		return err
+	}
+
+	admin := NewAdminHandler(Deps{DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}})
+
+	var listenConfig net.ListenConfig
+	dataListener, err := listenConfig.Listen(ctx, "tcp", cfg.Server.DataPlaneAddr)
+	if err != nil {
+		return fmt.Errorf("server: data plane: %w", err)
+	}
+	adminListener, err := listenConfig.Listen(ctx, "tcp", cfg.Server.AdminAddr)
+	if err != nil {
+		_ = dataListener.Close()
+		return fmt.Errorf("server: admin: %w", err)
+	}
+
+	logger.Info("weir started",
+		slog.String("data_plane_addr", dataListener.Addr().String()),
+		slog.String("admin_addr", adminListener.Addr().String()))
+	defer logger.Info("weir stopped")
+
+	return serve(ctx, shutdownTimeout,
+		endpoint{newHTTPServer(dataPlaneRouter(logger, registry, database, redis), logger), dataListener},
+		endpoint{newHTTPServer(adminRouter(logger, admin), logger), adminListener},
+	)
+}
+
+// pinger is a dependency that /readyz checks.
+type pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// dataPlaneRouter serves the public port. It has no blanket timeout because
+// model responses stream for as long as the route allows.
+func dataPlaneRouter(logger *slog.Logger, registry *prometheus.Registry, database, redis pinger) http.Handler {
+	r := chi.NewRouter()
+	r.Use(httpx.RequestID, httpx.Log(logger), httpx.Recover(logger, apierror.WriteOpenAI))
+	r.Group(func(r chi.Router) {
+		r.Use(httpx.Timeout(probeTimeout))
+		r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+			httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		})
+		r.Get("/readyz", readyz(database, redis))
+		r.Method(http.MethodGet, "/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
+	})
+	return r
+}
+
+// readyz fails only without Postgres. A Redis outage is reported but keeps the
+// instance in the load balancer (plan 8.7).
+func readyz(database, redis pinger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		redisErr := make(chan error, 1)
+		go func() { redisErr <- redis.Ping(r.Context()) }()
+
+		status, body := http.StatusOK, map[string]string{"database": "up", "redis": "up"}
+		if database.Ping(r.Context()) != nil {
+			status, body["database"] = http.StatusServiceUnavailable, "down"
+		}
+		if <-redisErr != nil {
+			body["redis"] = "down"
+		}
+		httpx.JSON(w, status, body)
+	}
+}
+
+func adminRouter(logger *slog.Logger, admin http.Handler) http.Handler {
+	r := chi.NewRouter()
+	r.Use(httpx.RequestID, httpx.Log(logger), httpx.Recover(logger, apierror.WriteAdmin), httpx.Timeout(adminTimeout))
+	r.Mount("/", admin)
+	return r
+}
+
+func newHTTPServer(handler http.Handler, logger *slog.Logger) *http.Server {
+	return &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		// No WriteTimeout: it would cut long streams.
+		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
+	}
+}
+
+type endpoint struct {
+	server   *http.Server
+	listener net.Listener
+}
+
+// serve runs the endpoints until ctx ends or one of them fails. In flight
+// requests get up to grace to finish.
+func serve(ctx context.Context, grace time.Duration, endpoints ...endpoint) error {
+	failed := make(chan error, len(endpoints))
+	for _, e := range endpoints {
+		go func() {
+			if err := e.server.Serve(e.listener); !errors.Is(err, http.ErrServerClosed) {
+				failed <- fmt.Errorf("server: serve: %w", err)
+			}
+		}()
+	}
+
+	var result error
+	select {
+	case <-ctx.Done():
+	case result = <-failed:
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), grace)
+	defer cancel()
+	stopped := make(chan error, len(endpoints))
+	for _, e := range endpoints {
+		go func() {
+			err := e.server.Shutdown(shutdownCtx)
+			if err != nil {
+				_ = e.server.Close()
+				err = fmt.Errorf("server: shutdown: %w", err)
+			}
+			stopped <- err
+		}()
+	}
+	for range endpoints {
+		result = errors.Join(result, <-stopped)
+	}
+	return result
+}

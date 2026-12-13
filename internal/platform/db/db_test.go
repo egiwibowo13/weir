@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -55,6 +56,14 @@ func TestMigrateAndTransactions(t *testing.T) {
 		_, err := tx.Exec(ctx, `insert into projects (id, name) values (gen_random_uuid(), $1)`, name)
 		return err
 	}
+	var now time.Time
+	if err := d.Pool.QueryRow(ctx, `select now()`).Scan(&now); err != nil {
+		t.Fatal(err)
+	}
+	if now.Location() != time.UTC {
+		t.Errorf("time zone = %v", now.Location())
+	}
+
 	failure := errors.New("stop")
 	err := d.WithTx(ctx, func(tx pgx.Tx) error {
 		if err := insert(tx, "rolled back"); err != nil {

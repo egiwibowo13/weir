@@ -149,3 +149,15 @@ func syncProject(ctx context.Context, q *dbgen.Queries, cfg *config.Config) erro
 	}
 	return nil
 }
+
+// DefaultProjectID implements Service.
+func (s service) DefaultProjectID(ctx context.Context) (uuid.UUID, error) {
+	projects, err := dbgen.New(s.deps.DB.Pool).ListProjects(ctx)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("settings: list projects: %w", err)
+	}
+	if len(projects) == 0 {
+		return uuid.Nil, errors.New("settings: no project yet")
+	}
+	return projects[0].ID, nil
+}

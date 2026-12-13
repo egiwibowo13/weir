@@ -1,6 +1,9 @@
 package apps
 
 import (
+	"log/slog"
+	"time"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weirhq/weir/internal/modules/audit"
@@ -19,22 +22,43 @@ type Deps struct {
 	Clock    clock.Clock
 	Audit    audit.Writer
 	Identity identity.Service
+	Projects Projects
+	Logger   *slog.Logger
 }
 
 // Module is the apps module.
 type Module struct {
-	deps Deps
+	svc *service
 }
 
 // New builds the module.
 func New(deps Deps) *Module {
-	return &Module{deps: deps}
+	if deps.Clock == nil {
+		deps.Clock = clock.System{}
+	}
+	if deps.Logger == nil {
+		deps.Logger = slog.New(slog.DiscardHandler)
+	}
+	return &Module{svc: &service{
+		deps:    deps,
+		entries: map[[32]byte]entry{},
+		touched: map[[16]byte]time.Time{},
+	}}
 }
 
 // Service returns the module service.
 func (m *Module) Service() Service {
-	return service{}
+	return m.svc
 }
 
 // Routes registers the admin API routes of the module.
-func (m *Module) Routes(r chi.Router) {}
+func (m *Module) Routes(r chi.Router) {
+	r.Get("/applications", m.svc.handleListApplications)
+	r.Post("/applications", m.svc.handleCreateApplication)
+	r.Get("/applications/{id}", m.svc.handleGetApplication)
+	r.Patch("/applications/{id}", m.svc.handleUpdateApplication)
+	r.Delete("/applications/{id}", m.svc.handleDeleteApplication)
+	r.Get("/applications/{id}/keys", m.svc.handleListKeys)
+	r.Post("/applications/{id}/keys", m.svc.handleCreateKey)
+	r.Post("/keys/{id}/revoke", m.svc.handleRevokeKey)
+}

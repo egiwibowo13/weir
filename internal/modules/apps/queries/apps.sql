@@ -6,8 +6,25 @@ returning *;
 -- name: GetApplication :one
 select * from applications where id = $1 and deleted_at is null;
 
+-- name: LockApplication :one
+select * from applications where id = $1 and deleted_at is null for update;
+
 -- name: ListApplications :many
-select * from applications where deleted_at is null order by name, id;
+select sqlc.embed(a),
+  (select count(*) from api_keys k where k.application_id = a.id and k.revoked_at is null)::int as key_count
+from applications a
+where a.deleted_at is null and a.id > sqlc.arg(after)::uuid
+order by a.id
+limit sqlc.arg(max_rows);
+
+-- name: CountActiveKeys :one
+select count(*)::int from api_keys where application_id = $1 and revoked_at is null;
+
+-- name: UpdateApplication :one
+update applications set name = $2, mode = $3, default_route_id = $4, rpm_limit = $5, tpm_limit = $6, tags = $7,
+  updated_at = $8
+where id = $1
+returning *;
 
 -- name: SoftDeleteApplication :exec
 update applications set deleted_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz
@@ -18,14 +35,30 @@ insert into api_keys (id, application_id, name, kind, prefix, last4, key_hash, r
 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 returning *;
 
--- name: GetAPIKeyByHash :one
-select * from api_keys where key_hash = $1;
+-- name: GetAPIKey :one
+select * from api_keys where id = $1;
+
+-- name: GetKeyForAuth :one
+select sqlc.embed(k), sqlc.embed(a)
+from api_keys k join applications a on a.id = k.application_id
+where k.key_hash = $1 and k.revoked_at is null and a.deleted_at is null;
 
 -- name: ListAPIKeys :many
-select * from api_keys where application_id = $1 order by created_at, id;
+select * from api_keys
+where application_id = $1 and id > sqlc.arg(after)::uuid
+order by id
+limit sqlc.arg(max_rows);
+
+-- name: ListKeyIDs :many
+select id from api_keys where application_id = $1 and revoked_at is null;
 
 -- name: RevokeAPIKey :execrows
 update api_keys set revoked_at = sqlc.arg(now)::timestamptz where id = sqlc.arg(id) and revoked_at is null;
+
+-- name: RevokeApplicationKeys :many
+update api_keys set revoked_at = sqlc.arg(now)::timestamptz
+where application_id = sqlc.arg(application_id) and revoked_at is null
+returning id;
 
 -- name: TouchAPIKey :exec
 update api_keys set last_used_at = sqlc.arg(now)::timestamptz

@@ -38,17 +38,19 @@ type App struct {
 	Settings settings.Service
 	// Identity starts the first admin setup.
 	Identity identity.Service
+	// Apps checks API keys.
+	Apps apps.Service
 }
 
 // Wire builds every module.
 func Wire(d Deps) App {
 	auditMod := audit.New(audit.Deps{DB: d.DB, Clock: d.Clock})
 	identityMod := identity.New(identity.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Logger: d.Logger})
-	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service()})
 	catalogMod := catalog.New(catalog.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer()})
 	privacyMod := privacy.New(privacy.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer()})
 	policyMod := policy.New(policy.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Privacy: privacyMod.Service()})
 	settingsMod := settings.New(settings.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Policy: policyMod.Service()})
+	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service(), Projects: settingsMod.Service(), Logger: d.Logger})
 	usageMod := usage.New(usage.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Apps: appsMod.Service()})
 	reportingMod := reporting.New(reporting.Deps{DB: d.DB, Clock: d.Clock})
 
@@ -68,5 +70,5 @@ func Wire(d Deps) App {
 			reportingMod.Routes(r)
 		})
 	})
-	return App{Admin: r, Settings: settingsMod.Service(), Identity: identityMod.Service()}
+	return App{Admin: r, Settings: settingsMod.Service(), Identity: identityMod.Service(), Apps: appsMod.Service()}
 }

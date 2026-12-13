@@ -77,6 +77,18 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer) error {
 		logger.Warn("no admin yet: open the dashboard and enter this setup token", slog.String("setup_token", token))
 	}
 
+	listenCtx, stopListening := context.WithCancel(ctx)
+	listening := make(chan struct{})
+	go func() {
+		defer close(listening)
+		app.Apps.Listen(listenCtx)
+	}()
+	// Runs before the Redis client closes.
+	defer func() {
+		stopListening()
+		<-listening
+	}()
+
 	var listenConfig net.ListenConfig
 	dataListener, err := listenConfig.Listen(ctx, "tcp", cfg.Server.DataPlaneAddr)
 	if err != nil {

@@ -180,7 +180,7 @@ func entropy(s string) float64 {
 // looksRandom tells a secret from a word, a number or a placeholder.
 func looksRandom(value string) bool {
 	// Cheapest first: most values are words, and this runs for every name.
-	if strings.IndexAny(value, "0123456789") < 0 || !strings.ContainsFunc(value, unicode.IsLetter) {
+	if !strings.ContainsAny(value, "0123456789") || !strings.ContainsFunc(value, unicode.IsLetter) {
 		return false
 	}
 	if strings.HasPrefix(value, "$") || strings.HasPrefix(value, "<") || strings.Contains(value, "://") ||

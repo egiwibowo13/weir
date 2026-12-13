@@ -1,0 +1,74 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/audit/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/audit/dbgen
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/identity/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/identity/dbgen
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/apps/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/apps/dbgen
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/catalog/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/catalog/dbgen
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/privacy/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/privacy/dbgen
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/policy/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/policy/dbgen
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/settings/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/settings/dbgen
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/usage/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/usage/dbgen
+        sql_package: pgx/v5
+  - engine: postgresql
+    schema: internal/platform/db/migrations
+    queries: internal/modules/reporting/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/modules/reporting/dbgen
+        sql_package: pgx/v5

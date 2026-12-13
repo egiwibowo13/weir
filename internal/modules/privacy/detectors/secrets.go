@@ -129,14 +129,21 @@ func valueAt(text string, i, limit int) (start, end int) {
 	}
 	// Chinese, Japanese and Korean are written without spaces.
 	ends := func(r rune) bool {
-		return unicode.IsSpace(r) || strings.ContainsRune("\"'`", r) ||
-			unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul)
+		switch {
+		case r == ' ' || r == '"' || r == '\'' || r == '`' || r >= '\t' && r <= '\r':
+			return true
+		case r < utf8.RuneSelf:
+			return false
+		}
+		return unicode.IsSpace(r) || unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul)
 	}
 	if n := strings.IndexFunc(window, ends); n >= 0 {
 		window = window[:n]
 	}
-	if next := queryNext.FindStringIndex(window); next != nil {
-		window = window[:next[0]]
+	if strings.IndexByte(window, '&') >= 0 {
+		if next := queryNext.FindStringIndex(window); next != nil {
+			window = window[:next[0]]
+		}
 	}
 	// Punctuation that ends a sentence or closes a bracket opened before the
 	// value is not part of it. "!" stays, as passwords end in it.
@@ -172,11 +179,15 @@ func entropy(s string) float64 {
 
 // looksRandom tells a secret from a word, a number or a placeholder.
 func looksRandom(value string) bool {
-	if strings.HasPrefix(value, "$") || strings.HasPrefix(value, "<") || strings.Contains(value, "://") || strings.Contains(strings.ToLower(value), "xxxx") {
+	// Cheapest first: most values are words, and this runs for every name.
+	if strings.IndexAny(value, "0123456789") < 0 || !strings.ContainsFunc(value, unicode.IsLetter) {
 		return false
 	}
-	return strings.ContainsFunc(value, unicode.IsLetter) && strings.ContainsFunc(value, unicode.IsDigit) &&
-		entropy(value) >= 2.75
+	if strings.HasPrefix(value, "$") || strings.HasPrefix(value, "<") || strings.Contains(value, "://") ||
+		strings.Contains(strings.ToLower(value), "xxxx") {
+		return false
+	}
+	return entropy(value) >= 2.75
 }
 
 // tokensApart returns the matches of pattern that are not glued to a longer

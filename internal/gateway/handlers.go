@@ -41,7 +41,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) error {
 
 func newExchange(r *http.Request, model string) *exchange {
 	principal, _ := apps.PrincipalFrom(r.Context())
-	return &exchange{principal: principal, model: model}
+	return &exchange{principal: principal, model: model, req: r, declared: r.Header.Get(classHeader)}
 }
 
 func (g *Gateway) chat(w http.ResponseWriter, r *http.Request) {
@@ -60,11 +60,13 @@ func (g *Gateway) chat(w http.ResponseWriter, r *http.Request) {
 	}
 	ex := newExchange(r, req.Model)
 	ex.chat = &req
-	if err := g.run(r.Context(), ex); err != nil {
+	err := g.run(r.Context(), ex)
+	setClass(w, ex)
+	if err != nil {
 		g.fail(w, r, err)
 		return
 	}
-	if req.Stream {
+	if ex.chat.Stream {
 		g.streamChat(w, r, ex)
 		return
 	}
@@ -73,8 +75,19 @@ func (g *Gateway) chat(w http.ResponseWriter, r *http.Request) {
 		g.fail(w, r, err)
 		return
 	}
+	if err := g.restoreResponse(res, ex.privacy.mapping); err != nil {
+		g.fail(w, r, err)
+		return
+	}
 	w.Header().Set(decisionHeader, ex.decision)
 	httpx.JSON(w, http.StatusOK, res)
+}
+
+// setClass reports the data class, also for a request that was blocked.
+func setClass(w http.ResponseWriter, ex *exchange) {
+	if ex.privacy.class != "" {
+		w.Header().Set(classHeader, string(ex.privacy.class))
+	}
 }
 
 func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchange) {
@@ -103,9 +116,20 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 	// The deadline must not apply to the next request on this connection.
 	defer func() { _ = controller.SetWriteDeadline(time.Time{}) }()
 
+	restorer := newStreamState(ex.privacy.mapping)
 	for {
 		chunk, err := stream.Next()
 		if errors.Is(err, io.EOF) {
+			if rest := restorer.closing(); rest != nil {
+				data, err := json.Marshal(rest)
+				if err != nil {
+					g.logFailure(r, err)
+					return
+				}
+				if !send(data) {
+					return
+				}
+			}
 			send([]byte("[DONE]"))
 			return
 		}
@@ -120,6 +144,7 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 			}
 			return
 		}
+		restorer.restore(chunk)
 		data, err := json.Marshal(chunk)
 		if err != nil {
 			g.logFailure(r, err)
@@ -147,7 +172,9 @@ func (g *Gateway) embeddings(w http.ResponseWriter, r *http.Request) {
 	}
 	ex := newExchange(r, req.Model)
 	ex.embeddings = &req
-	if err := g.run(r.Context(), ex); err != nil {
+	err := g.run(r.Context(), ex)
+	setClass(w, ex)
+	if err != nil {
 		g.fail(w, r, err)
 		return
 	}

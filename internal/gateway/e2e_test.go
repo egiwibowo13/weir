@@ -19,6 +19,9 @@ import (
 
 	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/modules/catalog"
+	"github.com/weirhq/weir/internal/modules/policy"
+	"github.com/weirhq/weir/internal/modules/privacy"
+	"github.com/weirhq/weir/internal/platform/clock"
 	"github.com/weirhq/weir/internal/platform/config"
 	"github.com/weirhq/weir/internal/platform/crypto"
 	"github.com/weirhq/weir/internal/platform/db/dbtest"
@@ -160,7 +163,9 @@ func setup(t *testing.T) *env {
 
 	logs := &strings.Builder{}
 	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: logs}, nil))
-	g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Logger: logger})
+	privacyModule := privacy.New(privacy.Deps{DB: database, Clock: clock.System{}})
+	policyModule := policy.New(policy.Deps{DB: database, Clock: clock.System{}, Catalog: catalogModule.Service(), Privacy: privacyModule.Service()})
+	g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: privacyModule.Service(), Policy: policyModule.Service(), Logger: logger})
 	r := chi.NewRouter()
 	r.Use(httpx.RequestID, httpx.Log(logger))
 	r.Route("/v1", g.Routes)
@@ -201,7 +206,7 @@ func TestEndToEnd(t *testing.T) {
 		if out.Choices[0].Message.Content != "hello" || out.Usage.TotalTokens != 2 {
 			t.Errorf("response %+v", out)
 		}
-		if res.Header.Get("X-Weir-Decision") != "allowed" || len(res.Header.Get("X-Weir-Request-Id")) != 26 || res.Header.Get("X-Weir-Data-Class") != "" {
+		if res.Header.Get("X-Weir-Decision") != "allowed" || len(res.Header.Get("X-Weir-Request-Id")) != 26 || res.Header.Get("X-Weir-Data-Class") != "public" {
 			t.Errorf("headers %v", res.Header)
 		}
 		// The provider gets its own key and model name, never the Weir key.

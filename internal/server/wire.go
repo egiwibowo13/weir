@@ -90,7 +90,10 @@ func Wire(d Deps) App {
 			r.Use(appsMod.Service().Authenticate)
 			privacyMod.StandaloneRoutes(r, tokenSecret)
 		},
-		Gateway: gateway.New(gateway.Deps{Apps: appsMod.Service(), Catalog: catalogMod.Service(), Logger: d.Logger}),
+		Gateway: gateway.New(gateway.Deps{
+			Apps: appsMod.Service(), Catalog: catalogMod.Service(),
+			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Logger: d.Logger,
+		}),
 	}
 }
 

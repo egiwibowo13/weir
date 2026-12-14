@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/modules/catalog"
@@ -22,20 +23,29 @@ type exchange struct {
 
 	target   *catalog.Target
 	decision string
+
+	req      *http.Request // for logging
+	declared string        // the X-Weir-Data-Class header
+	privacy  privacyState
 }
+
+var (
+	emptyChat       providers.ChatRequest
+	emptyEmbeddings providers.EmbeddingsRequest
+)
 
 // step is one stage before the request is forwarded. An error stops the request.
 type step func(context.Context, *exchange) error
 
-// pipeline lists the stages in the order of plan 8.6. The ones that do nothing
-// yet are filled in by their tasks.
+// pipeline lists the stages in the order of plan 8.6. The limit is filled in by
+// its task.
 func (g *Gateway) pipeline() []step {
 	return []step{
 		g.limit,     // T26: rate limit and budget
 		g.resolve,   //
-		g.scan,      // T24: scan input
-		g.decide,    // T24: classify and evaluate policy
-		g.transform, // T24: tokenize, mask, switch route or block
+		g.scan,      //
+		g.decide,    // classify and evaluate policy
+		g.transform, // tokenize, mask, switch route or block
 	}
 }
 
@@ -58,12 +68,3 @@ func (g *Gateway) resolve(ctx context.Context, ex *exchange) error {
 	ex.target = target
 	return nil
 }
-
-func (g *Gateway) scan(context.Context, *exchange) error { return nil }
-
-func (g *Gateway) decide(_ context.Context, ex *exchange) error {
-	ex.decision = decisionAllowed
-	return nil
-}
-
-func (g *Gateway) transform(context.Context, *exchange) error { return nil }

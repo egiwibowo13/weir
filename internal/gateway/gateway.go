@@ -10,12 +10,16 @@ import (
 
 	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/modules/catalog"
+	"github.com/weirhq/weir/internal/modules/policy"
+	"github.com/weirhq/weir/internal/modules/privacy"
 )
 
 // Deps holds everything the gateway needs.
 type Deps struct {
 	Apps    apps.Service
 	Catalog catalog.Service
+	Privacy privacy.Service
+	Policy  policy.Evaluator
 	Logger  *slog.Logger
 }
 

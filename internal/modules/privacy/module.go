@@ -40,7 +40,7 @@ func New(deps Deps) *Module {
 		deps.Logger = slog.New(slog.DiscardHandler)
 	}
 	classes := &classifier{store: dbStore{deps.DB}, clock: deps.Clock}
-	return &Module{deps: deps, svc: service{Engine: NewEngine(active, defaultTimeout), classifier: classes}}
+	return &Module{deps: deps, svc: service{Engine: limit(NewEngine(active, defaultTimeout)), classifier: classes}}
 }
 
 // builtin lists the detectors that ship with Weir.

@@ -132,6 +132,31 @@ func TestShutdownWritesTheRest(t *testing.T) {
 	}
 }
 
+// A database that fails for a moment at shutdown loses nothing.
+func TestShutdownRetriesTheDatabase(t *testing.T) {
+	s := &fakeStore{fail: true}
+	w := testWriter(s, queueSize)
+	for range 10 {
+		w.Write(Event{})
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w.run(ctx)
+	}()
+	time.Sleep(3 * interval) // a few failed tries
+	s.set(false)
+	<-done
+	if n, _ := s.count(); n != 10 {
+		t.Errorf("stored %d", n)
+	}
+	if got := testutil.ToFloat64(w.dropped); got != 0 {
+		t.Errorf("dropped %v", got)
+	}
+}
+
 // A request still running at shutdown keeps its place, and its event is waited
 // for.
 func TestShutdownWaitsForReservedEvents(t *testing.T) {

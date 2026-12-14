@@ -51,7 +51,8 @@ func maintain(ctx context.Context, database *db.DB, now time.Time, retentionDays
 
 // lockTimeout bounds the wait for a table lock. Writers wait for the chain lock
 // meanwhile, so maintenance gives up and tries again later rather than sit
-// behind a long reader, such as a backup or a verification.
+// behind a long reader, such as a backup or a verification. It must stay well
+// below writeTimeout, so that the stalled writers are not seen as failing.
 const lockTimeout = "3s"
 
 // locked runs fn while no events are being written.

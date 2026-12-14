@@ -130,3 +130,16 @@ func TestDictionaryLongestTerm(t *testing.T) {
 		t.Errorf("%+v %v", spans, err)
 	}
 }
+
+// A part of real AWS key ids holds no digit. The values are built here.
+func TestAWSKeyWithoutDigits(t *testing.T) {
+	for text, want := range map[string]int{
+		"key " + "AKIA" + "ABCDEFGHIJKLMNOP ditolak": 1,
+		"region ASIAPACIFICDIVISIONS":                0,
+	} {
+		spans, err := detector{"SECRET_API_KEY", PackSecrets, findAPIKeys}.Detect(context.Background(), text)
+		if err != nil || len(spans) != want {
+			t.Errorf("%q: %v, %v", text, spans, err)
+		}
+	}
+}

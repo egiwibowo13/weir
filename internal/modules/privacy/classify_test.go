@@ -175,6 +175,64 @@ func TestClassCache(t *testing.T) {
 	}
 }
 
+// hangingStore answers only when the read is given up.
+type hangingStore struct {
+	memStore
+	hang    bool
+	entered chan struct{}
+}
+
+func (h *hangingStore) ListDetectorOverrides(ctx context.Context) ([]dbgen.DetectorOverride, error) {
+	if !h.hang {
+		return h.memStore.ListDetectorOverrides(ctx)
+	}
+	h.entered <- struct{}{}
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestHangingDatabase(t *testing.T) {
+	store := &hangingStore{entered: make(chan struct{}, 1)}
+	now := &testClock{time.Unix(0, 0)}
+	c := &classifier{store: store, clock: now}
+	classOf(t, c, detected("EMAIL"), ClassPublic)
+
+	store.hang = true
+	now.now = now.now.Add(classTTL)
+	ctx, cancel := context.WithCancel(context.Background())
+	refreshed := make(chan error, 1)
+	go func() {
+		_, err := c.Classify(ctx, detected("EMAIL"), ClassPublic)
+		refreshed <- err
+	}()
+	<-store.entered
+	cancel() // the refresh goes on, and others do not wait for it
+	if got := classOf(t, c, detected("EMAIL"), ClassPublic); got != ClassConfidential {
+		t.Errorf("class during a refresh is %s", got)
+	}
+	select {
+	case err := <-refreshed:
+		t.Fatalf("refresh ended with the request: %v", err)
+	default:
+	}
+	if err := <-refreshed; err != nil {
+		t.Errorf("refresh that timed out: %v", err)
+	}
+
+	first := &classifier{store: store, clock: now}
+	if _, err := first.Classify(context.Background(), detected("EMAIL"), ClassPublic); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("first read: %v", err)
+	}
+}
+
+func TestClassifyWithoutDatabase(t *testing.T) {
+	svc := New(Deps{Clock: clock.System{}}).Service()
+	got, err := svc.Classify(context.Background(), detected("EMAIL"), ClassPublic)
+	if err != nil || got.Class != ClassConfidential {
+		t.Errorf("%s, %v", got.Class, err)
+	}
+}
+
 func TestParseDataClass(t *testing.T) {
 	for in, want := range map[string]DataClass{"": ClassPublic, " Restricted ": ClassRestricted, "internal": ClassInternal} {
 		if got, err := ParseDataClass(in); err != nil || got != want {

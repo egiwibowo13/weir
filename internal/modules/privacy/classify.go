@@ -18,6 +18,11 @@ import (
 // so how long a change takes to apply.
 const classTTL = 5 * time.Second
 
+// readTimeout bounds one read of those classes, so that a database that hangs
+// does not hold requests. It is shorter than classTTL, so refreshes never
+// overlap.
+const readTimeout = time.Second
+
 // ranked lists the data classes from the lowest.
 var ranked = []DataClass{ClassPublic, ClassInternal, ClassConfidential, ClassRestricted}
 
@@ -74,10 +79,16 @@ type classStore interface {
 type dbStore struct{ db *db.DB }
 
 func (s dbStore) ListDetectorOverrides(ctx context.Context) ([]dbgen.DetectorOverride, error) {
+	if s.db == nil {
+		return nil, nil // without a database no admin has set anything
+	}
 	return dbgen.New(s.db.Pool).ListDetectorOverrides(ctx)
 }
 
 func (s dbStore) ListCustomDetectors(ctx context.Context) ([]dbgen.CustomDetector, error) {
+	if s.db == nil {
+		return nil, nil
+	}
 	return dbgen.New(s.db.Pool).ListCustomDetectors(ctx)
 }
 
@@ -129,23 +140,36 @@ func (c *classifier) Classify(ctx context.Context, result ScanResult, floor Data
 	return out, nil
 }
 
-// load returns the class of every known type. When the database cannot be read,
-// the classes read before stay in use.
+// load returns the class of every known type. Once classes are read, one
+// request at a time refreshes them while the others go on with what is there,
+// and they stay in use when the database cannot be read.
 func (c *classifier) load(ctx context.Context) (map[string]DataClass, error) {
-	c.mu.Lock()
-	classes, expires := c.classes, c.expires
-	c.mu.Unlock()
 	now := c.clock.Now()
-	if classes != nil && now.Before(expires) {
-		return classes, nil
-	}
-
-	fresh, err := c.read(ctx)
-	if err != nil {
-		if classes == nil || ctx.Err() != nil {
-			return nil, err
+	c.mu.Lock()
+	classes := c.classes
+	if classes != nil {
+		if now.Before(c.expires) {
+			c.mu.Unlock()
+			return classes, nil
 		}
-		fresh = classes // and try again later, not on every request
+		c.expires = now.Add(classTTL) // claims the refresh, also if it fails
+	}
+	c.mu.Unlock()
+
+	// A refresh serves all requests, so it does not end with the one that
+	// happens to run it.
+	readCtx := ctx
+	if classes != nil {
+		readCtx = context.WithoutCancel(ctx)
+	}
+	readCtx, cancel := context.WithTimeout(readCtx, readTimeout)
+	defer cancel()
+	fresh, err := c.read(readCtx)
+	if err != nil {
+		if classes != nil {
+			return classes, nil
+		}
+		return nil, err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

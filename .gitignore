@@ -29,3 +29,6 @@ __pycache__/
 Thumbs.db
 .idea/
 .vscode/
+
+# graphify knowledge graph, rebuilt by graphify update
+graphify-out/

@@ -60,7 +60,7 @@ func TestDataPlane(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := dataPlaneRouter(discard, registry, tt.database, tt.redis, noRoutes)
+			h := dataPlaneRouter(discard, registry, tt.database, tt.redis, noRoutes, nil)
 			if code, body := get(t, h, "/readyz"); code != tt.code || body != tt.body {
 				t.Errorf("got %d %s", code, body)
 			}
@@ -70,7 +70,7 @@ func TestDataPlane(t *testing.T) {
 		})
 	}
 
-	h := dataPlaneRouter(discard, registry, up, noRedis, noRoutes)
+	h := dataPlaneRouter(discard, registry, up, noRedis, noRoutes, nil)
 	if code, body := get(t, h, "/metrics"); code != 200 || !strings.Contains(body, "weir_redis_errors_total") {
 		t.Errorf("metrics: %d", code)
 	}

@@ -122,17 +122,22 @@ func TestRoutesMatchOpenAPI(t *testing.T) {
 		s.checkRefs(name, s.file(name))
 	}
 
-	routes, ok := Wire(Deps{Clock: clock.System{}}).Admin.(chi.Routes)
+	app := Wire(Deps{Clock: clock.System{}})
+	routes, ok := app.Admin.(chi.Routes)
 	if !ok {
 		t.Fatal("admin handler is not a chi router")
 	}
+	privacyAPI := chi.NewRouter()
+	privacyAPI.Route("/privacy/v1", app.Privacy)
 	var registered []string
-	err = chi.Walk(routes, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
-		registered = append(registered, method+" "+route)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+	for _, router := range []chi.Routes{routes, privacyAPI} {
+		err = chi.Walk(router, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+			registered = append(registered, method+" "+route)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	for _, route := range registered {

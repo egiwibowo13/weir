@@ -67,6 +67,9 @@ type Classifier interface {
 	Classify(ctx context.Context, result ScanResult, floor DataClass) (Classification, error)
 }
 
+// TokenSecretFunc returns the token secret of the application behind a request.
+type TokenSecretFunc func(ctx context.Context) ([]byte, bool)
+
 // Mapping holds, for one request, the original value of every token. It stays
 // in memory and is not safe for concurrent use.
 type Mapping map[string]string // "<<EMAIL_2c91a0f3>>" to the value

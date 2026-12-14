@@ -126,7 +126,6 @@
     summary: Standalone scan
     tags:
     - privacy
-    x-weir-task: T21
     security:
     - apiKey: []
     requestBody:
@@ -152,7 +151,6 @@
     summary: Standalone transform
     tags:
     - privacy
-    x-weir-task: T21
     security:
     - apiKey: []
     requestBody:
@@ -178,7 +176,6 @@
     summary: Standalone restore
     tags:
     - privacy
-    x-weir-task: T21
     security:
     - apiKey: []
     requestBody:

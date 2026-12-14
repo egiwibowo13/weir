@@ -44,6 +44,8 @@ type App struct {
 	Identity identity.Service
 	// Apps checks API keys.
 	Apps apps.Service
+	// Privacy serves the standalone privacy API under /privacy/v1.
+	Privacy func(chi.Router)
 	// Gateway serves the data plane under /v1.
 	Gateway *gateway.Gateway
 	// Health checks the providers until its context ends.
@@ -55,7 +57,7 @@ func Wire(d Deps) App {
 	auditMod := audit.New(audit.Deps{DB: d.DB, Clock: d.Clock})
 	identityMod := identity.New(identity.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Logger: d.Logger})
 	catalogMod := catalog.New(catalog.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Logger: d.Logger})
-	privacyMod := privacy.New(privacy.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), NER: d.NER})
+	privacyMod := privacy.New(privacy.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), NER: d.NER, Logger: d.Logger})
 	policyMod := policy.New(policy.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Privacy: privacyMod.Service()})
 	settingsMod := settings.New(settings.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Policy: policyMod.Service()})
 	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service(), Projects: settingsMod.Service(), Logger: d.Logger})
@@ -80,7 +82,11 @@ func Wire(d Deps) App {
 	})
 	return App{
 		Admin: r, Settings: settingsMod.Service(), Identity: identityMod.Service(), Apps: appsMod.Service(),
-		Health:  catalogMod.Monitor(usageMod.Service()),
+		Health: catalogMod.Monitor(usageMod.Service()),
+		Privacy: func(r chi.Router) {
+			r.Use(appsMod.Service().Authenticate)
+			privacyMod.StandaloneRoutes(r)
+		},
 		Gateway: gateway.New(gateway.Deps{Apps: appsMod.Service(), Catalog: catalogMod.Service(), Logger: d.Logger}),
 	}
 }

@@ -52,7 +52,12 @@ func serve(args []string, env config.LookupFunc, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	checkConfig := flags.Bool("check-config", false, "validate the configuration and exit")
+	mode := flags.String("mode", "", `"privacy" serves the standalone privacy API without the chat data plane`)
 	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *mode != "" && *mode != "privacy" {
+		fmt.Fprintln(stderr, `weir serve: --mode must be "privacy"`)
 		return 2
 	}
 	cfg, err := config.Load(env)
@@ -66,7 +71,7 @@ func serve(args []string, env config.LookupFunc, stdout, stderr io.Writer) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := server.Run(ctx, cfg, stderr); err != nil {
+	if err := server.Run(ctx, cfg, stderr, server.Options{PrivacyOnly: *mode == "privacy"}); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}

@@ -30,6 +30,8 @@ func TestRun(t *testing.T) {
 		{"migrate unknown action", []string{"migrate", "down"}, 2, ""},
 		{"check config", []string{"serve", "--check-config"}, 0, "Config OK\n"},
 		{"serve bad flag", []string{"serve", "--nope"}, 2, ""},
+		{"serve bad mode", []string{"serve", "--mode=gateway"}, 2, ""},
+		{"check config in privacy mode", []string{"serve", "--mode=privacy", "--check-config"}, 0, "Config OK\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

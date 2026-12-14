@@ -957,6 +957,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - Parser dan validator YAML (8.3), konversi ke JSON, modul `weir.rego`, `Evaluator` dengan cache prepared query, aturan mode 8.4, aturan `max_class`.
 - Memuat versi aktif dari DB, reload saat publish lewat pub/sub Redis `weir:events` (8.7), plus reload berkala setiap 60 detik sebagai cadangan.
 - **Test:** setiap baris tabel 8.4, prioritas aksi, validasi error, benchmark evaluasi < 1 ms p95 untuk 50 policy.
+- Catatan implementasi: route "lokal" adalah route yang provider model primary nya berposture `local_only`, dipilih berurut nama. `Input` ditambah `MaxClass`, `DeclaredClass` (dari header, tidak turun oleh tokenisasi) dan `CheckFailed`; `Decision` ditambah `Code` dan `Warnings`. Tokenize/mask hanya menurunkan kelas ke `internal` bila ada deteksi. Aturan `max_class` berlaku juga di Monitor. Kondisi policy tanpa nilai ditolak. Untuk T37: route lokal dengan fallback cloud tidak boleh fallback ke cloud untuk request yang dipertahankan lokal. Untuk T43: publish harus gagal jelas bila satu policy set tidak bisa diparse, karena reload menahan semua set lama.
 
 **T24 · Integrasi privasi ke pipeline** (P0, T13, T20, T23)
 - Pasang langkah 4 sampai 8 di pipeline. Route switch untuk `kept_local`. Detokenisasi stream.
@@ -1067,7 +1068,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x] T09
 M1  [x] T10 [x] T11 [x] T12 [x] T13 [x] T14
 M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [x] T22
-M3  [ ] T23 [ ] T24 [ ] T25 [ ] T26 [ ] T27
+M3  [x] T23 [ ] T24 [ ] T25 [ ] T26 [ ] T27
 M4  [ ] T28 [ ] T29 [ ] T30 [ ] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
 M5  [ ] T37 [ ] T38 [ ] T39 [ ] T40 [ ] T41 [ ] T42 [ ] T43 [ ] T44 [ ] T45
 M6  [ ] T46 [ ] T47 [ ] T48 [ ] T49

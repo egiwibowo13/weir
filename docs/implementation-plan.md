@@ -944,6 +944,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - Endpoint 7.2, mode `weir serve --mode=privacy` (tanpa data plane chat).
 - `pkg/privacy`: API publik `NewEngine(opts)`, `Scan`, `Tokenize`, `Restore` dengan contoh di `example_test.go`.
 - **Test:** request/response sesuai spec.
+- Catatan implementasi: API standalone selalu fail closed (503 `privacy_check_unavailable`) bila detector, NER, atau pembacaan kelas gagal, di semua mode (diputuskan pemilik produk, menggantikan tabel 8.4 untuk API ini). `/scan` dan `/transform` menghitung temuan `Nested`. `pkg/privacy` tidak membutuhkan database. Belum ada task pemiliknya: `privacy.detector_packs` di `weir.yaml` belum diterapkan di server, dan scan besar bersamaan belum dibatasi (T24 harus memakai pembatas yang sama untuk API ini).
 
 **T22 · Benchmark detector** (P0, T19)
 - `/bench`: generator data sintetis (nama, NIK valid, NPWP, email, telepon, alamat Indonesia, teks negatif), runner yang menghitung precision dan recall per detector, output tabel markdown.
@@ -1064,7 +1065,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 ```
 M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x] T09
 M1  [x] T10 [x] T11 [x] T12 [x] T13 [x] T14
-M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [ ] T21 [ ] T22
+M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [ ] T22
 M3  [ ] T23 [ ] T24 [ ] T25 [ ] T26 [ ] T27
 M4  [ ] T28 [ ] T29 [ ] T30 [ ] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
 M5  [ ] T37 [ ] T38 [ ] T39 [ ] T40 [ ] T41 [ ] T42 [ ] T43 [ ] T44 [ ] T45

@@ -35,7 +35,7 @@ numbers are a ceiling.
 | `ID_BPJS` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `ID_BANK_ACCOUNT` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `ID_PLATE` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
-| `PERSON` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
+| `PERSON` | 600 | 100.0% | 0.0% | 100.0% | 711 | 84.4% | 111 |
 | `ADDRESS` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 
 ## False alarms
@@ -51,6 +51,9 @@ numbers are a ceiling.
 * Other formats. API keys are AWS AKIA, GitHub, OpenAI, Anthropic and Slack only. Cards are 16 digit Visa and
   Mastercard. IBANs are from Germany and Britain. Mobile numbers have 11 digits after the leading 0.
 
+
+Hidden counts a value only when every character of it is covered. In the lists of phone numbers a number can be
+covered by two detections with the space between them left open: no digit of it is left.
 
 ## Cards no longer found
 

@@ -5,7 +5,37 @@ import (
 	"slices"
 )
 
-var ibanPattern = regexp.MustCompile(`[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}`)
+// nextIBAN finds the next text shaped like an IBAN from pos on: two capital
+// letters, two digits, then 11 to 30 capitals or digits, each with at most one
+// space before it. It matches what the pattern
+// [A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30} matches, without the cost of a regexp on
+// a large text full of near misses.
+func nextIBAN(text string, pos int) (start, end int, ok bool) {
+	upper := func(b byte) bool { return b >= 'A' && b <= 'Z' }
+	digit := func(b byte) bool { return b >= '0' && b <= '9' }
+	for start = pos; start+4 <= len(text); start++ {
+		if !upper(text[start]) || !upper(text[start+1]) || !digit(text[start+2]) || !digit(text[start+3]) {
+			continue
+		}
+		end = start + 4
+		count := 0
+		for count < 30 {
+			i := end
+			if i < len(text) && text[i] == ' ' {
+				i++
+			}
+			if i >= len(text) || !upper(text[i]) && !digit(text[i]) {
+				break
+			}
+			end = i + 1
+			count++
+		}
+		if count >= 11 {
+			return start, end, true
+		}
+	}
+	return 0, 0, false
+}
 
 // A card number has 13 to 19 digits.
 const minCard, maxCard = 13, 19
@@ -171,15 +201,18 @@ func validIBAN(s string) bool {
 
 func findIBANs(text string) []match {
 	var out []match
-	scan(text, ibanPattern, func(start, end int) (int, bool) {
-		if wordBefore(text, start) {
-			return 0, false
+	for pos := 0; ; {
+		start, end, ok := nextIBAN(text, pos)
+		if !ok {
+			return out
 		}
-		end, ok := longestValid(text, start, end, validIBAN)
-		if ok {
-			out = append(out, match{start, end, scoreIBAN})
+		if !wordBefore(text, start) {
+			if taken, ok := longestValid(text, start, end, validIBAN); ok {
+				out = append(out, match{start, taken, scoreIBAN})
+				pos = taken
+				continue
+			}
 		}
-		return end, ok
-	})
-	return out
+		pos = nextGroup(text, start, end)
+	}
 }

@@ -174,6 +174,9 @@ detectors handle the expected formats. They are not a measure of accuracy on rea
   Mastercard. IBANs are from Germany and Britain. Mobile numbers have 11 digits after the leading 0.
 
 
+Hidden counts a value only when every character of it is covered. In the lists of phone numbers a number can be
+covered by two detections with the space between them left open: no digit of it is left.
+
 ## Cards no longer found
 
 A number is a card when it passes Luhn and has the first digits and length of Visa, Mastercard, American

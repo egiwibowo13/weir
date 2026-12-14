@@ -271,11 +271,14 @@ func TestLongValueWithTrailingPunctuation(t *testing.T) {
 // not (plan 8.2 depends on it).
 func TestNamesAroundAddresses(t *testing.T) {
 	for text, want := range map[string]bool{
-		"Kirim ke Jl. Melati No. 5, Budi Santoso": true,
-		"Kirim ke Jl. Melati No. 5, Pak Darmawan": true,
-		"Kirim ke Jl. Melati No. 5, Bogor":        false,
-		"Kirim ke Jl. Budi Santoso No. 5":         false,
-		"email budi.santoso@x.io":                 false,
+		"Kirim ke Jl. Melati No. 5, Budi Santoso":                  true,
+		"Kirim ke Jl. Melati No. 5, Pak Darmawan":                  true,
+		"Kirim ke Jl. Melati No. 5, Bogor":                         false,
+		"Jl. Melati No. 5, Penerima Budi Santoso, HP 081234567890": true,
+		"Jl. Melati No. 5, Kepada Budi Santoso":                    true,
+		"Jl. Melati No. 5, Kecamatan Gatot Subroto":                false,
+		"Kirim ke Jl. Budi Santoso No. 5":                          false,
+		"email budi.santoso@x.io":                                  false,
 	} {
 		got, err := New(Deps{}).Service().Scan(context.Background(), []string{text})
 		if err != nil {

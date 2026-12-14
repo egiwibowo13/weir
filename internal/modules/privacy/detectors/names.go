@@ -176,18 +176,26 @@ func findPeople(text string) []match {
 	return out
 }
 
+// placeWords are everyday words that are also part of the names of places, such
+// as Kebayoran Baru. areaWords label a place, so a name after one is its name.
+var (
+	placeWords = wordSet("baru lama barat timur selatan utara tengah pusat atas bawah besar")
+	areaWords  = wordSet("kel kelurahan desa kec kecamatan kota kab kabupaten provinsi prov")
+)
+
 var cityName = regexp.MustCompile(`^` + city + `$`)
 
 // NameAfterAddress reports whether a name found inside an address is a person
-// written after it: it follows a comma, with at most a title between, and is no
-// city. before is the part of the address in front of the name.
+// written after it: it follows a comma, with at most titles and everyday words
+// such as "penerima" between, and is no city or area. before is the part of the
+// address in front of the name.
 func NameAfterAddress(before, name string) bool {
 	comma := strings.LastIndexByte(before, ',')
 	if comma < 0 || cityName.MatchString(name) {
 		return false
 	}
 	for _, w := range wordsOf(before[comma+1:]) {
-		if !titles.all[w.lower()] {
+		if lower := w.lower(); areaWords[lower] || !titles.all[lower] && !commonWords[lower] {
 			return false
 		}
 	}
@@ -205,7 +213,7 @@ func trimEntity(kind, value string) (start, end int, ok bool) {
 	words := wordsOf(value)
 	filler := func(w word) bool {
 		lower := w.lower()
-		if knownNames[lower] || kind == "ADDRESS" && streetWords[lower] {
+		if knownNames[lower] || kind == "ADDRESS" && (streetWords[lower] || placeWords[lower]) {
 			return false
 		}
 		// Numbers belong in an address, next to the name of a place.

@@ -2,17 +2,17 @@
 # case, separated by spaces. A name made only of these is not a name. Words
 # that are also common given names (indah, putri, surya, fajar) are left out.
 adalah agar akan akhir akun alamat anda antara antrean apa apakah aplikasi asuransi atas atau awal
-bagaimana bagian bahwa baik baru bawah bayar bayarkan beberapa belum berapa berikut berisi bersama besar besok biaya bila bisa blok boleh bos bpjs buat buatkan bukan buka bulan bulanan bulet
+bagaimana bagian bahwa baik baru bawah bayar bayarkan beberapa belum berapa berikut berisi bersama besar besok biaya bila bisa blok boleh bos bpjs buat buatkan bukan buka bulanan bulet
 cabang cara cek
-dalam dan dapat dari data daftar decode dengan denpasar depan di dia dibayar dikirim dipakai diperbarui disetujui ditolak ditutup divisi dokumen dua
+dalam dan dapat dari data daftar decode dengan depan di dia dibayar dikirim dipakai diperbarui disetujui ditolak ditutup divisi dokumen
 email error
 faktur file
 gagal gaji gedung gudang
 habis halaman hal halo hanya hari harus hingga hubungi
 ia ibu ini isi itu
 jadi jalan jam jangan jatuh jika juga
-kabar kali kami kamu kantor karena kartu kasih kata ke kecamatan kelurahan keluhan keluarga kemarin kembali kena kendaraan kenapa kepada kependudukan kerja ketik kirim kode koneksi kontak kuartal
-lagi lain lalu laporan layanan lebih lewat libur lihat lima lobi luar
+kabar kali kami kamu kantor karena kartu kata ke kecamatan kelurahan keluhan keluarga kemarin kembali kena kendaraan kenapa kepada kependudukan kerja ketik kirim kode koneksi kontak kuartal
+lagi lain laporan layanan lebih lewat libur lihat lobi luar
 malam mana masih masuk mau melalui memperbaiki menelepon mengajukan mengirim menjadi menuju merespons mobil mohon
 nama nasabah nasional nanti nilai nomor nopol
 oleh order
@@ -24,10 +24,10 @@ unduh unggah unit untuk update upgrade
 verifikasi versi
 waktu wilayah
 ya yang
-aktif ganda baca bantu bantuan cetak hapus kirimkan lapor minta mengerti memuat
-about after all and approved are as at be been before by call can card claim claims configure dear decode did do does explain fail failed fails file for from get has have hello how i in is it its key list mail me my new no not number of on or our out please report request reset risks send server service she summarize system team thank thanks that the their there they this three time to today token tomorrow top us was we what when where which why with you your
-api bearer database exp iban id invoice ip jwt nik npwp kk ktp hp wa sim sku url uuid pdf cc va rp idr usd
-bca bni bri btn cimb niaga mandiri danamon bsi ovo gopay dana shopeepay tokopedia shopee whatsapp telkomsel indosat
+aktif baca bantu bantuan cetak hapus kirimkan lapor minta mengerti memuat
+about after all and approved are as at be been before by call can card claim claims configure dear decode did do does explain fail failed fails file for from get has have hello how i in is it its key list me my new no not number of on or our out please report request reset risks send server service she summarize system team thank thanks that the their there they this three time to today token tomorrow top us was we what when where which why with you your
+api bearer database exp iban id invoice ip jwt nik npwp kk ktp hp wa sku url uuid pdf cc va rp idr usd
+bca bni bri btn cimb niaga mandiri danamon bsi ovo gopay shopeepay tokopedia shopee whatsapp telkomsel indosat
 perusahaan organisasi yayasan koperasi instansi lembaga pemerintah dinas kementerian sekolah universitas rumah sakit klinik bank
 perjanjian kerjasama pusat cabang direktur manajer staf karyawan pegawai kepala sekretaris bendahara ketua anggota
 pengurus sekalian datang sandi password username pengguna

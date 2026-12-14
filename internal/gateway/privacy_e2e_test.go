@@ -320,6 +320,58 @@ func TestPrivacyEndToEnd(t *testing.T) {
 		}
 	})
 
+	// Ways to carry data in places that look like part of the API.
+	t.Run("nothing hides behind the shape of the request", func(t *testing.T) {
+		nested, _ := json.Marshal(`{"arguments":"{\"to\":\"n@x.io\"}"}`)
+		escaped, _ := json.Marshal(`"a\u0040x.io"`)
+		calls := `{"id":"c1","type":"function","function":{"name":"send","arguments":` + string(nested) + `}},` +
+			`{"id":"p@x.io","type":"q@x.io","function":{"name":"r@x.io","arguments":` + string(escaped) + `}}`
+		body := `{"model":"chat","messages.[].role":"b@x.io","c@x.io":true,"card":3171014101900001,"encoding_format":"d@x.io",
+			"tool_choice":"e@x.io","response_format":{"type":"json_schema","json_schema":{"name":"s","schema":{"default":{"type":"f@x.io"},"const":3171014101900001}}},
+			"tools":[{"type":"function","function":{"name":"send","parameters":{"properties":{"g@x.io":{"type":"string"}},"required":["g@x.io"]}}}],
+			"messages":[{"role":"h@x.io","meta":{"i@x.io":true},"card":3171014101900001,"content":[
+				{"type":"text","text":"a","image_url":{"url":"data:text/plain,j@x.io"}},
+				{"type":"text","text":"a","file":{"file_data":"k@x.io"},"input_audio":{"data":"l@x.io"}}]},
+				{"role":"assistant","tool_calls":[` + calls + `]},
+				{"role":"tool","tool_call_id":"m@x.io","content":"ok"}]}`
+		r := e.post(t, "balanced", "/chat/completions", body, "")
+		expect(t, r, 200, "masked", "confidential")
+		sent := e.cloud.received()
+		clean(t, sent, "@x.io", "3171014101900001", `\u0040x.io`)
+		for _, kept := range []string{`"name":"send"`, `"type":"function"`, `"type":"json_schema"`} {
+			if !strings.Contains(sent, kept) {
+				t.Errorf("%s is gone from %s", kept, sent)
+			}
+		}
+	})
+
+	t.Run("a long field name is not repeated", func(t *testing.T) {
+		name := strings.Repeat("k", 1<<20)
+		var c collector
+		c.walk(map[string]any{name: []any{"a", "b", "c"}}, "", func(any) {}, nil)
+		size := 0
+		for _, text := range c.texts() {
+			size += len(text)
+		}
+		if size > 2<<20 {
+			t.Errorf("%d bytes to scan", size)
+		}
+	})
+
+	t.Run("names of functions stay", func(t *testing.T) {
+		var c collector
+		tree, err := decodeTree([]byte(`{"tools":[{"type":"function","function":{"name":"get_weather"}}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.walk(tree, "", func(any) {}, nil)
+		if len(c.leaves) != 1 || !c.leaves[0].identifier ||
+			c.leaves[0].detections([]privacy.Span{{Type: "PERSON", End: 3}}) != nil ||
+			c.leaves[0].detections([]privacy.Span{{Type: "PHONE", End: 3}}) == nil {
+			t.Errorf("%+v", c.leaves)
+		}
+	})
+
 	t.Run("restricted goes to the local model", func(t *testing.T) {
 		r := e.post(t, "balanced", "/chat/completions", chat("chat", "card "+card), "")
 		expect(t, r, 200, "kept_local", "restricted")
@@ -364,7 +416,8 @@ func TestPrivacyEndToEnd(t *testing.T) {
 				path = "/embeddings"
 			}
 			r := e.post(t, tt.mode, path, tt.body, tt.class)
-			if r.status != tt.status || !strings.Contains(r.body, `"`+tt.code+`"`) || e.cloud.received()+e.local.received() != "" {
+			policyError := tt.status != 403 || strings.Contains(r.body, `"`+typePolicy+`"`)
+			if r.status != tt.status || !policyError || !strings.Contains(r.body, `"`+tt.code+`"`) || e.cloud.received()+e.local.received() != "" {
 				t.Errorf("%s: %d %s", name, r.status, r.body)
 			}
 		}

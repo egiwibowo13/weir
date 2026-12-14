@@ -6,8 +6,11 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/weirhq/weir/internal/modules/privacy"
 )
@@ -15,6 +18,10 @@ import (
 // A request is read as a JSON tree, so that every text in it is checked,
 // fields Weir does not know included. It is then built again from the tree, so
 // nothing reaches a provider that was not read.
+//
+// Everything is scanned: every string, every number and every field name. The
+// only exceptions are constants of the API, which cannot carry data: a field
+// name of the API, or a value that is one of the few a field allows.
 
 // leaf is one text of a request.
 type leaf struct {
@@ -22,7 +29,10 @@ type leaf struct {
 	// that name can tell the detectors what the value is.
 	text   string
 	prefix int // bytes of the name in text
-	set    func(string)
+	// identifier marks a name of a function, call or field. The NER service
+	// takes many of those for people and places, which would break the request.
+	identifier bool
+	set        func(string)
 	// remove drops the field, for one that cannot hold a token.
 	remove func()
 }
@@ -34,6 +44,9 @@ func (l *leaf) value() string { return l.text[l.prefix:] }
 func (l *leaf) detections(spans []privacy.Span) []privacy.Span {
 	var out []privacy.Span
 	for _, s := range spans {
+		if l.identifier && (s.Type == "PERSON" || s.Type == "ORG" || s.Type == "ADDRESS") {
+			continue
+		}
 		if s.End > l.prefix {
 			s.Start, s.End = max(s.Start-l.prefix, 0), s.End-l.prefix
 			out = append(out, s)
@@ -42,110 +55,219 @@ func (l *leaf) detections(spans []privacy.Span) []privacy.Span {
 	return out
 }
 
+// segment is one step to a value: a field name or a place in a list. Names can
+// hold any character, so a path is never joined into one string.
+type segment struct {
+	name string
+	item bool
+}
+
 type collector struct {
 	leaves []*leaf
-	// finish runs after the leaves are set, to encode JSON held in a string.
+	// finish encodes JSON held in a string again, after its leaves are set.
+	// Inner ones come before the ones that hold them.
 	finish []func()
+	path   []segment
+	// part is the type of the content part being read.
+	part string
 }
 
-// topFields are the request fields whose meaning Weir knows.
-var topFields = []string{
-	"model", "messages", "tools", "tool_choice", "response_format", "stop", "stream", "stream_options",
-	"max_tokens", "max_completion_tokens", "temperature", "top_p", "input", "encoding_format", "dimensions",
+// vocabulary lists the field names of the API and of JSON schema. Such a name
+// carries no data, and says nothing about its value.
+var vocabulary = set(
+	"$defs", "$ref", "$schema", "additionalProperties", "allOf", "anyOf", "arguments", "audio", "const", "content",
+	"data", "default", "definitions", "description", "detail", "dimensions", "encoding_format", "enum", "examples",
+	"file", "file_data", "file_id", "filename", "format", "frequency_penalty", "function", "function_call", "id",
+	"image_url", "include_usage", "input", "input_audio", "items", "json_schema", "logit_bias", "logprobs",
+	"max_completion_tokens", "max_tokens", "maxItems", "maxLength", "maximum", "messages", "metadata", "minItems",
+	"minLength", "minimum", "modalities", "model", "n", "name", "oneOf", "parallel_tool_calls", "parameters",
+	"pattern", "prediction", "presence_penalty", "properties", "reasoning_effort", "refusal", "required",
+	"response_format", "role", "schema", "seed", "service_tier", "stop", "store", "strict", "stream",
+	"stream_options", "temperature", "text", "title", "tool_call_id", "tool_calls", "tool_choice", "tools",
+	"top_logprobs", "top_p", "type", "url", "user",
+)
+
+// numericFields are the top level fields that must stay numbers.
+var numericFields = set(
+	"dimensions", "frequency_penalty", "max_completion_tokens", "max_tokens", "min_p", "n", "presence_penalty",
+	"repetition_penalty", "seed", "temperature", "top_k", "top_logprobs", "top_p",
+)
+
+func set(values ...string) map[string]bool {
+	out := make(map[string]bool, len(values))
+	for _, v := range values {
+		out[v] = true
+	}
+	return out
 }
 
-// structural are the places that hold names of the API or of functions, which
-// must stay as they are.
-var structural = []string{
-	"model", "encoding_format", "tool_choice",
-	"messages.[].role", "messages.[].tool_call_id", "messages.[].content.[].type",
-	"messages.[].tool_calls.[].id", "messages.[].tool_calls.[].type", "messages.[].tool_calls.[].function.name",
-	"messages.[].function_call.name",
-	"tools.[].type", "tools.[].function.name", "tool_choice.type", "tool_choice.function.name",
-	"response_format.type", "response_format.json_schema.name",
+// at reports whether the current path is the given one, where "[]" is any place
+// in a list.
+func (c *collector) at(names ...string) bool {
+	return len(c.path) == len(names) && c.under(names...)
 }
 
-// binary are the places of attached files, which no detector can read.
-var binary = []string{"messages.[].content.[].input_audio.data", "messages.[].content.[].file.file_data"}
-
-func isSchema(path string) bool {
-	return strings.HasPrefix(path, "tools.[].function.parameters.") || strings.HasPrefix(path, "response_format.json_schema.schema.")
+// under reports whether the current path starts with the given one.
+func (c *collector) under(names ...string) bool {
+	if len(c.path) < len(names) {
+		return false
+	}
+	for i, name := range names {
+		if s := c.path[i]; s.item != (name == "[]") || (!s.item && s.name != name) {
+			return false
+		}
+	}
+	return true
 }
 
-// walk collects the texts under node. free marks data of unknown shape, where
-// field names are context for the detectors and may hold data themselves.
-func (c *collector) walk(node any, path, name string, free bool, set func(any), remove func()) {
+// inSchema reports whether the current value is part of a JSON schema.
+func (c *collector) inSchema() bool {
+	return c.under("tools", "[]", "function", "parameters") || c.under("response_format", "json_schema", "schema")
+}
+
+// constant reports whether value is one of the constants its field allows, or
+// the model, which the route replaces.
+func (c *collector) constant(name, value string) bool {
+	switch {
+	case c.at("model"):
+		return true
+	case c.at("messages", "[]", "role"):
+		return set("system", "developer", "user", "assistant", "tool", "function")[value]
+	case c.at("messages", "[]", "content", "[]", "type"):
+		return set("text", "refusal", "image_url", "input_audio", "file")[value]
+	case c.at("messages", "[]", "tool_calls", "[]", "type"), c.at("tools", "[]", "type"), c.at("tool_choice", "type"):
+		return value == "function"
+	case c.at("tool_choice"):
+		return set("auto", "none", "required")[value]
+	case c.at("response_format", "type"):
+		return set("text", "json_object", "json_schema")[value]
+	case c.at("encoding_format"):
+		return set("float", "base64")[value]
+	case name == "type" && c.inSchema():
+		return set("object", "string", "number", "integer", "boolean", "array", "null")[value]
+	}
+	return false
+}
+
+var identifierShape = regexp.MustCompile(`^[A-Za-z0-9_.:\-]{1,128}$`)
+
+// identifier reports whether the current value names a function, call or field.
+func (c *collector) identifier(value string) bool {
+	named := c.at("messages", "[]", "tool_call_id") || c.at("messages", "[]", "tool_calls", "[]", "id") ||
+		c.at("messages", "[]", "tool_calls", "[]", "function", "name") || c.at("messages", "[]", "function_call", "name") ||
+		c.at("tools", "[]", "function", "name") || c.at("tool_choice", "function", "name") ||
+		c.at("response_format", "json_schema", "name") ||
+		(c.inSchema() && len(c.path) > 1 && c.path[len(c.path)-2].name == "required")
+	return named && identifierShape.MatchString(value)
+}
+
+// attached reports whether the current value is the bytes of an attachment,
+// which no detector can read. It counts only inside a part of that type, which
+// is refused or warned about.
+func (c *collector) attached(value string) bool {
+	switch {
+	case c.part == "image_url" && c.at("messages", "[]", "content", "[]", "image_url", "url"):
+		return strings.HasPrefix(value, "data:")
+	case c.part == "input_audio":
+		return c.at("messages", "[]", "content", "[]", "input_audio", "data")
+	case c.part == "file":
+		return c.at("messages", "[]", "content", "[]", "file", "file_data")
+	}
+	return false
+}
+
+// fieldContext is the field name put before a value. It is cut short, as every item
+// of a list repeats it.
+func fieldContext(name string) string {
+	const limit = 64
+	if name == "" || vocabulary[name] {
+		return ""
+	}
+	if len(name) > limit {
+		cut := limit
+		for cut > 0 && !utf8.RuneStart(name[cut]) {
+			cut--
+		}
+		name = name[:cut]
+	}
+	return name + ": "
+}
+
+func (c *collector) add(value, name string, set func(string), identifier bool) {
+	prefix := fieldContext(name)
+	c.leaves = append(c.leaves, &leaf{text: prefix + value, prefix: len(prefix), set: set, identifier: identifier})
+}
+
+func (c *collector) descend(s segment, node any, name string, set func(any), remove func()) {
+	c.path = append(c.path, s)
+	c.walk(node, name, set, remove)
+	c.path = c.path[:len(c.path)-1]
+}
+
+// walk collects the texts under node, which is the value of the field name.
+func (c *collector) walk(node any, name string, set func(any), remove func()) {
 	switch n := node.(type) {
 	case map[string]any:
+		outer := c.part
+		if c.at("messages", "[]", "content", "[]") {
+			c.part, _ = n["type"].(string)
+		}
 		for _, key := range slices.Sorted(maps.Keys(n)) {
-			child, childFree := key, free
-			if path == "" {
-				childFree = free || !slices.Contains(topFields, key)
-			} else {
-				child = path + "." + key
-			}
-			c.walk(n[key], child, key, childFree, func(v any) { n[key] = v }, func() { delete(n, key) })
-			if free {
-				c.leaves = append(c.leaves, &leaf{text: key, set: func(renamed string) {
-					value := n[key]
-					delete(n, key)
-					n[renamed] = value
-				}})
+			c.descend(segment{name: key}, n[key], key, func(v any) { n[key] = v }, func() { delete(n, key) })
+			if !vocabulary[key] && key != "" {
+				c.add(key, "", func(renamed string) { rename(n, key, renamed) }, identifierShape.MatchString(key))
 			}
 		}
+		c.part = outer
 	case []any:
 		for i := range n {
-			c.walk(n[i], path+".[]", name, free, func(v any) { n[i] = v }, nil)
+			c.descend(segment{item: true}, n[i], name, func(v any) { n[i] = v }, nil)
 		}
 	case string:
-		c.text(n, path, name, free, set, remove)
+		c.text(n, name, set, remove)
 	case json.Number:
-		// Only numbers nested in unknown data: those of the API stay numbers.
-		if free && strings.Contains(path, ".") {
-			c.add(n.String(), name, set)
+		if len(c.path) > 1 || !numericFields[name] {
+			c.add(n.String(), name, func(s string) { set(s) }, false)
 		}
 	}
 }
 
-// add adds a value of unknown meaning, scanned after the name of its field.
-func (c *collector) add(value, name string, set func(any)) {
-	prefix := ""
-	if name != "" {
-		prefix = name + ": "
+// rename moves a field, never over another one.
+func rename(object map[string]any, from, to string) {
+	value := object[from]
+	delete(object, from)
+	name := to
+	for i := 2; ; i++ {
+		if _, taken := object[name]; !taken {
+			break
+		}
+		name = to + " " + strconv.Itoa(i)
 	}
-	c.leaves = append(c.leaves, &leaf{text: prefix + value, prefix: len(prefix), set: func(s string) { set(s) }})
+	object[name] = value
 }
 
-func (c *collector) text(value, path, name string, free bool, set func(any), remove func()) {
+func (c *collector) text(value, name string, set func(any), remove func()) {
+	replace := func(s string) { set(s) }
 	switch {
-	case value == "", slices.Contains(structural, path), slices.Contains(binary, path):
-	case isSchema(path) && (name == "type" || name == "required"):
-	case path == "messages.[].content.[].image_url.url" && strings.HasPrefix(value, "data:"):
+	case value == "" || c.constant(name, value) || c.attached(value):
 	case name == "arguments":
 		// The arguments of a call are JSON inside a string.
 		decoded, err := decodeTree([]byte(value))
-		switch decoded.(type) {
-		case map[string]any, []any:
-		default:
-			err = errors.New("not an object")
-		}
 		if err != nil {
-			c.add(value, "", set)
+			c.add(value, "", replace, false)
 			return
 		}
-		holder := map[string]any{"arguments": decoded}
-		c.walk(decoded, "arguments", "", true, func(v any) { holder["arguments"] = v }, nil)
+		holder := decoded
+		c.descend(segment{name: "\x00decoded"}, decoded, "", func(v any) { holder = v }, nil)
 		c.finish = append(c.finish, func() {
-			if encoded, err := encodeTree(holder["arguments"]); err == nil {
+			if encoded, err := encodeTree(holder); err == nil {
 				set(string(encoded))
 			}
 		})
-	case path == "messages.[].name":
+	case c.at("messages", "[]", "name"):
 		c.leaves = append(c.leaves, &leaf{text: value, set: func(string) {}, remove: remove})
-	case free:
-		c.add(value, name, set)
 	default:
-		c.leaves = append(c.leaves, &leaf{text: value, set: func(s string) { set(s) }})
+		c.add(value, name, replace, c.identifier(value))
 	}
 }
 

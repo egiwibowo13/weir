@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 
@@ -82,7 +83,12 @@ func (g *Gateway) scan(ctx context.Context, ex *exchange) error {
 		ex.privacy.warnings = append(ex.privacy.warnings, warnTokenInput)
 	}
 
-	ex.privacy.collector.walk(tree, "", "", false, func(any) {}, nil)
+	// Token IDs hold no text, and only get this far in monitor mode.
+	if ex.embeddings != nil && ex.embeddings.Input.Tokens != nil {
+		defer func(input any) { tree["input"] = input }(tree["input"])
+		delete(tree, "input")
+	}
+	ex.privacy.collector.walk(tree, "", func(any) {}, nil)
 	found, err := g.deps.Privacy.Scan(ctx, ex.privacy.collector.texts())
 	if err != nil {
 		return fmt.Errorf("gateway: scan: %w", err)
@@ -111,11 +117,7 @@ func (g *Gateway) decide(ctx context.Context, ex *exchange) error {
 		// counts as confidential, so that it is protected.
 		g.logFailure(ex.req, err)
 		failed = true
-		classified = privacy.Classification{Class: declared}
-		if slices.ContainsFunc(ex.privacy.found.Texts, func(s []privacy.Span) bool { return len(s) > 0 }) &&
-			!classified.Class.Above(privacy.ClassConfidential) {
-			classified.Class = privacy.ClassConfidential
-		}
+		classified = fallbackClass(ex.privacy.found, declared)
 	}
 	if classified.Class == "" {
 		classified.Class = privacy.ClassPublic
@@ -141,6 +143,29 @@ func (g *Gateway) decide(ctx context.Context, ex *exchange) error {
 			slog.Any("failed_detectors", ex.privacy.found.Failed))
 	}
 	return nil
+}
+
+// fallbackClass classifies with the defaults that matter most, so that
+// policies still see the types and a card or health term stays restricted.
+func fallbackClass(found privacy.ScanResult, floor privacy.DataClass) privacy.Classification {
+	types := map[string]bool{}
+	for _, spans := range slices.Concat(found.Texts, found.Nested) {
+		for _, s := range spans {
+			types[s.Type] = true
+		}
+	}
+	out := privacy.Classification{Class: floor, Types: slices.Sorted(maps.Keys(types))}
+	least := privacy.ClassPublic
+	switch {
+	case types["CREDIT_CARD"] || types["HEALTH_TERMS"]:
+		least = privacy.ClassRestricted
+	case len(types) > 0:
+		least = privacy.ClassConfidential
+	}
+	if least.Above(out.Class) {
+		out.Class = least
+	}
+	return out
 }
 
 // transform blocks the request, moves it to another route or hides its data,
@@ -212,7 +237,7 @@ func (g *Gateway) hide(ex *exchange, action string) (changed bool, err error) {
 
 // rebuild replaces the request with what is in the tree.
 func (ex *exchange) rebuild() error {
-	for _, finish := range slices.Backward(ex.privacy.collector.finish) {
+	for _, finish := range ex.privacy.collector.finish {
 		finish()
 	}
 	data, err := json.Marshal(ex.privacy.tree)

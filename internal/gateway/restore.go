@@ -3,6 +3,7 @@ package gateway
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -24,8 +25,12 @@ func (g *Gateway) restoreResponse(res *providers.ChatResponse, m privacy.Mapping
 	if err != nil {
 		return err
 	}
-	if data, err = json.Marshal(g.restoreTree(tree, "", m)); err != nil {
+	unresolved := 0
+	if data, err = json.Marshal(g.restoreTree(tree, "", m, &unresolved)); err != nil {
 		return fmt.Errorf("gateway: encode response: %w", err)
+	}
+	if unresolved > 0 { // the count only, as the text is the model's
+		g.deps.Logger.Warn("response holds unknown tokens", slog.Int("count", unresolved))
 	}
 	*res = providers.ChatResponse{}
 	if err := json.Unmarshal(data, res); err != nil {
@@ -34,27 +39,31 @@ func (g *Gateway) restoreResponse(res *providers.ChatResponse, m privacy.Mapping
 	return nil
 }
 
-func (g *Gateway) restoreTree(node any, name string, m privacy.Mapping) any {
+func (g *Gateway) restoreTree(node any, name string, m privacy.Mapping, unresolved *int) any {
 	switch n := node.(type) {
 	case map[string]any:
 		for key, v := range n {
-			n[key] = g.restoreTree(v, key, m)
+			n[key] = g.restoreTree(v, key, m, unresolved)
 		}
 	case []any:
 		for i, v := range n {
-			n[i] = g.restoreTree(v, name, m)
+			n[i] = g.restoreTree(v, name, m, unresolved)
 		}
 	case string:
+		if !strings.Contains(n, "<") && name != "arguments" {
+			return n
+		}
 		// Values are put into decoded JSON, so that a quote in one of them
-		// cannot break the arguments.
-		if name == "arguments" {
+		// cannot break it. A structured answer arrives as content.
+		if name == "arguments" || (name == "content" && strings.HasPrefix(strings.TrimSpace(n), "{")) {
 			if decoded, err := decodeTree([]byte(n)); err == nil {
-				if encoded, err := encodeTree(g.restoreTree(decoded, "", m)); err == nil {
+				if encoded, err := encodeTree(g.restoreTree(decoded, "", m, unresolved)); err == nil {
 					return string(encoded)
 				}
 			}
 		}
-		restored, _ := g.deps.Privacy.Restore(n, m)
+		restored, unknown := g.deps.Privacy.Restore(n, m)
+		*unresolved += len(unknown)
 		return restored
 	}
 	return node
@@ -121,8 +130,18 @@ func (s *streamState) restore(chunk *providers.ChatChunk) {
 			call.Function.Arguments = s.write(callKey(choice.Index, call, j), call.Function.Arguments)
 		}
 		for name, raw := range delta.Extra {
+			if name == "function_call" { // the older form of tool calls
+				var call providers.FunctionCall
+				if json.Unmarshal(raw, &call) == nil && string(raw) != "null" {
+					call.Arguments = s.write(textKey{choice: choice.Index, field: "call", call: -1}, call.Arguments)
+					if encoded, err := json.Marshal(call); err == nil {
+						delta.Extra[name] = encoded
+					}
+				}
+				continue
+			}
 			var text string
-			if json.Unmarshal(raw, &text) != nil {
+			if string(raw) == "null" || json.Unmarshal(raw, &text) != nil {
 				continue
 			}
 			if encoded, err := json.Marshal(s.write(textKey{choice: choice.Index, field: "extra:" + name}, text)); err == nil {
@@ -171,6 +190,15 @@ func (s *streamState) flush(choice int, delta *providers.Delta) {
 		case "refusal":
 			appendTo(&delta.Refusal)
 		case "call":
+			if key.call < 0 {
+				if encoded, err := json.Marshal(providers.FunctionCall{Arguments: rest}); err == nil {
+					if delta.Extra == nil {
+						delta.Extra = providers.Extra{}
+					}
+					delta.Extra["function_call"] = encoded
+				}
+				continue
+			}
 			at := slices.IndexFunc(delta.ToolCalls, func(c providers.ToolCall) bool { return c.Index != nil && *c.Index == key.call })
 			if at < 0 {
 				index := key.call

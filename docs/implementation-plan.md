@@ -949,6 +949,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 **T22 · Benchmark detector** (P0, T19)
 - `/bench`: generator data sintetis (nama, NIK valid, NPWP, email, telepon, alamat Indonesia, teks negatif), runner yang menghitung precision dan recall per detector, output tabel markdown.
 - **Selesai jika:** `make bench` berjalan; recall detector terstruktur ≥ 98% di dataset sintetis (target blueprint bagian 10). Hasil disimpan di `docs/benchmarks.md`.
+- Catatan implementasi: `make bench NER_URL=...` menulis `docs/benchmarks.md`; tanpa `NER_URL` laporan hanya dicetak. Data sintetis ditulis bersama detectornya, jadi bukan ukuran akurasi nyata. Temuan yang belum ada task pemiliknya: (1) `ADDRESS` dari NER hampir selalu hanya menutup nama jalan, nomor rumah dan kota tetap terkirim; (2) `PERSON` banyak salah deteksi pada teks Indonesia (kelas naik ke confidential tanpa perlu); (3) timestamp 13 digit dan nomor pesanan yang lolos Luhn terbaca `CREDIT_CARD`, sehingga kelasnya restricted.
 
 ### M3 · Policy, audit, governance
 
@@ -1065,7 +1066,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 ```
 M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x] T09
 M1  [x] T10 [x] T11 [x] T12 [x] T13 [x] T14
-M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [ ] T22
+M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [x] T22
 M3  [ ] T23 [ ] T24 [ ] T25 [ ] T26 [ ] T27
 M4  [ ] T28 [ ] T29 [ ] T30 [ ] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
 M5  [ ] T37 [ ] T38 [ ] T39 [ ] T40 [ ] T41 [ ] T42 [ ] T43 [ ] T44 [ ] T45

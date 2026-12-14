@@ -66,7 +66,16 @@ func summary(d Decision) string {
 func TestModeRules(t *testing.T) {
 	s := evaluatorOf(t, "policies: []", testRoutes)
 	cloud := func(mode, class, maxClass string) Input {
-		return Input{Mode: mode, DataClass: class, MaxClass: maxClass, Posture: Posture{ZeroRetention: "not_set"}}
+		in := Input{Mode: mode, DataClass: class, MaxClass: maxClass, Posture: Posture{ZeroRetention: "not_set"}}
+		if class != "public" {
+			in.Detections = []string{"EMAIL"}
+		}
+		return in
+	}
+	// The class comes from the header alone, so nothing can be tokenized.
+	declared := func(in Input) Input {
+		in.DeclaredClass, in.Detections = in.DataClass, nil
+		return in
 	}
 	with := func(in Input, retention string) Input {
 		in.Posture.ZeroRetention = retention
@@ -112,6 +121,17 @@ func TestModeRules(t *testing.T) {
 		"balanced, check failed":       {failed(cloud("balanced", "public", "public")), "allow"},
 		"balanced, failed with a find": {failed(cloud("balanced", "confidential", "confidential")), "tokenize"},
 		"strict, check failed":         {failed(cloud("strict", "public", "public")), "block privacy_check_unavailable"},
+
+		"declared, model allows it":       {declared(cloud("balanced", "confidential", "confidential")), "tokenize"},
+		"declared, model too low":         {declared(cloud("balanced", "confidential", "internal")), "block model_not_allowed_for_data"},
+		"declared, strict zero retention": {declared(with(cloud("strict", "confidential", "internal"), "enabled")), "block model_not_allowed_for_data"},
+		"declared above what was found": {func() Input {
+			in := cloud("balanced", "confidential", "internal")
+			in.DeclaredClass = "confidential"
+			return in
+		}(), "block model_not_allowed_for_data"},
+		"unknown class is restricted": {cloud("strict", "Restricted", "restricted"), "route c_local"},
+		"empty class is restricted":   {cloud("balanced", "", "restricted"), "route c_local"},
 
 		"monitor output":  {output(cloud("monitor", "restricted", "public")), "logged_only"},
 		"balanced output": {output(cloud("balanced", "confidential", "public")), "tokenize"},
@@ -212,9 +232,17 @@ func TestPolicies(t *testing.T) {
 
 func TestValidation(t *testing.T) {
 	for name, tt := range map[string]struct{ source, field string }{
-		"not yaml":        {"policies: [SENSITIVE", "file"},
-		"unknown field":   {"policies: [{name: a, SENSITIVE: 1, then: {action: allow}}]", "file"},
-		"two documents":   {"policies: []\n---\npolicies: []\n", "file"},
+		"not yaml":      {"policies: [SENSITIVE", "file"},
+		"unknown field": {"policies: [{name: a, SENSITIVE: 1, then: {action: allow}}]", "file"},
+		"two documents": {"policies: []\n---\npolicies: []\n", "file"},
+		"null list":     {"policies: [{name: a, when: {detection: }, then: {action: allow}}]", "when.detection"},
+		"null when":     {"policies:\n  - name: a\n    when:\n    then: {action: allow}\n", "when"},
+		"null class":    {"policies:\n  - name: a\n    when:\n      data_class:\n      # - restricted\n    then: {action: allow}\n", "when.data_class"},
+		"empty posture": {"policies: [{name: a, when: {provider_posture: {}}, then: {action: allow}}]", "when.provider_posture"},
+		"null retention": {
+			"policies: [{name: a, when: {provider_posture: {zero_retention: ~}}, then: {action: allow}}]",
+			"when.provider_posture.zero_retention",
+		},
 		"no name":         {"policies: [{then: {action: allow}}]", "name"},
 		"bad name":        {"policies: [{name: SENSITIVE, then: {action: allow}}]", "name"},
 		"repeated name":   {"policies: [{name: a, then: {action: allow}}, {name: a, then: {action: allow}}]", "name"},
@@ -259,7 +287,7 @@ func TestExampleFile(t *testing.T) {
 	if problems != nil || len(doc.Policies) == 0 {
 		t.Fatalf("%v", problems)
 	}
-	if got := check(doc, []string{"SECRET_API_KEY", "PRIVATE_KEY", "DB_CONNECTION", "CREDIT_CARD"}, nil); got != nil {
+	if got := check(doc, []string{"SECRET_API_KEY", "PRIVATE_KEY", "DB_CONNECTION"}, nil); got != nil {
 		t.Errorf("%v", got)
 	}
 }
@@ -283,7 +311,7 @@ func TestReload(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 	source, version = "policies: [{name: stop, then: {action: block}}]", 2
-	if err := s.store.reload(context.Background()); err != nil {
+	if _, err := s.store.reload(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if d := evaluate(t, s, in); d.Action != ActionBlock || d.Version != 2 {
@@ -291,11 +319,11 @@ func TestReload(t *testing.T) {
 	}
 	// A failed or broken reload keeps what was there.
 	source, version = "policies: [SENSITIVE", 3
-	if err := s.store.reload(context.Background()); err == nil {
+	if _, err := s.store.reload(context.Background()); err == nil {
 		t.Error("a broken version was accepted")
 	}
 	fail = true
-	_ = s.store.reload(context.Background())
+	_, _ = s.store.reload(context.Background())
 	if d := evaluate(t, s, in); d.Action != ActionBlock || d.Version != 2 {
 		t.Errorf("%+v", d)
 	}

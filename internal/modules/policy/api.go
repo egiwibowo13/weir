@@ -55,6 +55,9 @@ type Input struct {
 	Posture      Posture  `json:"posture"`
 	// MaxClass is the highest class the model asked for may receive.
 	MaxClass string `json:"max_class"`
+	// DeclaredClass is the class the caller asked for at least, or empty. It
+	// covers data that no detector found, so tokenizing does not lower it.
+	DeclaredClass string `json:"declared_class"`
 	// CheckFailed says that a part of the privacy check did not run.
 	CheckFailed bool `json:"check_failed"`
 }

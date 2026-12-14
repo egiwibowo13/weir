@@ -55,7 +55,7 @@ func (s *service) SyncFiles(ctx context.Context, files [][]byte) error {
 	if err != nil {
 		return fmt.Errorf("policy: sync files: %w", err)
 	}
-	s.store.current.Store(nil) // read again on the next request
+	s.store.forget()
 	for _, version := range published {
 		// Best effort: instances also reload on a timer (plan 8.7).
 		publishCtx, cancel := context.WithTimeout(ctx, publishTimeout)

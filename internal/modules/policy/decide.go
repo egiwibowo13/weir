@@ -24,6 +24,10 @@ func (s *service) Evaluate(ctx context.Context, in Input) (Decision, error) {
 	if err != nil {
 		return Decision{}, err
 	}
+	// A class that does not exist is never read as harmless.
+	if !slices.Contains(dataClasses, in.DataClass) {
+		in.DataClass = string(privacy.ClassRestricted)
+	}
 	if in.CheckFailed && in.Mode != ModeMonitor && in.Mode != ModeBalanced {
 		return Decision{Action: ActionBlock, Code: CodeCheckUnavailable, Message: "The privacy check is unavailable", Version: active.version}, nil
 	}
@@ -97,15 +101,19 @@ func byMode(ctx context.Context, in Input, routes *routes) (Decision, error) {
 }
 
 // withinMaxClass blocks a decision that would give a model more than it may
-// receive. Tokenized and masked data count as internal.
+// receive. Tokenized and masked data count as internal, but only what was
+// detected can be tokenized, and a declared class stays.
 func withinMaxClass(ctx context.Context, in Input, d Decision, routes *routes) (Decision, error) {
 	sent, limit := privacy.DataClass(in.DataClass), privacy.DataClass(in.MaxClass)
 	switch d.Action {
 	case ActionBlock:
 		return d, nil
 	case ActionTokenize, ActionMask:
-		if sent.Above(privacy.ClassInternal) {
+		if len(in.Detections) > 0 && sent.Above(privacy.ClassInternal) {
 			sent = privacy.ClassInternal
+			if declared := privacy.DataClass(in.DeclaredClass); declared.Above(sent) {
+				sent = declared
+			}
 		}
 	case ActionRoute:
 		list, err := routes.list(ctx)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -82,7 +83,7 @@ func parse(source []byte) (document, []Problem) {
 		doc.PolicySet = defaultSet
 	}
 
-	var problems []Problem
+	problems := emptyConditions(source)
 	seen := map[string]bool{}
 	for i, r := range doc.Policies {
 		add := func(field, message string) {
@@ -136,6 +137,53 @@ func parse(source []byte) (document, []Problem) {
 		}
 	}
 	return doc, problems
+}
+
+// emptyConditions finds conditions that are written without a value, such as a
+// list with all its items commented out. They would be read as not written, and
+// the policy would match far more than meant.
+func emptyConditions(source []byte) []Problem {
+	var raw struct {
+		Policies []map[string]any `yaml:"policies"`
+	}
+	if err := yaml.Unmarshal(source, &raw); err != nil {
+		return []Problem{{Field: "file", Message: "not valid YAML"}}
+	}
+	var problems []Problem
+	for i, policy := range raw.Policies {
+		add := func(field string) {
+			problems = append(problems, Problem{Policy: i + 1, Field: field, Message: "must not be empty"})
+		}
+		when, written := policy["when"]
+		if !written {
+			continue
+		}
+		conditions, ok := when.(map[string]any)
+		if !ok {
+			add("when")
+			continue
+		}
+		for _, name := range slices.Sorted(maps.Keys(conditions)) {
+			value := conditions[name]
+			if value == nil {
+				add("when." + name)
+				continue
+			}
+			if name != "provider_posture" {
+				continue
+			}
+			posture, ok := value.(map[string]any)
+			if !ok || len(posture) == 0 {
+				add("when.provider_posture")
+			}
+			for _, key := range slices.Sorted(maps.Keys(posture)) {
+				if posture[key] == nil {
+					add("when.provider_posture." + key)
+				}
+			}
+		}
+	}
+	return problems
 }
 
 // check verifies the names a document refers to.

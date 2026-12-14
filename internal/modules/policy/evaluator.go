@@ -110,19 +110,24 @@ func (s *store) active(ctx context.Context) (*compiled, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, loadTimeout)
 	defer cancel()
-	if err := s.reload(ctx); err != nil {
-		return nil, err
-	}
-	return s.current.Load(), nil
+	return s.reload(ctx)
+}
+
+// forget makes the next request read the policies again. It waits for a reload
+// that is running, which may hold older versions.
+func (s *store) forget() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.current.Store(nil)
 }
 
 // reload reads the active versions. On failure what was read before stays.
-func (s *store) reload(ctx context.Context) error {
+func (s *store) reload(ctx context.Context) (*compiled, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rows, err := s.load(ctx)
 	if err != nil {
-		return fmt.Errorf("policy: load: %w", err)
+		return nil, fmt.Errorf("policy: load: %w", err)
 	}
 	stamp, version := "", 0
 	for i, row := range rows {
@@ -132,23 +137,23 @@ func (s *store) reload(ctx context.Context) error {
 		}
 	}
 	if c := s.current.Load(); c != nil && c.stamp == stamp {
-		return nil
+		return c, nil
 	}
 	var rules []rule
 	for _, row := range rows {
 		doc, problems := parse([]byte(row.SourceYaml))
 		if len(problems) > 0 {
-			return &ValidationError{problems}
+			return nil, &ValidationError{problems}
 		}
 		rules = append(rules, doc.Policies...)
 	}
 	next, err := compile(ctx, rules)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	next.stamp, next.version = stamp, version
 	s.current.Store(next)
-	return nil
+	return next, nil
 }
 
 // listen reloads when a policy is published and on a timer, until ctx ends.
@@ -156,7 +161,7 @@ func (s *store) listen(ctx context.Context, events *cache.Client, failed func(er
 	reload := func() {
 		loadCtx, cancel := context.WithTimeout(ctx, loadTimeout)
 		defer cancel()
-		if err := s.reload(loadCtx); err != nil && ctx.Err() == nil {
+		if _, err := s.reload(loadCtx); err != nil && ctx.Err() == nil {
 			failed(err)
 		}
 	}

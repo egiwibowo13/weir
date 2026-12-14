@@ -39,12 +39,16 @@ var skKey = "sk-" + "proj-Ab3dEf6hIj9kLm2nOp5qRs8t"
 
 func TestNeighboursDoNotHideValues(t *testing.T) {
 	for text, want := range map[string][]string{
-		"qty 2 " + card:                         {"CREDIT_CARD=" + card},
-		"tgl 2026 " + card:                      {"CREDIT_CARD=" + card},
-		"1. Budi 2 5500 0000 0000 0004":         {"CREDIT_CARD=5500 0000 0000 0004"},
-		card + " " + card:                       {"CREDIT_CARD=" + card, "CREDIT_CARD=" + card},
-		iban1 + " " + iban2:                     {"IBAN=" + iban1, "IBAN=" + iban2},
-		"GB82 WEST 1234 5698 7654 32 " + iban2:  {"IBAN=GB82 WEST 1234 5698 7654 32", "IBAN=" + iban2},
+		"qty 2 " + card:                        {"CREDIT_CARD=" + card},
+		"tgl 2026 " + card:                     {"CREDIT_CARD=" + card},
+		"1. Budi 2 5500 0000 0000 0004":        {"CREDIT_CARD=5500 0000 0000 0004"},
+		card + " " + card:                      {"CREDIT_CARD=" + card, "CREDIT_CARD=" + card},
+		iban1 + " " + iban2:                    {"IBAN=" + iban1, "IBAN=" + iban2},
+		"GB82 WEST 1234 5698 7654 32 " + iban2: {"IBAN=GB82 WEST 1234 5698 7654 32", "IBAN=" + iban2},
+		// A candidate with a wrong checksum does not hide the IBAN after it.
+		"GB00 WEST 1234 5698 7654 32 " + iban2:  {"IBAN=" + iban2},
+		"GB00WEST12345698765432 " + iban2:       {"IBAN=" + iban2},
+		"DE00370400440532013000 " + iban1:       {"IBAN=" + iban1},
 		"risk-" + skKey:                         {"SECRET_API_KEY=" + skKey},
 		"0 081234567890":                        {"PHONE=081234567890"},
 		"NIK 1234 3174 0101 0190 0001":          {"ID_NIK=3174 0101 0190 0001"},
@@ -288,5 +292,26 @@ func TestNamesAroundAddresses(t *testing.T) {
 		if person != want {
 			t.Errorf("%q: %v %v", text, got.Texts[0], got.Nested[0])
 		}
+	}
+}
+
+// Lalu, Dana, Dua and Lima are not common words, as Lalu also starts names. At
+// the start of a sentence, before other capitalized words, they are no name.
+func TestCapitalizedWordsAreNotNames(t *testing.T) {
+	for _, text := range []string{
+		"Lalu kirim berkas ke kantor.",
+		"Lalu Kirim berkas ke kantor.",
+		"Dana Pensiun Nasional naik tahun ini.",
+		"Dana Darurat Keluarga harus disiapkan.",
+		"Dua Minggu lagi rapat dimulai.",
+		"Lima Hari Kerja dalam seminggu.",
+	} {
+		if got := found(t, text); len(got) != 0 {
+			t.Errorf("%q: %v", text, got)
+		}
+	}
+	// With a known name the whole run is covered, which hides the name too.
+	if got := found(t, "Lalu Ahmad Fauzi datang besok."); !slices.Equal(got, []string{"PERSON=Lalu Ahmad Fauzi"}) {
+		t.Errorf("%v", got)
 	}
 }

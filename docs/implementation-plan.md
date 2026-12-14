@@ -958,11 +958,11 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - Kartu: syarat prefix penerbit (IIN) dan panjang selain Luhn, atau kata konteks untuk yang di luar prefix; laporkan kartu yang jadi tidak terdeteksi.
 - Perluas dataset `/bench`: huruf kecil, nama di awal kalimat, variasi alamat, daftar nomor telepon, dan kalimat negatif yang tidak dipakai saat menulis detector.
 - **Selesai jika** (usulan, konfirmasi ke pemilik produk sebelum mulai): `ADDRESS` tertutup penuh ≥ 90%; `PERSON` recall ≥ 95% dan precision ≥ 80%; kalimat tanpa data yang memicu temuan ≤ 3%; `CREDIT_CARD` pada kalimat negatif ≤ 5 dari 3000; recall detector terstruktur tetap ≥ 98%.
-- Catatan implementasi: pola nama (pack indonesia, plus daftar nama umum) dan pola alamat ditambahkan, hasil NER hanya dipangkas, kartu butuh prefix penerbit atau kata kartu. Dua target **tidak tercapai** di set tertahan: precision `PERSON` 61,2% (target 80%) dan kalimat tanpa data yang memicu temuan 7,8% (target 3%). Diterima karena pilihan lain membuang nama asli atau melewati batas waktu NER. Model NER Indonesia dicoba dan tidak dipakai. Rincian dan ide lanjutan di `docs/detector-accuracy.md`, dikerjakan di T22c.
+- Catatan implementasi: pola nama (pack indonesia, plus daftar nama umum) dan pola alamat ditambahkan, hasil NER hanya dipangkas, kartu butuh prefix penerbit atau kata kartu. Dua target **tidak tercapai** di set tertahan: precision `PERSON` 61,2% (target 80%) dan kalimat tanpa data yang memicu temuan 7,8% (target 3%). Diterima pemilik produk (2026-12-14) karena pilihan lain membuang nama asli atau melewati batas waktu NER. Model NER Indonesia dicoba dan tidak dipakai. Rincian dan ide lanjutan di `docs/detector-accuracy.md`, dikerjakan di T22c.
 
 **T22c · Precision nama dan salah picu** (P1, T22b)
 - Turunkan salah deteksi nama tanpa menurunkan recall dan tanpa melewati `privacy.ner.timeout_ms`. Lihat `docs/detector-accuracy.md`. Mengganti model atau image `ner` diputuskan dengan pemilik produk dulu.
-- **Selesai jika:** `PERSON` precision ≥ 80%, kalimat tanpa data yang memicu temuan ≤ 3%, dan nama di luar daftar tetap ditemukan ≥ 98%.
+- **Selesai jika:** `PERSON` precision ≥ 80%, kalimat tanpa data yang memicu temuan ≤ 3%, nama di luar daftar tetap ditemukan ≥ 98%, dan nama berlabel dalam huruf kecil (mis. `nama: budi santoso`) ditemukan.
 
 ### M3 · Policy, audit, governance
 

@@ -9,8 +9,27 @@ insert into audit_events (
   $26, $27, $28, $29, $30, $31, $32
 );
 
--- name: GetLastChainLink :one
-select seq, hash from audit_events order by seq desc limit 1;
+-- name: LockAuditChain :exec
+-- Held to the end of the transaction, so that instances sharing a database
+-- extend one chain.
+select pg_advisory_xact_lock(hashtext('weir_audit_chain'));
 
--- name: ListAuditEventsBySeq :many
-select * from audit_events where seq >= sqlc.arg(from_seq) order by seq limit sqlc.arg(max_rows);
+-- name: GetLastChainLink :one
+-- The primary key starts with ts, which never decreases along the chain.
+select seq, ts, hash from audit_events order by ts desc, seq desc limit 1;
+
+-- name: GetLastChainLinkBefore :one
+select seq, hash from audit_events where ts < sqlc.arg(cutoff) order by ts desc, seq desc limit 1;
+
+-- name: ListAuditEventsAfter :many
+select * from audit_events
+where ts >= sqlc.arg(after_ts) and (ts > sqlc.arg(after_ts) or seq > sqlc.arg(after_seq))
+order by ts, seq
+limit sqlc.arg(max_rows);
+
+-- name: DeleteDefaultAuditEventsBefore :exec
+delete from audit_events_default where ts < sqlc.arg(cutoff);
+
+-- name: ListStoredEventIDs :many
+-- Which of these events are in the chain already.
+select id from audit_events where id = any(sqlc.arg(ids)::text[]) and ts >= sqlc.arg(since);

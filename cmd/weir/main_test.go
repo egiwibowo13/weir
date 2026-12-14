@@ -23,7 +23,7 @@ func TestRun(t *testing.T) {
 		{"version", []string{"version"}, 0, "weir dev\n"},
 		{"no args", nil, 2, ""},
 		{"unknown", []string{"nope"}, 2, ""},
-		{"not implemented", []string{"verify-audit"}, 1, ""},
+		{"verify without a database", []string{"verify-audit"}, 1, ""},
 		{"admin without action", []string{"admin"}, 2, ""},
 		{"admin without email", []string{"admin", "reset"}, 2, ""},
 		{"migrate without action", []string{"migrate"}, 2, ""},

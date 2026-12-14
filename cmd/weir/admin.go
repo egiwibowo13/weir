@@ -12,9 +12,11 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/weirhq/weir/internal/modules/audit"
 	"github.com/weirhq/weir/internal/modules/identity"
 	"github.com/weirhq/weir/internal/platform/config"
 	"github.com/weirhq/weir/internal/platform/db"
+	"github.com/weirhq/weir/internal/platform/telemetry"
 )
 
 const adminUsage = "usage: weir admin create --email <email> --name <name> | weir admin reset --email <email>"
@@ -59,7 +61,9 @@ func admin(args []string, env config.LookupFunc, stdin io.Reader, stdout, stderr
 		return 1
 	}
 	defer database.Close()
-	service := identity.New(identity.Deps{DB: database}).Service()
+	trail := audit.New(audit.Deps{DB: database, Logger: telemetry.NewLogger(stderr, "warn")})
+	defer trail.Flush(ctx) // before the database closes
+	service := identity.New(identity.Deps{DB: database, Audit: trail.Writer()}).Service()
 
 	if action == "create" {
 		_, err = service.CreateAdmin(ctx, identity.NewAdmin{Email: *email, Name: *name, Password: password})

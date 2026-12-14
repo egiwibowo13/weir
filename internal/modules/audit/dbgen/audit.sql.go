@@ -13,18 +13,45 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const deleteDefaultAuditEventsBefore = `-- name: DeleteDefaultAuditEventsBefore :exec
+delete from audit_events_default where ts < $1
+`
+
+func (q *Queries) DeleteDefaultAuditEventsBefore(ctx context.Context, cutoff time.Time) error {
+	_, err := q.db.Exec(ctx, deleteDefaultAuditEventsBefore, cutoff)
+	return err
+}
+
 const getLastChainLink = `-- name: GetLastChainLink :one
-select seq, hash from audit_events order by seq desc limit 1
+select seq, ts, hash from audit_events order by ts desc, seq desc limit 1
 `
 
 type GetLastChainLinkRow struct {
 	Seq  int64
+	Ts   time.Time
 	Hash []byte
 }
 
+// The primary key starts with ts, which never decreases along the chain.
 func (q *Queries) GetLastChainLink(ctx context.Context) (GetLastChainLinkRow, error) {
 	row := q.db.QueryRow(ctx, getLastChainLink)
 	var i GetLastChainLinkRow
+	err := row.Scan(&i.Seq, &i.Ts, &i.Hash)
+	return i, err
+}
+
+const getLastChainLinkBefore = `-- name: GetLastChainLinkBefore :one
+select seq, hash from audit_events where ts < $1 order by ts desc, seq desc limit 1
+`
+
+type GetLastChainLinkBeforeRow struct {
+	Seq  int64
+	Hash []byte
+}
+
+func (q *Queries) GetLastChainLinkBefore(ctx context.Context, cutoff time.Time) (GetLastChainLinkBeforeRow, error) {
+	row := q.db.QueryRow(ctx, getLastChainLinkBefore, cutoff)
+	var i GetLastChainLinkBeforeRow
 	err := row.Scan(&i.Seq, &i.Hash)
 	return i, err
 }
@@ -64,17 +91,21 @@ type InsertAuditEventsParams struct {
 	Hash             []byte
 }
 
-const listAuditEventsBySeq = `-- name: ListAuditEventsBySeq :many
-select seq, id, ts, kind, application_id, api_key_id, end_user_hash, route_name, routed_model_id, provider_id, mode, data_class, detections, output_detections, decision, matched_rules, policy_version, tokens_in, tokens_out, cost_usd, latency_weir_ms, latency_model_ms, status_code, error_code, warnings, admin_id, action, target_type, target_id, details, prev_hash, hash from audit_events where seq >= $1 order by seq limit $2
+const listAuditEventsAfter = `-- name: ListAuditEventsAfter :many
+select seq, id, ts, kind, application_id, api_key_id, end_user_hash, route_name, routed_model_id, provider_id, mode, data_class, detections, output_detections, decision, matched_rules, policy_version, tokens_in, tokens_out, cost_usd, latency_weir_ms, latency_model_ms, status_code, error_code, warnings, admin_id, action, target_type, target_id, details, prev_hash, hash from audit_events
+where ts >= $1 and (ts > $1 or seq > $2)
+order by ts, seq
+limit $3
 `
 
-type ListAuditEventsBySeqParams struct {
-	FromSeq int64
-	MaxRows int32
+type ListAuditEventsAfterParams struct {
+	AfterTs  time.Time
+	AfterSeq int64
+	MaxRows  int32
 }
 
-func (q *Queries) ListAuditEventsBySeq(ctx context.Context, arg ListAuditEventsBySeqParams) ([]AuditEvent, error) {
-	rows, err := q.db.Query(ctx, listAuditEventsBySeq, arg.FromSeq, arg.MaxRows)
+func (q *Queries) ListAuditEventsAfter(ctx context.Context, arg ListAuditEventsAfterParams) ([]AuditEvent, error) {
+	rows, err := q.db.Query(ctx, listAuditEventsAfter, arg.AfterTs, arg.AfterSeq, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -124,4 +155,45 @@ func (q *Queries) ListAuditEventsBySeq(ctx context.Context, arg ListAuditEventsB
 		return nil, err
 	}
 	return items, nil
+}
+
+const listStoredEventIDs = `-- name: ListStoredEventIDs :many
+select id from audit_events where id = any($1::text[]) and ts >= $2
+`
+
+type ListStoredEventIDsParams struct {
+	Ids   []string
+	Since time.Time
+}
+
+// Which of these events are in the chain already.
+func (q *Queries) ListStoredEventIDs(ctx context.Context, arg ListStoredEventIDsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listStoredEventIDs, arg.Ids, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAuditChain = `-- name: LockAuditChain :exec
+select pg_advisory_xact_lock(hashtext('weir_audit_chain'))
+`
+
+// Held to the end of the transaction, so that instances sharing a database
+// extend one chain.
+func (q *Queries) LockAuditChain(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockAuditChain)
+	return err
 }

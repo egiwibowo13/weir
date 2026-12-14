@@ -38,7 +38,7 @@ func TestInsertAuditEventsCopy(t *testing.T) {
 	if err != nil || n != 2 {
 		t.Fatalf("inserted %d, err %v", n, err)
 	}
-	rows, err := queries.ListAuditEventsBySeq(ctx, dbgen.ListAuditEventsBySeqParams{FromSeq: 1, MaxRows: 10})
+	rows, err := queries.ListAuditEventsAfter(ctx, dbgen.ListAuditEventsAfterParams{MaxRows: 10})
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("read %d rows, err %v", len(rows), err)
 	}

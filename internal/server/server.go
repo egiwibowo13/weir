@@ -69,7 +69,17 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer, opts Opti
 		return err
 	}
 
-	app := Wire(Deps{DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}, Logger: logger, NER: cfg.Privacy.NER})
+	app := Wire(Deps{
+		DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}, Logger: logger, NER: cfg.Privacy.NER,
+		RetentionDays: cfg.Audit.RetentionDays, Registry: registry,
+	})
+	// Partitions exist before the first event. A failure is not fatal, as the
+	// default partition takes what has no month.
+	if err := app.PrepareAudit(ctx); err != nil {
+		logger.Error("audit maintenance failed", slog.String("error", err.Error()))
+	}
+	// Deferred first, so that it stops last and records what the others do.
+	defer background(context.WithoutCancel(ctx), app.Audit)()
 	if err := app.Settings.Sync(ctx, cfg); err != nil {
 		return err
 	}

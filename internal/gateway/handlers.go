@@ -51,6 +51,10 @@ func (g *Gateway) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer done()
+	if !g.allowRequest(w, ex) {
+		return
+	}
+	defer ex.settleTokens()
 
 	var req providers.ChatRequest
 	if err := readJSON(w, r, &req); err != nil {
@@ -184,6 +188,10 @@ func (g *Gateway) embeddings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer done()
+	if !g.allowRequest(w, ex) {
+		return
+	}
+	defer ex.settleTokens()
 
 	var req providers.EmbeddingsRequest
 	if err := readJSON(w, r, &req); err != nil {

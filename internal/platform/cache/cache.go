@@ -56,6 +56,9 @@ func Open(url string, registry prometheus.Registerer) (*Client, error) {
 	if err := registry.Register(counter); err != nil {
 		return nil, fmt.Errorf("cache: register metric: %w", err)
 	}
+	// A deadline on the context then also bounds reading and writing, so that a
+	// Redis that hangs does not hold up requests.
+	opts.ContextTimeoutEnabled = true
 	rdb := redis.NewClient(opts)
 	rdb.AddHook(errorHook{counter})
 	return &Client{rdb: rdb, errors: counter}, nil

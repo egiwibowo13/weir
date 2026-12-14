@@ -1,6 +1,8 @@
 package usage
 
 import (
+	"log/slog"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weirhq/weir/internal/modules/apps"
@@ -12,21 +14,34 @@ import (
 
 // Deps holds everything the module needs.
 type Deps struct {
-	DB    *db.DB
-	Cache *cache.Client
-	Clock clock.Clock
-	Audit audit.Writer
-	Apps  apps.Service
+	DB     *db.DB
+	Cache  *cache.Client
+	Clock  clock.Clock
+	Audit  audit.Writer
+	Apps   apps.Service
+	Logger *slog.Logger
 }
 
 // Module is the usage module.
 type Module struct {
-	deps Deps
+	deps    Deps
+	limiter *limiter
 }
 
 // New builds the module.
 func New(deps Deps) *Module {
-	return &Module{deps: deps}
+	if deps.Logger == nil {
+		deps.Logger = slog.New(slog.DiscardHandler)
+	}
+	if deps.Clock == nil {
+		deps.Clock = clock.System{}
+	}
+	return &Module{deps: deps, limiter: newLimiter(deps)}
+}
+
+// Limiter returns the rate limiter.
+func (m *Module) Limiter() Limiter {
+	return m.limiter
 }
 
 // Service returns the module service.

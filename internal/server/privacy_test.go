@@ -3,10 +3,12 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"github.com/weirhq/weir/internal/modules/usage"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -94,4 +96,20 @@ func TestDataPlaneAPIs(t *testing.T) {
 			t.Errorf("%s: chat %v, privacy %v", name, chat != nil, privacyAPI != nil)
 		}
 	}
+}
+
+// The standalone privacy API has the request limits of the key too.
+func TestRateLimitMiddleware(t *testing.T) {
+	handler := rateLimit(refuse{})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("request passed") }))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/privacy/v1/scan", nil))
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "2" || !strings.Contains(rec.Body.String(), "rate_limited") {
+		t.Errorf("%d %q %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body)
+	}
+}
+
+type refuse struct{ usage.Limiter }
+
+func (refuse) AllowRequest(context.Context, apps.Principal) usage.Verdict {
+	return usage.Verdict{RetryAfter: 1500 * time.Millisecond}
 }

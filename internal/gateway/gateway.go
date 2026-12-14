@@ -13,6 +13,7 @@ import (
 	"github.com/weirhq/weir/internal/modules/catalog"
 	"github.com/weirhq/weir/internal/modules/policy"
 	"github.com/weirhq/weir/internal/modules/privacy"
+	"github.com/weirhq/weir/internal/modules/usage"
 )
 
 // Deps holds everything the gateway needs.
@@ -21,7 +22,8 @@ type Deps struct {
 	Catalog catalog.Service
 	Privacy privacy.Service
 	Policy  policy.Evaluator
-	Audit   audit.Trail // nil records nothing
+	Audit   audit.Trail   // nil records nothing
+	Limiter usage.Limiter // nil limits nothing
 	Logger  *slog.Logger
 }
 

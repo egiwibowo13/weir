@@ -21,6 +21,7 @@ import (
 	"github.com/weirhq/weir/internal/modules/catalog"
 	"github.com/weirhq/weir/internal/modules/policy"
 	"github.com/weirhq/weir/internal/modules/privacy"
+	"github.com/weirhq/weir/internal/modules/usage"
 	"github.com/weirhq/weir/internal/platform/cache"
 	"github.com/weirhq/weir/internal/platform/clock"
 	"github.com/weirhq/weir/internal/platform/config"
@@ -35,8 +36,9 @@ var anyToken = regexp.MustCompile(`<<[A-Z_]+_[0-9a-f]{8}>>`)
 // echo is a provider that answers with what it received, so that a restored
 // answer shows the tokens were put back.
 type echo struct {
-	mu   sync.Mutex
-	body string
+	mu    sync.Mutex
+	body  string
+	usage string // added to answers, when set
 }
 
 func (e *echo) received() string {
@@ -69,7 +71,7 @@ func (e *echo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	content, _ := json.Marshal(text)
 	if !req.Stream {
 		_, _ = io.WriteString(w, `{"id":"r","object":"chat.completion","created":1,"model":"v","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":`+
-			string(content)+`,"tool_calls":[{"id":"c1","type":"function","function":{"name":"send","arguments":`+string(args)+`}}]}}]}`)
+			string(content)+`,"tool_calls":[{"id":"c1","type":"function","function":{"name":"send","arguments":`+string(args)+`}}]}}]`+e.usage+`}`)
 		return
 	}
 	send := func(delta any, finish string) {
@@ -96,6 +98,7 @@ type privacyEnv struct {
 	cloud, local *echo
 	logs         *strings.Builder
 	database     *db.DB
+	serve        func(usage.Limiter) string
 	// flush stops the audit writer once all queued events are stored.
 	flush func()
 }
@@ -188,13 +191,17 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: e.logs}, nil))
-	g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: privacyModule.Service(), Policy: policyModule.Service(), Audit: auditModule.Service(), Logger: logger})
-	r := chi.NewRouter()
-	r.Use(httpx.RequestID, httpx.Log(logger))
-	r.Route("/v1", g.Routes)
-	server := httptest.NewServer(r)
-	t.Cleanup(server.Close)
-	e.url = server.URL + "/v1"
+	// serve starts one instance of the gateway on the shared database.
+	e.serve = func(limiter usage.Limiter) string {
+		g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: privacyModule.Service(), Policy: policyModule.Service(), Audit: auditModule.Service(), Limiter: limiter, Logger: logger})
+		r := chi.NewRouter()
+		r.Use(httpx.RequestID, httpx.Log(logger))
+		r.Route("/v1", g.Routes)
+		server := httptest.NewServer(r)
+		t.Cleanup(server.Close)
+		return server.URL + "/v1"
+	}
+	e.url = e.serve(nil)
 	return e
 }
 

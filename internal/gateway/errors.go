@@ -78,9 +78,11 @@ func (g *Gateway) fail(w http.ResponseWriter, ex *exchange, err error) {
 	}
 	out := toClient(err)
 	ex.status, ex.errorCode = out.Status, out.Code
-	if out.Status >= http.StatusInternalServerError || out.Status == http.StatusTooManyRequests {
+	// A caller over its own limit is no failure of Weir.
+	if out.Status >= http.StatusInternalServerError || out.Status == http.StatusTooManyRequests && ex.retryAfter == 0 {
 		g.logFailure(r, err)
 	}
+	setRetryAfter(w, ex)
 	apierror.WriteOpenAI(w, out)
 }
 

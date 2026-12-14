@@ -69,7 +69,7 @@ func (ex *exchange) event(total time.Duration) audit.Event {
 		Mode: principal.Mode, EndUserHash: endUserHash(principal.TokenSecret, ex.req.Header.Get(endUserHeader)),
 		DataClass: string(ex.privacy.class), Detections: counts(ex.privacy),
 		MatchedRules: ex.privacy.verdict.MatchedRules, PolicyVersion: ex.privacy.verdict.Version,
-		LatencyWeir: &weir, StatusCode: ex.status, ErrorCode: ex.errorCode, Warnings: ex.privacy.warnings,
+		LatencyWeir: &weir, StatusCode: ex.status, ErrorCode: ex.errorCode, Warnings: slices.Concat(ex.warnings, ex.privacy.warnings),
 	}
 	if ex.status == 0 {
 		// Nothing was answered, as after a panic.
@@ -84,6 +84,10 @@ func (ex *exchange) event(total time.Duration) audit.Event {
 	}
 	if ex.usage != nil {
 		ev.TokensIn, ev.TokensOut = &ex.usage.PromptTokens, &ex.usage.CompletionTokens
+	}
+	if ex.retryAfter > 0 { // over a limit of Weir, not of the provider
+		ev.Decision = "rate_limited"
+		return ev
 	}
 	switch ev.ErrorCode {
 	case "":

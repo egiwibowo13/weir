@@ -2,6 +2,7 @@ package detectors
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -25,12 +26,69 @@ func luhn(d []byte) bool {
 }
 
 // validCard leaves out numbers that no card has: a leading 0, and the shorter
-// 628 numbers, which are Indonesian phones that can pass Luhn by chance.
-func validCard(d []byte) bool {
+// 628 numbers, which are Indonesian phones that can pass Luhn by chance. Order
+// numbers and timestamps pass Luhn one time in ten, so a number must also start
+// and be long like the cards of a known issuer, unless the text speaks of a
+// card.
+func validCard(d []byte, spoken func() bool) bool {
 	if d[0] == '0' || (len(d) <= 15 && d[0] == '6' && d[1] == '2' && d[2] == '8') {
 		return false
 	}
-	return luhn(d)
+	return luhn(d) && (issued(d) || spoken())
+}
+
+// issued reports whether the number has the first digits and the length of the
+// cards of an issuer.
+func issued(d []byte) bool {
+	length := len(d)
+	lead := func(n int) int {
+		out := 0
+		for _, c := range d[:n] {
+			out = out*10 + int(c-'0')
+		}
+		return out
+	}
+	one, two, three, four := lead(1), lead(2), lead(3), lead(4)
+	switch {
+	case one == 4: // Visa
+		return length == 13 || length == 16 || length == 19
+	case two >= 51 && two <= 55 || four >= 2221 && four <= 2720: // Mastercard
+		return length == 16
+	case two == 34 || two == 37: // American Express
+		return length == 15
+	case three >= 300 && three <= 305 || two == 36 || two == 38 || two == 39: // Diners Club
+		return length == 14
+	case four >= 3528 && four <= 3589: // JCB
+		return length >= 16
+	case four == 6011 || two == 65 || three >= 644 && three <= 649: // Discover
+		return length >= 16
+	case two == 62: // UnionPay
+		return length >= 16
+	case two == 50 || two >= 56 && two <= 69: // Maestro
+		return length >= 13
+	}
+	return false
+}
+
+var cardWords = regexp.MustCompile(`(?i)\b(?:kartu|card|cc|debit|kredit|credit|visa|mastercard|amex|jcb)\b`)
+
+// cardMentions says whether a card is mentioned shortly before a place. The
+// words are found once, and only when a number needs them.
+type cardMentions struct {
+	text  string
+	ends  []int
+	found bool
+}
+
+func (c *cardMentions) before(start int) bool {
+	if !c.found {
+		for _, m := range cardWords.FindAllStringIndex(c.text, -1) {
+			c.ends = append(c.ends, m[1])
+		}
+		c.found = true
+	}
+	i, _ := slices.BinarySearch(c.ends, start+1)
+	return i > 0 && start-c.ends[i-1] <= contextWindow
 }
 
 // findCards reads digits joined by single spaces or hyphens. It tries every
@@ -41,6 +99,7 @@ func validCard(d []byte) bool {
 func findCards(text string) []match {
 	digit := func(i int) bool { return i < len(text) && text[i] >= '0' && text[i] <= '9' }
 	var out []match
+	spoken := cardMentions{text: text}
 	var number [maxCard]byte
 	var ends [maxCard + 1]int // where a group of the number ends, by digit count
 	for start := 0; start < len(text); start++ {
@@ -63,7 +122,7 @@ func findCards(text string) []match {
 			i++
 		}
 		for n := count; n >= minCard; n-- {
-			if end := ends[n]; end > 0 && !wordAfter(text, end) && validCard(number[:n]) {
+			if end := ends[n]; end > 0 && !wordAfter(text, end) && validCard(number[:n], func() bool { return spoken.before(start) }) {
 				if last := len(out) - 1; last >= 0 && start < out[last].end {
 					out[last].end = max(out[last].end, end)
 				} else {

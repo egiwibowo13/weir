@@ -185,11 +185,26 @@ func (g generator) plate() string {
 }
 
 func (g generator) person() string {
-	return g.pick(firstNames...) + " " + g.pick(lastNames...)
+	name := g.pick(firstNames...) + " " + g.pick(lastNames...)
+	if g.r.IntN(5) == 0 {
+		return strings.ToLower(name)
+	}
+	return name
 }
 
 func (g generator) address() string {
-	return g.pick("Jalan", "Jl.") + " " + g.pick(streets...) + " No. " + strconv.Itoa(1+g.r.IntN(200)) + ", " + g.pick(cities...)
+	street := g.pick("Jalan", "Jl.", "Jl", "jl.") + " " + g.pick(streets...)
+	no := strconv.Itoa(1 + g.r.IntN(200))
+	city := g.pick(cities...)
+	switch g.r.IntN(4) {
+	case 0:
+		return street + " No. " + no + " RT " + g.from("123456789", 2) + "/RW " + g.from("123456789", 2) + ", " + city
+	case 1:
+		return street + " no " + no + ", Kelurahan " + g.pick(streets...) + ", Kecamatan " + g.pick(streets...) + ", " + city + " " + g.from("123456789", 1) + g.digits(4)
+	case 2:
+		return "Gang " + g.pick(streets...) + " No." + no + g.pick("", "A", "B") + ", " + city
+	}
+	return street + " No. " + no + ", " + city
 }
 
 // kind is one detector with the values and sentences that test it. {} marks
@@ -229,7 +244,7 @@ var kinds = []kind{
 	{"ID_BANK_ACCOUNT", func(g generator) string { return g.from("123456789", 1) + g.digits(9+g.r.IntN(6)) },
 		[]string{"Rekening BCA {} a.n. saya.", "transfer ke BRI {}", "no rek Mandiri: {}", "rekening BNI saya {}"}},
 	{"ID_PLATE", generator.plate, []string{"Mobil dengan plat {} parkir di lobi.", "nopol {}", "kendaraan {} sudah keluar"}},
-	{"PERSON", generator.person, []string{"Klaim atas nama {} sudah disetujui.", "Saya sudah bicara dengan {} kemarin.", "Please call {} about the claim.", "Nasabah {} mengajukan keluhan."}},
+	{"PERSON", generator.person, []string{"Klaim atas nama {} sudah disetujui.", "Saya sudah bicara dengan {} kemarin.", "Please call {} about the claim.", "Nasabah {} mengajukan keluhan.", "{} belum mengirim berkas.", "atas nama: {}", "Halo Pak {}, apa kabar?"}},
 	{"ADDRESS", generator.address, []string{"Saya tinggal di {}.", "Kirim dokumen ke {}", "alamat: {}"}},
 }
 

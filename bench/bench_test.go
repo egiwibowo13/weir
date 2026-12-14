@@ -15,8 +15,8 @@ func TestStructuredRecall(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, k := range kinds {
-		if needsNER(k.name) {
-			continue
+		if k.name == "PERSON" || k.name == "ADDRESS" {
+			continue // TestNamesAndAddresses
 		}
 		s := r.of(k.name)
 		if s.values != perType || float64(s.found) < 0.98*float64(s.values) {
@@ -45,7 +45,7 @@ func TestScoring(t *testing.T) {
 		t.Errorf("%+v, %d of %d", got, r.alarmed, r.negatives)
 	}
 	text := report(r, false)
-	if !strings.Contains(text, "| `EMAIL` | 2 | 50.0% | 0.0% | 50.0% | 2 | 50.0% | 1 |") || !strings.Contains(text, "| `PERSON` | not measured") {
+	if !strings.Contains(text, "| `EMAIL` | 2 | 50.0% | 0.0% | 50.0% | 2 | 50.0% | 1 |") {
 		t.Errorf("report:\n%s", text)
 	}
 }
@@ -62,5 +62,23 @@ func TestSameSeedSameData(t *testing.T) {
 	}
 	if first.negative() != second.negative() {
 		t.Error("negatives differ")
+	}
+}
+
+// TestNamesAndAddresses keeps the targets of plan T22b that hold without the
+// NER service.
+func TestNamesAndAddresses(t *testing.T) {
+	r, err := measure(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, least := range map[string]float64{"PERSON": 0.95, "ADDRESS": 0.90} {
+		s := r.of(name)
+		if float64(s.found) < least*float64(s.values) || float64(s.confirmed) < 0.8*float64(s.reported) {
+			t.Errorf("%s: %+v", name, *s)
+		}
+	}
+	if float64(r.alarmed) > 0.03*float64(r.negatives) || r.alarms["CREDIT_CARD"] > 5 {
+		t.Errorf("false alarms: %d of %d, %v", r.alarmed, r.negatives, r.alarms)
 	}
 }

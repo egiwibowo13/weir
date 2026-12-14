@@ -261,7 +261,12 @@ func (n *ner) analyze(ctx context.Context, text string) ([]Span, error) {
 		if e.Start < 0 || e.End >= len(offsets) || e.Start >= e.End {
 			return nil, errNERReply
 		}
-		out = append(out, Span{Type: e.Type, Start: offsets[e.Start], End: offsets[e.End], Score: scoreNER})
+		start := offsets[e.Start]
+		from, to, ok := trimEntity(e.Type, text, start, offsets[e.End])
+		if !ok {
+			continue
+		}
+		out = append(out, Span{Type: e.Type, Start: start + from, End: start + to, Score: scoreNER})
 	}
 	return out, nil
 }

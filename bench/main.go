@@ -22,9 +22,6 @@ const (
 	negatives = 3000
 )
 
-// needsNER marks the types only the NER service finds.
-func needsNER(name string) bool { return name == "PERSON" || name == "ADDRESS" }
-
 func main() {
 	nerURL := flag.String("ner", "", "base URL of the NER service; without it names and addresses are not measured")
 	out := flag.String("out", "", "file for the report; empty writes to standard output")
@@ -40,12 +37,61 @@ func run(ctx context.Context, nerURL, path string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	text := report(results, nerURL != "")
+	held, err := measureHeldOut(ctx, nerURL)
+	if err != nil {
+		return err
+	}
+	unknown, err := scanSet(ctx, nerURL, unknownNames())
+	if err != nil {
+		return err
+	}
+	text := report(results, nerURL != "") + heldOutReport(held, unknown)
 	if path == "" {
 		_, err = io.WriteString(stdout, text)
 		return err
 	}
 	return os.WriteFile(path, []byte(text), 0o644)
+}
+
+// measureHeldOut scans the set the detectors were not tuned on.
+func measureHeldOut(ctx context.Context, nerURL string) (results, error) {
+	return scanSet(ctx, nerURL, heldOut())
+}
+
+func scanSet(ctx context.Context, nerURL string, samples []sample) (results, error) {
+	engine, err := privacy.NewEngine(privacy.Options{NERURL: nerURL, NERTimeout: 10 * time.Second})
+	if err != nil {
+		return results{}, err
+	}
+	return evaluate(ctx, engine, samples)
+}
+
+func heldOutReport(r, unknown results) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, `
+## Held out set
+
+Names and addresses in other sentences, with other names and streets, written before the detectors were
+tuned: %d per type and %d sentences with nothing to find. It was written by the same hand, so it is a
+weaker test than real data. Its misses were not used to change a detector.
+
+| Detector | Values | Recall | Partly | Hidden | Detections | Precision | Over nothing |
+|---|---:|---:|---:|---:|---:|---:|---:|
+`, heldOutPerType, heldOutNegatives)
+	for _, k := range heldKinds {
+		b.WriteString(row(k.name, r.of(k.name)))
+	}
+	fmt.Fprintf(&b, "\n%s of the sentences with nothing to find had a detection (%d of %d).\n", percent(r.alarmed, r.negatives), r.alarmed, r.negatives)
+	s := unknown.of("PERSON")
+	fmt.Fprintf(&b, `
+All names of the set above are in the name list of the detectors. Of %d names that are not in it, %s were
+found.
+`, s.values, percent(s.found, s.values))
+	return b.String()
+}
+
+func row(name string, s *score) string {
+	return fmt.Sprintf("| `%s` | %d | %s | %s | %s | %d | %s | %d |\n", name, s.values, percent(s.found, s.values), percent(s.partly, s.values), percent(s.hidden, s.values), s.reported, percent(s.confirmed, s.reported), s.stray)
 }
 
 // measure builds the data set and scans it.
@@ -57,10 +103,7 @@ func measure(ctx context.Context, nerURL string) (results, error) {
 	g := newGenerator(seed)
 	var samples []sample
 	for _, k := range kinds {
-		made := g.positives(k, perType) // always made, so the numbers do not shift
-		if nerURL != "" || !needsNER(k.name) {
-			samples = append(samples, made...)
-		}
+		samples = append(samples, g.positives(k, perType)...)
 	}
 	for range negatives {
 		samples = append(samples, sample{text: g.negative()})
@@ -98,12 +141,7 @@ detectors handle the expected formats. They are not a measure of accuracy on rea
 |---|---:|---:|---:|---:|---:|---:|---:|
 `)
 	for _, k := range kinds {
-		if needsNER(k.name) && !ner {
-			fmt.Fprintf(&b, "| `%s` | not measured | | | | | | |\n", k.name)
-			continue
-		}
-		s := r.of(k.name)
-		fmt.Fprintf(&b, "| `%s` | %d | %s | %s | %s | %d | %s | %d |\n", k.name, s.values, percent(s.found, s.values), percent(s.partly, s.values), percent(s.hidden, s.values), s.reported, percent(s.confirmed, s.reported), s.stray)
+		b.WriteString(row(k.name, r.of(k.name)))
 	}
 	fmt.Fprintf(&b, "\n## False alarms\n\n%s of the sentences with nothing to find had a detection (%d of %d).\n", percent(r.alarmed, r.negatives), r.alarmed, r.negatives)
 	if len(r.alarms) > 0 {
@@ -123,9 +161,9 @@ detectors handle the expected formats. They are not a measure of accuracy on rea
 
 `)
 	if ner {
-		b.WriteString("Names and addresses come from the NER service (spaCy `xx_ent_wiki_sm`), which is weak on Indonesian text.\n")
+		b.WriteString("Names and addresses come from patterns, a list of common names and the NER service (spaCy `xx_ent_wiki_sm`).\n")
 	} else {
-		b.WriteString("Names and addresses need the NER service: `make bench NER_URL=http://localhost:8000`.\n")
+		b.WriteString("Measured without the NER service: names and addresses come from patterns and a list of common names.\nRun `make bench NER_URL=http://localhost:8000` for the full result.\n")
 	}
 	return b.String()
 }

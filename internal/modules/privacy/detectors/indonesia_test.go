@@ -1,6 +1,9 @@
 package detectors
 
-import "maps"
+import (
+	"maps"
+	"testing"
+)
 
 // All numbers are made up.
 func init() { maps.Copy(tables, indonesiaTables) }
@@ -123,4 +126,33 @@ var indonesiaTables = map[string]table{
 			"H2O", "A4 paper", "B 1234", "1234 XYZ", "UU 12 TH 2024", "PT 100 M", "IB 1234 XY", "B1234 XY",
 		},
 	},
+}
+
+// What the NER service takes for a name is often a label, an amount or the
+// first word of a sentence.
+func TestTrimEntity(t *testing.T) {
+	for _, tt := range []struct{ kind, before, value, want string }{
+		{"ORG", "cek ", "NPWP", ""},
+		{"PERSON", "cek ", "akun", ""},
+		{"PERSON", "", "Zulkarnain", ""}, // one unknown word opens the sentence
+		{"PERSON", "Sudah. ", "Zulkarnain", ""},
+		{"PERSON", "", "Budi", "Budi"}, // a known name
+		{"PERSON", "tanya ", "Zulkarnain", "Zulkarnain"},
+		{"PERSON", "", "Zulkarnain Qomar", "Zulkarnain Qomar"},
+		{"PERSON", "Halo ", "Pak Zulkarnain", "Zulkarnain"},
+		{"ORG", "total ", "Rp3.633.684,00", ""},
+		{"PERSON", "commit ", "a07fc3c80aa3da1c", ""},
+		{"ADDRESS", "di ", "Kebayoran Baru 12", "Kebayoran Baru 12"},
+		{"ADDRESS", "isi ", "API_KEY", ""},
+	} {
+		text := tt.before + tt.value
+		from, to, ok := trimEntity(tt.kind, text, len(tt.before), len(text))
+		got := ""
+		if ok {
+			got = tt.value[from:to]
+		}
+		if got != tt.want {
+			t.Errorf("%s %q: %q, want %q", tt.kind, text, got, tt.want)
+		}
+	}
 }

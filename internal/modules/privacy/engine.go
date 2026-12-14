@@ -165,7 +165,9 @@ func merge(spans []Span, text string) (kept, nested []Span) {
 				keep(piece)
 			}
 		}
-		if s.Type != winner.Type {
+		// A name, organization or place inside another value is part of it,
+		// such as the name in an email or a street named after a person.
+		if s.Type != winner.Type && (!within || !detectors.FreeText(s.Type)) {
 			nested = append(nested, s)
 		}
 	}

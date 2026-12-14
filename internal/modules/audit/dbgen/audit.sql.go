@@ -157,6 +157,36 @@ func (q *Queries) ListAuditEventsAfter(ctx context.Context, arg ListAuditEventsA
 	return items, nil
 }
 
+const listStoredEventIDs = `-- name: ListStoredEventIDs :many
+select id from audit_events where id = any($1::text[]) and ts >= $2
+`
+
+type ListStoredEventIDsParams struct {
+	Ids   []string
+	Since time.Time
+}
+
+// Which of these events are in the chain already.
+func (q *Queries) ListStoredEventIDs(ctx context.Context, arg ListStoredEventIDsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listStoredEventIDs, arg.Ids, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAuditChain = `-- name: LockAuditChain :exec
 select pg_advisory_xact_lock(hashtext('weir_audit_chain'))
 `

@@ -29,3 +29,7 @@ limit sqlc.arg(max_rows);
 
 -- name: DeleteDefaultAuditEventsBefore :exec
 delete from audit_events_default where ts < sqlc.arg(cutoff);
+
+-- name: ListStoredEventIDs :many
+-- Which of these events are in the chain already.
+select id from audit_events where id = any(sqlc.arg(ids)::text[]) and ts >= sqlc.arg(since);

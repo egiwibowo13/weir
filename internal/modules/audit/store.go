@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/oklog/ulid/v2"
+	"github.com/shopspring/decimal"
 
 	"github.com/weirhq/weir/internal/modules/audit/dbgen"
 	"github.com/weirhq/weir/internal/platform/db"
@@ -39,12 +40,61 @@ func (s dbStore) insert(ctx context.Context, batch []pending) error {
 		return errors.New("audit: no database")
 	}
 	return s.db.WithTx(ctx, func(tx pgx.Tx) error {
-		queries := dbgen.New(tx)
-		if err := queries.LockAuditChain(ctx); err != nil {
-			return fmt.Errorf("audit: lock chain: %w", err)
+		if err := lockChain(ctx, tx); err != nil {
+			return err
 		}
-		return appendEvents(ctx, queries, batch)
+		queries := dbgen.New(tx)
+		fresh, err := notStored(ctx, queries, batch)
+		if err != nil || len(fresh) == 0 {
+			return err
+		}
+		return appendEvents(ctx, queries, fresh)
 	})
+}
+
+// lockChain is the first thing a transaction that extends the chain does. It
+// reads the head after the lock, which needs read committed.
+func lockChain(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, `set transaction isolation level read committed`); err != nil {
+		return fmt.Errorf("audit: isolation: %w", err)
+	}
+	if err := dbgen.New(tx).LockAuditChain(ctx); err != nil {
+		return fmt.Errorf("audit: lock chain: %w", err)
+	}
+	return nil
+}
+
+// notStored leaves out events that are in the chain already. A commit can
+// succeed on the server while the client is told that it failed, and the batch
+// is then tried again.
+func notStored(ctx context.Context, queries *dbgen.Queries, batch []pending) ([]pending, error) {
+	ids := make([]string, len(batch))
+	since := batch[0].at
+	for i, p := range batch {
+		ids[i] = p.id
+		if p.at.Before(since) {
+			since = p.at
+		}
+	}
+	// A stored time is never earlier than the time of queueing.
+	stored, err := queries.ListStoredEventIDs(ctx, dbgen.ListStoredEventIDsParams{Ids: ids, Since: since.UTC().Truncate(time.Microsecond)})
+	if err != nil {
+		return nil, fmt.Errorf("audit: look up events: %w", err)
+	}
+	if len(stored) == 0 {
+		return batch, nil
+	}
+	have := make(map[string]bool, len(stored))
+	for _, id := range stored {
+		have[id] = true
+	}
+	var out []pending
+	for _, p := range batch {
+		if !have[p.id] {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 // appendEvents extends the chain. The caller holds the chain lock.
@@ -110,7 +160,7 @@ func toRow(p pending) (dbgen.InsertAuditEventsParams, error) {
 		row.Decision = &decision
 	}
 	if ev.CostUSD != nil {
-		cost := ev.CostUSD.Round(6)
+		cost := decimal.Min(ev.CostUSD.Round(6), maxCost) // what the column holds
 		row.CostUsd = &cost
 	}
 	var err error
@@ -127,6 +177,8 @@ func toRow(p pending) (dbgen.InsertAuditEventsParams, error) {
 	}
 	return row, nil
 }
+
+var maxCost = decimal.RequireFromString("99999999.999999")
 
 func clean(s string) string {
 	return strings.ReplaceAll(strings.ToValidUTF8(s, ""), "\x00", "")
@@ -174,7 +226,11 @@ func detections(list []Detection) ([]byte, error) {
 	if len(list) == 0 {
 		return []byte("[]"), nil
 	}
-	data, err := json.Marshal(list)
+	cleaned := make([]Detection, len(list))
+	for i, d := range list {
+		cleaned[i] = Detection{Type: clean(d.Type), Count: d.Count}
+	}
+	data, err := json.Marshal(cleaned)
 	if err != nil {
 		return nil, fmt.Errorf("audit: encode detections: %w", err)
 	}

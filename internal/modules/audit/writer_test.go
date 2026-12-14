@@ -131,3 +131,36 @@ func TestShutdownWritesTheRest(t *testing.T) {
 		t.Errorf("stored %d", n)
 	}
 }
+
+// A request still running at shutdown keeps its place, and its event is waited
+// for.
+func TestShutdownWaitsForReservedEvents(t *testing.T) {
+	s := &fakeStore{}
+	w := testWriter(s, queueSize)
+	written, err := w.Reserve(context.Background(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	released, err := w.Reserve(context.Background(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w.run(ctx)
+	}()
+	select {
+	case <-done:
+		t.Fatal("did not wait")
+	case <-time.After(100 * time.Millisecond):
+	}
+	written.Write(Event{})
+	released.Release()
+	<-done
+	if n, _ := s.count(); n != 1 {
+		t.Errorf("stored %d", n)
+	}
+}

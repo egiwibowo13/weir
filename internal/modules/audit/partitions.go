@@ -49,11 +49,19 @@ func maintain(ctx context.Context, database *db.DB, now time.Time, retentionDays
 	return nil
 }
 
+// lockTimeout bounds the wait for a table lock. Writers wait for the chain lock
+// meanwhile, so maintenance gives up and tries again later rather than sit
+// behind a long reader, such as a backup or a verification.
+const lockTimeout = "3s"
+
 // locked runs fn while no events are being written.
 func locked(ctx context.Context, database *db.DB, fn func(pgx.Tx) error) error {
 	return database.WithTx(ctx, func(tx pgx.Tx) error {
-		if err := dbgen.New(tx).LockAuditChain(ctx); err != nil {
-			return fmt.Errorf("lock chain: %w", err)
+		if err := lockChain(ctx, tx); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `set local lock_timeout = '`+lockTimeout+`'`); err != nil {
+			return fmt.Errorf("lock timeout: %w", err)
 		}
 		return fn(tx)
 	})

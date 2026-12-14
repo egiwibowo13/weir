@@ -37,7 +37,7 @@ type writer struct {
 	// failing is set while the last batch could not be written.
 	failing atomic.Bool
 
-	dropped, failures prometheus.Counter
+	dropped, failures, refused prometheus.Counter
 }
 
 func newWriter(s store, c clock.Clock, logger *slog.Logger, registry prometheus.Registerer, size int) *writer {
@@ -50,9 +50,12 @@ func newWriter(s store, c clock.Clock, logger *slog.Logger, registry prometheus.
 		failures: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "weir_audit_write_failures_total", Help: "Batches of audit events that could not be written and were tried again.",
 		}),
+		refused: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "weir_audit_refused_requests_total", Help: "Strict requests refused because the audit trail could not take their event.",
+		}),
 	}
 	if registry != nil {
-		registry.MustRegister(w.dropped, w.failures)
+		registry.MustRegister(w.dropped, w.failures, w.refused)
 	}
 	return w
 }
@@ -64,6 +67,7 @@ func (w *writer) Write(ev Event) {
 
 func (w *writer) Reserve(ctx context.Context, strict bool) (Slot, error) {
 	if strict && w.failing.Load() {
+		w.refused.Inc()
 		return nil, ErrUnavailable
 	}
 	select {
@@ -72,6 +76,7 @@ func (w *writer) Reserve(ctx context.Context, strict bool) (Slot, error) {
 	default:
 	}
 	if strict {
+		w.refused.Inc()
 		return nil, ErrUnavailable
 	}
 	timer := time.NewTimer(fullWait)
@@ -93,6 +98,14 @@ type slot struct {
 
 func (s *slot) Write(ev Event) {
 	s.once.Do(func() {
+		if !s.held {
+			// There may be room again by now.
+			select {
+			case s.w.space <- struct{}{}:
+				s.held = true
+			default:
+			}
+		}
 		if !s.held {
 			s.w.dropped.Inc()
 			s.w.logger.Warn("audit queue is full, an event was dropped")
@@ -148,26 +161,47 @@ func (w *writer) run(ctx context.Context) {
 			take(p)
 			// A failing database is only tried at the ticker.
 			if len(batch) >= batchSize && !w.failing.Load() {
-				flush(ctx)
+				flush(context.WithoutCancel(ctx))
 			}
 		case <-ticker.C:
-			flush(ctx)
+			flush(context.WithoutCancel(ctx))
 		case <-ctx.Done():
 			last, cancel := context.WithTimeout(context.WithoutCancel(ctx), drainTimeout)
 			defer cancel()
-			for {
-				for len(batch) < batchSize && len(w.queue) > 0 {
-					take(<-w.queue)
-				}
-				if len(batch) == 0 {
-					return
-				}
-				if !flush(last) {
-					lost := len(batch) + len(w.queue)
-					w.dropped.Add(float64(lost))
-					w.logger.Error("audit events were lost at shutdown", slog.Int("events", lost))
-					return
-				}
+			w.drain(last, &batch, take, flush)
+			return
+		}
+	}
+}
+
+// drain writes what is queued, and waits for the events of requests that are
+// still running, as they hold a place in the queue.
+func (w *writer) drain(ctx context.Context, batch *[]pending, take func(pending), flush func(context.Context) bool) {
+	lost := func() {
+		n := len(*batch) + len(w.space) // queued and reserved
+		w.dropped.Add(float64(n))
+		w.logger.Error("audit events were lost at shutdown", slog.Int("events", n))
+	}
+	for {
+		for len(*batch) < batchSize && len(w.queue) > 0 {
+			take(<-w.queue)
+		}
+		switch {
+		case len(*batch) > 0:
+			if !flush(ctx) {
+				lost()
+				return
+			}
+		case len(w.space) == 0:
+			return
+		default:
+			select {
+			case p := <-w.queue:
+				take(p)
+			case <-time.After(10 * time.Millisecond): // a place may be released
+			case <-ctx.Done():
+				lost()
+				return
 			}
 		}
 	}

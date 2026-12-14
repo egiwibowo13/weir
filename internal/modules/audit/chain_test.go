@@ -2,6 +2,7 @@ package audit
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -210,4 +211,61 @@ func TestPartitionsAndRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(t, m, 0, 1)
+}
+
+// lostReply commits and then reports a failure, once.
+type lostReply struct {
+	store
+	failed bool
+}
+
+func (s *lostReply) insert(ctx context.Context, batch []pending) error {
+	if err := s.store.insert(ctx, batch); err != nil || s.failed {
+		return err
+	}
+	s.failed = true
+	return errors.New("connection reset during commit")
+}
+
+// A batch that was committed although the writer was told otherwise is not
+// written twice, and does not stop the writer.
+func TestRetryAfterLostCommitReply(t *testing.T) {
+	database := migrated(t)
+	m := New(Deps{DB: database})
+	m.writer.store = &lostReply{store: m.writer.store}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		m.writer.run(ctx)
+	}()
+	m.Writer().Write(admin(1))
+	eventually(t, "first attempt", func() bool { return m.writer.failing.Load() })
+	m.Writer().Write(admin(2)) // joins the batch that is tried again
+	eventually(t, "recovered", func() bool { return !m.writer.failing.Load() })
+	cancel()
+	<-done
+	check(t, m, 2, 0)
+}
+
+// Maintenance behind a long reader gives up, and writing goes on.
+func TestMaintenanceDoesNotBlockWriters(t *testing.T) {
+	database := migrated(t)
+	ctx := context.Background()
+	clock := &fixedClock{time.Date(2025, 1, 15, 0, 0, 0, 0, time.UTC)}
+	m := New(Deps{DB: database, Clock: clock})
+	reader, err := database.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reader.Rollback(ctx) }()
+	if _, err := reader.Exec(ctx, `select count(*) from audit_events`); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if err := m.Maintain(ctx); err == nil || time.Since(start) > writeTimeout {
+		t.Fatalf("after %v: %v", time.Since(start), err)
+	}
+	write(t, m, admin(1))
+	check(t, m, 1, 0)
 }

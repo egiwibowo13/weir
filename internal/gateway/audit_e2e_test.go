@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/modules/audit"
@@ -119,5 +120,29 @@ func TestEndUserIsHashedPerApplication(t *testing.T) {
 	if a == "" || a == endUserHash([]byte("two"), "user-7") || strings.Contains(a, "user-7") ||
 		endUserHash(nil, "user-7") != "" || endUserHash([]byte("one"), "") != "" {
 		t.Error("unexpected hashes")
+	}
+}
+
+// With the trail failing, a Strict request does not reach the provider.
+func TestStrictRequestStopsWhenAuditFails(t *testing.T) {
+	e := privacySetup(t, config.NER{})
+	if _, err := e.database.Pool.Exec(context.Background(), `alter table audit_events rename to audit_events_gone`); err != nil {
+		t.Fatal(err)
+	}
+	// The first batch that fails turns the trail off for Strict mode.
+	var got reply
+	for deadline := time.Now().Add(10 * time.Second); got.status != http.StatusServiceUnavailable; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("still %d %s", got.status, got.body)
+		}
+		got = e.post(t, "strict", "/chat/completions", chat("chat", "halo"), "")
+	}
+	e.cloud.received() // forget the requests accepted before the failure
+	got = e.post(t, "strict", "/chat/completions", chat("chat", "halo"), "")
+	if got.status != 503 || !strings.Contains(got.body, codeAuditUnavailable) || e.cloud.received() != "" {
+		t.Errorf("%d %s", got.status, got.body)
+	}
+	if got := e.post(t, "balanced", "/chat/completions", chat("chat", "halo"), ""); got.status != 200 {
+		t.Errorf("balanced: %d %s", got.status, got.body)
 	}
 }

@@ -13,7 +13,11 @@ import (
 )
 
 // maintenanceInterval is how often partitions and retention are looked after.
-const maintenanceInterval = time.Hour
+// A failed run, such as a lock timeout, is tried again sooner.
+const (
+	maintenanceInterval = time.Hour
+	maintenanceRetry    = time.Minute
+)
 
 // Deps holds everything the module needs.
 type Deps struct {
@@ -81,17 +85,20 @@ func (m *Module) Run(ctx context.Context) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		ticker := time.NewTicker(maintenanceInterval)
-		defer ticker.Stop()
+		timer := time.NewTimer(0)
+		defer timer.Stop()
 		for {
-			if err := m.Maintain(ctx); err != nil && ctx.Err() == nil {
-				m.logger.Error("audit maintenance failed", slog.String("error", err.Error()))
-			}
 			select {
-			case <-ticker.C:
+			case <-timer.C:
 			case <-ctx.Done():
 				return
 			}
+			wait := maintenanceInterval
+			if err := m.Maintain(ctx); err != nil && ctx.Err() == nil {
+				m.logger.Error("audit maintenance failed", slog.String("error", err.Error()))
+				wait = maintenanceRetry
+			}
+			timer.Reset(wait)
 		}
 	}()
 	m.writer.run(ctx)

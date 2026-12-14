@@ -188,7 +188,14 @@ func (w *writer) drain(ctx context.Context, batch *[]pending, take func(pending)
 		}
 		switch {
 		case len(*batch) > 0:
-			if !flush(ctx) {
+			if flush(ctx) {
+				continue
+			}
+			// The database may come back in the time that is left. A batch
+			// tried again is never stored twice.
+			select {
+			case <-time.After(interval):
+			case <-ctx.Done():
 				lost()
 				return
 			}

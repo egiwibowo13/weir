@@ -42,8 +42,15 @@ func (g *Gateway) restoreResponse(res *providers.ChatResponse, m privacy.Mapping
 func (g *Gateway) restoreTree(node any, name string, m privacy.Mapping, unresolved *int) any {
 	switch n := node.(type) {
 	case map[string]any:
-		for key, v := range n {
-			n[key] = g.restoreTree(v, key, m, unresolved)
+		for _, key := range slices.Sorted(maps.Keys(n)) {
+			v := g.restoreTree(n[key], key, m, unresolved)
+			n[key] = v
+			// A model can use a token as a field name.
+			if strings.Contains(key, "<") {
+				restored, _ := g.deps.Privacy.Restore(key, m)
+				delete(n, key)
+				n[restored] = v
+			}
 		}
 	case []any:
 		for i, v := range n {
@@ -191,7 +198,12 @@ func (s *streamState) flush(choice int, delta *providers.Delta) {
 			appendTo(&delta.Refusal)
 		case "call":
 			if key.call < 0 {
-				if encoded, err := json.Marshal(providers.FunctionCall{Arguments: rest}); err == nil {
+				var call providers.FunctionCall
+				if raw, ok := delta.Extra["function_call"]; ok {
+					_ = json.Unmarshal(raw, &call) // a null stays empty
+				}
+				call.Arguments += rest
+				if encoded, err := json.Marshal(call); err == nil {
 					if delta.Extra == nil {
 						delta.Extra = providers.Extra{}
 					}

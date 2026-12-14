@@ -372,6 +372,17 @@ func TestPrivacyEndToEnd(t *testing.T) {
 		}
 	})
 
+	t.Run("equal names after masking keep every value", func(t *testing.T) {
+		object := map[string]any{"a": 1, "b": 2, "c": 3}
+		next := map[string]int{}
+		for _, key := range []string{"a", "b", "c"} {
+			rename(object, next, key, "[EMAIL]")
+		}
+		if len(object) != 3 || object["[EMAIL]"] != 1 || object["[EMAIL] 3"] != 3 {
+			t.Errorf("%v", object)
+		}
+	})
+
 	t.Run("restricted goes to the local model", func(t *testing.T) {
 		r := e.post(t, "balanced", "/chat/completions", chat("chat", "card "+card), "")
 		expect(t, r, 200, "kept_local", "restricted")

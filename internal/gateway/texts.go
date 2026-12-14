@@ -68,8 +68,8 @@ type collector struct {
 	// Inner ones come before the ones that hold them.
 	finish []func()
 	path   []segment
-	// part is the type of the content part being read.
-	part string
+	// part and role are of the content part and message being read.
+	part, role string
 }
 
 // vocabulary lists the field names of the API and of JSON schema. Such a name
@@ -209,13 +209,17 @@ func (c *collector) walk(node any, name string, set func(any), remove func()) {
 	switch n := node.(type) {
 	case map[string]any:
 		outer := c.part
+		if c.at("messages", "[]") {
+			c.role, _ = n["role"].(string)
+		}
 		if c.at("messages", "[]", "content", "[]") {
 			c.part, _ = n["type"].(string)
 		}
+		taken := map[string]int{} // next suffix for a name used twice
 		for _, key := range slices.Sorted(maps.Keys(n)) {
 			c.descend(segment{name: key}, n[key], key, func(v any) { n[key] = v }, func() { delete(n, key) })
 			if !vocabulary[key] && key != "" {
-				c.add(key, "", func(renamed string) { rename(n, key, renamed) }, identifierShape.MatchString(key))
+				c.add(key, "", func(renamed string) { rename(n, taken, key, renamed) }, identifierShape.MatchString(key))
 			}
 		}
 		c.part = outer
@@ -232,13 +236,15 @@ func (c *collector) walk(node any, name string, set func(any), remove func()) {
 	}
 }
 
-// rename moves a field, never over another one.
-func rename(object map[string]any, from, to string) {
+// rename moves a field, never over another one. next holds the suffix to try
+// first for a name, so that many equal names stay quick.
+func rename(object map[string]any, next map[string]int, from, to string) {
 	value := object[from]
 	delete(object, from)
 	name := to
-	for i := 2; ; i++ {
-		if _, taken := object[name]; !taken {
+	for i := max(next[to], 2); ; i++ {
+		if _, used := object[name]; !used {
+			next[to] = i
 			break
 		}
 		name = to + " " + strconv.Itoa(i)
@@ -264,6 +270,8 @@ func (c *collector) text(value, name string, set func(any), remove func()) {
 				set(string(encoded))
 			}
 		})
+	case c.at("messages", "[]", "name") && (c.role == "function" || c.role == "tool"):
+		c.add(value, "", replace, identifierShape.MatchString(value))
 	case c.at("messages", "[]", "name"):
 		c.leaves = append(c.leaves, &leaf{text: value, set: func(string) {}, remove: remove})
 	default:

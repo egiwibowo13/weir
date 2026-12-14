@@ -94,7 +94,13 @@ func (g *Gateway) scan(ctx context.Context, ex *exchange) error {
 		return fmt.Errorf("gateway: scan: %w", err)
 	}
 	for i, l := range ex.privacy.collector.leaves {
-		found.Texts[i], found.Nested[i] = l.detections(found.Texts[i]), l.detections(found.Nested[i])
+		texts, nested := found.Texts[i], found.Nested[i]
+		// Dropping a name found by the NER service must not drop what it
+		// covered.
+		if l.identifier {
+			texts = slices.Concat(texts, nested)
+		}
+		found.Texts[i], found.Nested[i] = l.detections(texts), l.detections(nested)
 	}
 	ex.privacy.found = found
 	return nil

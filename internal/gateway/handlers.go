@@ -45,40 +45,50 @@ func newExchange(r *http.Request, model string) *exchange {
 }
 
 func (g *Gateway) chat(w http.ResponseWriter, r *http.Request) {
+	ex := newExchange(r, "")
+	done, ok := g.begin(w, ex)
+	if !ok {
+		return
+	}
+	defer done()
+
 	var req providers.ChatRequest
 	if err := readJSON(w, r, &req); err != nil {
-		g.fail(w, r, err)
+		g.fail(w, ex, err)
 		return
 	}
 	switch {
 	case req.Model == "":
-		g.fail(w, r, invalidRequest("model is required"))
+		g.fail(w, ex, invalidRequest("model is required"))
 		return
 	case len(req.Messages) == 0:
-		g.fail(w, r, invalidRequest("messages is required"))
+		g.fail(w, ex, invalidRequest("messages is required"))
 		return
 	}
-	ex := newExchange(r, req.Model)
-	ex.chat = &req
+	ex.model, ex.chat = req.Model, &req
 	err := g.run(r.Context(), ex)
 	setClass(w, ex)
 	if err != nil {
-		g.fail(w, r, err)
+		g.fail(w, ex, err)
 		return
 	}
 	if ex.chat.Stream {
 		g.streamChat(w, r, ex)
 		return
 	}
+	start := time.Now()
 	res, err := ex.target.Chat(r.Context(), *ex.chat)
+	ex.timed(start)
 	if err != nil {
-		g.fail(w, r, err)
+		g.fail(w, ex, err)
 		return
 	}
+	ex.used(res.Usage)
 	if err := g.restoreResponse(res, ex.privacy.mapping); err != nil {
-		g.fail(w, r, err)
+		g.fail(w, ex, err)
 		return
 	}
+	ex.status = http.StatusOK
 	w.Header().Set(decisionHeader, ex.decision)
 	httpx.JSON(w, http.StatusOK, res)
 }
@@ -91,14 +101,17 @@ func setClass(w http.ResponseWriter, ex *exchange) {
 }
 
 func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchange) {
+	// The time of the model is the whole of its stream.
+	defer ex.timed(time.Now())
 	// Errors up to the first chunk still get a normal status code.
 	stream, err := ex.target.ChatStream(r.Context(), *ex.chat)
 	if err != nil {
-		g.fail(w, r, err)
+		g.fail(w, ex, err)
 		return
 	}
 	defer func() { _ = stream.Close() }() // the response is already decided
 
+	ex.status = http.StatusOK
 	header := w.Header()
 	header.Set(decisionHeader, ex.decision)
 	header.Set("Content-Type", "text/event-stream")
@@ -123,6 +136,7 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 			if rest := restorer.closing(); rest != nil {
 				data, err := json.Marshal(rest)
 				if err != nil {
+					ex.errorCode = "internal_error"
 					g.logFailure(r, err)
 					return
 				}
@@ -134,6 +148,10 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 			return
 		}
 		if err != nil {
+			if ex.abandoned(r.Context(), err) {
+				return
+			}
+			ex.errorCode = codeUpstreamUnavailable
 			g.logFailure(r, err)
 			// SDKs raise an error object. No [DONE], so the cut is visible.
 			if data, encodeErr := json.Marshal(map[string]any{"error": map[string]any{
@@ -144,45 +162,58 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 			}
 			return
 		}
+		ex.used(chunk.Usage)
 		restorer.restore(chunk)
 		data, err := json.Marshal(chunk)
 		if err != nil {
+			ex.errorCode = "internal_error"
 			g.logFailure(r, err)
 			return
 		}
 		if !send(data) {
+			ex.errorCode = codeClientClosed
 			return // the client is gone
 		}
 	}
 }
 
 func (g *Gateway) embeddings(w http.ResponseWriter, r *http.Request) {
+	ex := newExchange(r, "")
+	done, ok := g.begin(w, ex)
+	if !ok {
+		return
+	}
+	defer done()
+
 	var req providers.EmbeddingsRequest
 	if err := readJSON(w, r, &req); err != nil {
-		g.fail(w, r, err)
+		g.fail(w, ex, err)
 		return
 	}
 	switch {
 	case req.Model == "":
-		g.fail(w, r, invalidRequest("model is required"))
+		g.fail(w, ex, invalidRequest("model is required"))
 		return
 	case req.Input.Text == nil && req.Input.Texts == nil && req.Input.Tokens == nil:
-		g.fail(w, r, invalidRequest("input is required"))
+		g.fail(w, ex, invalidRequest("input is required"))
 		return
 	}
-	ex := newExchange(r, req.Model)
-	ex.embeddings = &req
+	ex.model, ex.embeddings = req.Model, &req
 	err := g.run(r.Context(), ex)
 	setClass(w, ex)
 	if err != nil {
-		g.fail(w, r, err)
+		g.fail(w, ex, err)
 		return
 	}
+	start := time.Now()
 	res, err := ex.target.Embeddings(r.Context(), *ex.embeddings)
+	ex.timed(start)
 	if err != nil {
-		g.fail(w, r, err)
+		g.fail(w, ex, err)
 		return
 	}
+	ex.used(res.Usage)
+	ex.status = http.StatusOK
 	w.Header().Set(decisionHeader, ex.decision)
 	httpx.JSON(w, http.StatusOK, res)
 }
@@ -191,7 +222,7 @@ func (g *Gateway) embeddings(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) models(w http.ResponseWriter, r *http.Request) {
 	names, err := g.deps.Catalog.RouteNames(r.Context())
 	if err != nil {
-		g.fail(w, r, err)
+		g.fail(w, newExchange(r, ""), err)
 		return
 	}
 	list := providers.ModelList{Object: "list", Data: []providers.ModelInfo{}}

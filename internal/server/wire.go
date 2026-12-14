@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/weirhq/weir/internal/gateway"
 	"github.com/weirhq/weir/internal/modules/apps"
@@ -32,10 +33,17 @@ type Deps struct {
 	Clock  clock.Clock
 	Logger *slog.Logger
 	NER    config.NER // the zero value leaves the NER service off
+	// RetentionDays of audit events. Zero keeps everything.
+	RetentionDays int
+	Registry      prometheus.Registerer // may be nil
 }
 
 // App is the wired application.
 type App struct {
+	// Audit writes the audit trail until its context ends.
+	Audit func(context.Context)
+	// PrepareAudit creates the audit partitions that are due.
+	PrepareAudit func(context.Context) error
 	// Admin serves the admin API.
 	Admin http.Handler
 	// Settings applies weir.yaml at startup.
@@ -56,7 +64,9 @@ type App struct {
 
 // Wire builds every module.
 func Wire(d Deps) App {
-	auditMod := audit.New(audit.Deps{DB: d.DB, Clock: d.Clock})
+	auditMod := audit.New(audit.Deps{
+		DB: d.DB, Clock: d.Clock, RetentionDays: d.RetentionDays, Logger: d.Logger, Registry: d.Registry,
+	})
 	identityMod := identity.New(identity.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Logger: d.Logger})
 	catalogMod := catalog.New(catalog.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Logger: d.Logger})
 	privacyMod := privacy.New(privacy.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), NER: d.NER, Logger: d.Logger})
@@ -86,13 +96,14 @@ func Wire(d Deps) App {
 		Admin: r, Settings: settingsMod.Service(), Identity: identityMod.Service(), Apps: appsMod.Service(),
 		Health:   catalogMod.Monitor(usageMod.Service()),
 		Policies: policyMod.Listen,
+		Audit:    auditMod.Run, PrepareAudit: auditMod.Maintain,
 		Privacy: func(r chi.Router) {
 			r.Use(appsMod.Service().Authenticate)
 			privacyMod.StandaloneRoutes(r, tokenSecret)
 		},
 		Gateway: gateway.New(gateway.Deps{
 			Apps: appsMod.Service(), Catalog: catalogMod.Service(),
-			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Logger: d.Logger,
+			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Audit: auditMod.Service(), Logger: d.Logger,
 		}),
 	}
 }

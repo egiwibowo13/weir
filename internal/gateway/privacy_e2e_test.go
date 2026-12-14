@@ -17,6 +17,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/weirhq/weir/internal/modules/apps"
+	"github.com/weirhq/weir/internal/modules/audit"
 	"github.com/weirhq/weir/internal/modules/catalog"
 	"github.com/weirhq/weir/internal/modules/policy"
 	"github.com/weirhq/weir/internal/modules/privacy"
@@ -24,6 +25,7 @@ import (
 	"github.com/weirhq/weir/internal/platform/clock"
 	"github.com/weirhq/weir/internal/platform/config"
 	"github.com/weirhq/weir/internal/platform/crypto"
+	"github.com/weirhq/weir/internal/platform/db"
 	"github.com/weirhq/weir/internal/platform/db/dbtest"
 	"github.com/weirhq/weir/internal/platform/httpx"
 )
@@ -93,6 +95,9 @@ type privacyEnv struct {
 	keys         map[string]string // by mode
 	cloud, local *echo
 	logs         *strings.Builder
+	database     *db.DB
+	// flush stops the audit writer once all queued events are stored.
+	flush func()
 }
 
 type reply struct {
@@ -160,6 +165,15 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 		e.keys[mode] = create("/applications/"+app["id"].(string)+"/keys", `{"name":"k","kind":"test"}`)["key"].(string)
 	}
 
+	auditModule := audit.New(audit.Deps{DB: database})
+	auditCtx, stopAudit := context.WithCancel(ctx)
+	audited := make(chan struct{})
+	go func() {
+		defer close(audited)
+		auditModule.Run(auditCtx)
+	}()
+	e.database, e.flush = database, func() { stopAudit(); <-audited }
+	t.Cleanup(e.flush)
 	privacyModule := privacy.New(privacy.Deps{DB: database, Clock: clock.System{}, NER: ner})
 	var policyModule *policy.Module
 	// Publishing needs Redis only to tell other instances.
@@ -174,7 +188,7 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: e.logs}, nil))
-	g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: privacyModule.Service(), Policy: policyModule.Service(), Logger: logger})
+	g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: privacyModule.Service(), Policy: policyModule.Service(), Audit: auditModule.Service(), Logger: logger})
 	r := chi.NewRouter()
 	r.Use(httpx.RequestID, httpx.Log(logger))
 	r.Route("/v1", g.Routes)

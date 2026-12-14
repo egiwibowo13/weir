@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/weirhq/weir/internal/modules/audit"
 	"github.com/weirhq/weir/internal/platform/config"
 	"github.com/weirhq/weir/internal/platform/db"
 	"github.com/weirhq/weir/internal/server"
@@ -40,8 +41,7 @@ func run(args []string, env config.LookupFunc, stdin io.Reader, stdout, stderr i
 	case "admin":
 		return admin(args[1:], env, stdin, stdout, stderr)
 	case "verify-audit":
-		fmt.Fprintf(stderr, "weir %s: not implemented yet\n", args[0])
-		return 1
+		return verifyAudit(args[1:], env, stdout, stderr)
 	default:
 		fmt.Fprintln(stderr, usage)
 		return 2
@@ -123,4 +123,36 @@ func runMigrate(ctx context.Context, action, url string, stdout io.Writer) error
 		fmt.Fprintf(stdout, "%-8s %s\n", state, s.Name)
 	}
 	return nil
+}
+
+// verifyAudit checks the hash chain of the audit trail. It only needs
+// WEIR_DATABASE_URL. It exits with 1 when the chain is broken.
+func verifyAudit(args []string, env config.LookupFunc, stdout, stderr io.Writer) int {
+	if len(args) != 0 {
+		fmt.Fprintln(stderr, "usage: weir verify-audit")
+		return 2
+	}
+	url, _ := env("WEIR_DATABASE_URL")
+	if url == "" {
+		fmt.Fprintln(stderr, "WEIR_DATABASE_URL: is required")
+		return 1
+	}
+	ctx := context.Background()
+	database, err := db.Open(ctx, url)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	defer database.Close()
+	result, err := audit.New(audit.Deps{DB: database}).Service().Verify(ctx)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if !result.OK {
+		fmt.Fprintf(stdout, "Audit chain broken at event %d (%d events verified before it)\n", *result.FirstBadSeq, result.Checked)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Audit chain OK (%d events)\n", result.Checked)
+	return 0
 }

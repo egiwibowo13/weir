@@ -1,6 +1,13 @@
 package audit
 
-type service struct{}
+import "context"
 
-// Write drops the event until the writer of T25 exists.
-func (service) Write(Event) {}
+type service struct {
+	*writer
+	verifier func(context.Context) (VerifyResult, error)
+}
+
+// Verify checks the hash chain.
+func (s service) Verify(ctx context.Context) (VerifyResult, error) {
+	return s.verifier(ctx)
+}

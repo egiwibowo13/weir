@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/modules/catalog"
@@ -27,6 +28,12 @@ type exchange struct {
 	req      *http.Request // for logging
 	declared string        // the X-Weir-Data-Class header
 	privacy  privacyState
+
+	// What the audit event reports about the answer.
+	status    int
+	errorCode string
+	usage     *providers.Usage
+	modelTime time.Duration
 }
 
 var (

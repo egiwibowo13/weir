@@ -62,3 +62,30 @@ func TestAdminCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyAuditCommand(t *testing.T) {
+	database := dbtest.Start(t)
+	url := database.Pool.Config().ConnString()
+	env := func(name string) (string, bool) { return url, name == "WEIR_DATABASE_URL" }
+	if _, err := database.MigrateUp(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	command := func(input string, args ...string) (int, string) {
+		var out, errOut strings.Builder
+		code := run(args, env, strings.NewReader(input), &out, &errOut)
+		return code, out.String() + errOut.String()
+	}
+	// Accounts managed from the command line are audited too.
+	if code, out := command("a-long-sample-password\n", "admin", "create", "--email", "a@example.com", "--name", "A"); code != 0 {
+		t.Fatal(out)
+	}
+	if code, out := command("", "verify-audit"); code != 0 || !strings.Contains(out, "Audit chain OK (1 events)") {
+		t.Errorf("%d %q", code, out)
+	}
+	if _, err := database.Pool.Exec(t.Context(), `update audit_events set action = 'login'`); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := command("", "verify-audit"); code != 1 || !strings.Contains(out, "broken at event 1") {
+		t.Errorf("%d %q", code, out)
+	}
+}

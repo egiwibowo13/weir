@@ -719,7 +719,7 @@ Ikuti `docs/blueprint.md` bagian 4.3. Spesifik:
 6. Transform (tokenize/mask) atau switch route atau block.
 7. Kirim ke provider dengan timeout, retry (hanya untuk error 5xx dan timeout, exponential backoff 200 ms × 2^n), lalu fallback (P1).
 8. Response: detokenize, scan output (P1).
-9. Tulis audit event + usage (async, lewat channel; request tidak menunggu DB kecuali Strict mode untuk audit).
+9. Tulis audit event + usage (async, lewat channel; request tidak menunggu DB. Strict mode menolak di awal jika audit tidak bisa menerima event, lihat T25).
 10. Metrics: `weir_requests_total{decision,data_class,route}`, `weir_overhead_seconds` histogram (waktu Weir tanpa waktu model), `weir_provider_latency_seconds{provider}`, `weir_detector_errors_total`.
 
 ### 8.7 Pemakaian Redis
@@ -985,6 +985,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - Hash chain sesuai bagian 6. Perintah `weir verify-audit` dan endpoint verify.
 - Job pembuatan partisi bulanan (bulan ini + 2 bulan depan) dan penghapusan sesuai `retention_days`. Penghapusan partisi lama dicatat sebagai event admin `audit_retention` berisi seq terakhir yang dihapus, supaya verify tetap bisa dimulai dari titik itu.
 - **Test:** chain valid, ubah satu baris di DB lalu verify menemukan `first_bad_seq`.
+- Catatan implementasi: Strict menolak dengan 503 `audit_unavailable` sebelum provider dipanggil, jika antrean penuh atau batch terakhir gagal ditulis. Tidak menunggu commit, jadi crash bisa menghilangkan event yang masih di antrean. Beberapa instance berbagi satu chain lewat advisory lock. `end_user_hash` = HMAC dari `X-End-User` dengan secret aplikasi. Batas yang diketahui: verify tidak bisa mendeteksi event **terbaru** yang dipotong dari ujung chain, dan orang dengan akses tulis DB bisa menghitung ulang seluruh chain (tidak ada kunci rahasia, sesuai bagian 6). Belum diaudit: API privacy standalone, dan alert untuk fail open Balanced (T27). `POST /events/verify` dibatasi timeout admin 30 detik; untuk chain besar pakai `weir verify-audit`.
 
 **T26 · Rate limiting** (P0, T08, T04b) · modul `usage`
 - Rate limit request per key dan per aplikasi memakai `redis_rate` (GCRA) sesuai 8.7. Limit per token per menit: estimasi token input (panjang karakter / 4) dicek sebelum request, lalu dikoreksi dengan usage aktual setelah response.

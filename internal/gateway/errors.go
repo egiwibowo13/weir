@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -71,11 +70,14 @@ func unavailable() *apierror.Error {
 	return &apierror.Error{Status: http.StatusBadGateway, Code: codeUpstreamUnavailable, Type: typeUpstream, Message: "The model provider is unavailable"}
 }
 
-func (g *Gateway) fail(w http.ResponseWriter, r *http.Request, err error) {
-	if r.Context().Err() != nil && errors.Is(err, context.Canceled) {
+// fail answers a request with an error and notes it for the audit event.
+func (g *Gateway) fail(w http.ResponseWriter, ex *exchange, err error) {
+	r := ex.req
+	if ex.abandoned(r.Context(), err) {
 		return // nobody is waiting for the answer
 	}
 	out := toClient(err)
+	ex.status, ex.errorCode = out.Status, out.Code
 	if out.Status >= http.StatusInternalServerError || out.Status == http.StatusTooManyRequests {
 		g.logFailure(r, err)
 	}

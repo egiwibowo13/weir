@@ -1,37 +1,99 @@
 package audit
 
 import (
+	"context"
+	"log/slog"
+	"time"
+
 	"github.com/go-chi/chi/v5"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/weirhq/weir/internal/platform/clock"
 	"github.com/weirhq/weir/internal/platform/db"
 )
 
+// maintenanceInterval is how often partitions and retention are looked after.
+const maintenanceInterval = time.Hour
+
 // Deps holds everything the module needs.
 type Deps struct {
 	DB    *db.DB
 	Clock clock.Clock
+	// RetentionDays deletes older months. Zero keeps everything.
+	RetentionDays int
+	Logger        *slog.Logger
+	Registry      prometheus.Registerer // may be nil
 }
 
 // Module is the audit module.
 type Module struct {
-	deps Deps
+	deps   Deps
+	logger *slog.Logger
+	writer *writer
+	svc    service
 }
 
-// New builds the module.
+// New builds the module. Events are queued until Run writes them.
 func New(deps Deps) *Module {
-	return &Module{deps: deps}
+	if deps.Logger == nil {
+		deps.Logger = slog.New(slog.DiscardHandler)
+	}
+	if deps.Clock == nil {
+		deps.Clock = clock.System{}
+	}
+	w := newWriter(dbStore{deps.DB}, deps.Clock, deps.Logger, deps.Registry, queueSize)
+	return &Module{deps: deps, logger: deps.Logger, writer: w, svc: service{
+		writer:   w,
+		verifier: func(ctx context.Context) (VerifyResult, error) { return verify(ctx, deps.DB) },
+	}}
 }
 
 // Service returns the module service.
 func (m *Module) Service() Service {
-	return service{}
+	return m.svc
 }
-
-// Routes registers the admin API routes of the module.
-func (m *Module) Routes(r chi.Router) {}
 
 // Writer returns the audit event writer.
 func (m *Module) Writer() Writer {
-	return service{}
+	return m.writer
+}
+
+// Routes registers the admin API routes of the module.
+func (m *Module) Routes(r chi.Router) {
+	r.Post("/events/verify", m.verifyEvents)
+}
+
+// Maintain creates the monthly partitions that are due and applies retention.
+func (m *Module) Maintain(ctx context.Context) error {
+	return maintain(ctx, m.deps.DB, m.deps.Clock.Now(), m.deps.RetentionDays)
+}
+
+// Flush writes what is queued, for a command that does one thing and ends.
+func (m *Module) Flush(ctx context.Context) {
+	ctx, cancel := context.WithCancel(ctx)
+	cancel()
+	m.writer.run(ctx)
+}
+
+// Run writes the events and looks after the partitions until ctx ends. Events
+// still queued then are written before it returns.
+func (m *Module) Run(ctx context.Context) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(maintenanceInterval)
+		defer ticker.Stop()
+		for {
+			if err := m.Maintain(ctx); err != nil && ctx.Err() == nil {
+				m.logger.Error("audit maintenance failed", slog.String("error", err.Error()))
+			}
+			select {
+			case <-ticker.C:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	m.writer.run(ctx)
+	<-done
 }

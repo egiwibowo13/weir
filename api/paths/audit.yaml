@@ -100,7 +100,6 @@
     summary: Verify the hash chain
     tags:
     - audit
-    x-weir-task: T25
     security:
     - session: []
       csrf: []

@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
@@ -18,6 +20,7 @@ import (
 	"github.com/weirhq/weir/internal/modules/reporting"
 	"github.com/weirhq/weir/internal/modules/settings"
 	"github.com/weirhq/weir/internal/modules/usage"
+	"github.com/weirhq/weir/internal/platform/apierror"
 	"github.com/weirhq/weir/internal/platform/cache"
 	"github.com/weirhq/weir/internal/platform/clock"
 	"github.com/weirhq/weir/internal/platform/config"
@@ -73,7 +76,7 @@ func Wire(d Deps) App {
 	policyMod := policy.New(policy.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Privacy: privacyMod.Service(), Logger: d.Logger})
 	settingsMod := settings.New(settings.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Policy: policyMod.Service()})
 	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service(), Projects: settingsMod.Service(), Logger: d.Logger})
-	usageMod := usage.New(usage.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Apps: appsMod.Service()})
+	usageMod := usage.New(usage.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Apps: appsMod.Service(), Logger: d.Logger})
 	reportingMod := reporting.New(reporting.Deps{DB: d.DB, Clock: d.Clock})
 
 	r := chi.NewRouter()
@@ -98,12 +101,12 @@ func Wire(d Deps) App {
 		Policies: policyMod.Listen,
 		Audit:    auditMod.Run, PrepareAudit: auditMod.Maintain,
 		Privacy: func(r chi.Router) {
-			r.Use(appsMod.Service().Authenticate)
+			r.Use(appsMod.Service().Authenticate, rateLimit(usageMod.Limiter()))
 			privacyMod.StandaloneRoutes(r, tokenSecret)
 		},
 		Gateway: gateway.New(gateway.Deps{
 			Apps: appsMod.Service(), Catalog: catalogMod.Service(),
-			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Audit: auditMod.Service(), Logger: d.Logger,
+			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Audit: auditMod.Service(), Limiter: usageMod.Limiter(), Logger: d.Logger,
 		}),
 	}
 }
@@ -113,4 +116,23 @@ func Wire(d Deps) App {
 func tokenSecret(ctx context.Context) ([]byte, bool) {
 	principal, ok := apps.PrincipalFrom(ctx)
 	return principal.TokenSecret, ok
+}
+
+// rateLimit applies the request limits to the standalone privacy API. The chat
+// data plane does this in the gateway, where it is audited.
+func rateLimit(limiter usage.Limiter) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			principal, _ := apps.PrincipalFrom(r.Context())
+			if verdict := limiter.AllowRequest(r.Context(), principal); !verdict.OK {
+				w.Header().Set("Retry-After", strconv.Itoa(max(int(math.Ceil(verdict.RetryAfter.Seconds())), 1)))
+				apierror.WriteOpenAI(w, &apierror.Error{
+					Status: http.StatusTooManyRequests, Code: "rate_limited", Type: "rate_limit_error",
+					Message: "Request rate limit reached. Retry later",
+				})
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }

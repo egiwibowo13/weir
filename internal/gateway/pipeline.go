@@ -34,6 +34,15 @@ type exchange struct {
 	errorCode string
 	usage     *providers.Usage
 	modelTime time.Duration
+
+	// Rate limiting.
+	warnings   []string // beside those of the privacy checks
+	retryAfter int      // seconds, when the request is refused
+	estimated  int
+	sent       bool // a provider was called
+	refused    bool // and would not take the request
+	output     int  // characters the model wrote
+	settle     func(context.Context, int)
 }
 
 var (
@@ -44,11 +53,11 @@ var (
 // step is one stage before the request is forwarded. An error stops the request.
 type step func(context.Context, *exchange) error
 
-// pipeline lists the stages in the order of plan 8.6. The limit is filled in by
-// its task.
+// pipeline lists the stages in the order of plan 8.6. The request limit is
+// checked before them, when the request is not read yet.
 func (g *Gateway) pipeline() []step {
 	return []step{
-		g.limit,     // T26: rate limit and budget
+		g.limit,     // tokens per minute; budget in T39
 		g.resolve,   //
 		g.scan,      //
 		g.decide,    // classify and evaluate policy
@@ -64,8 +73,6 @@ func (g *Gateway) run(ctx context.Context, ex *exchange) error {
 	}
 	return nil
 }
-
-func (g *Gateway) limit(context.Context, *exchange) error { return nil }
 
 func (g *Gateway) resolve(ctx context.Context, ex *exchange) error {
 	target, err := g.deps.Catalog.Resolve(ctx, ex.model)

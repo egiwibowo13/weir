@@ -951,6 +951,14 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - **Selesai jika:** `make bench` berjalan; recall detector terstruktur ≥ 98% di dataset sintetis (target blueprint bagian 10). Hasil disimpan di `docs/benchmarks.md`.
 - Catatan implementasi: `make bench NER_URL=...` menulis `docs/benchmarks.md`; tanpa `NER_URL` laporan hanya dicetak. Data sintetis ditulis bersama detectornya, jadi bukan ukuran akurasi nyata. Temuan yang belum ada task pemiliknya: (1) `ADDRESS` dari NER hampir selalu hanya menutup nama jalan, nomor rumah dan kota tetap terkirim; (2) `PERSON` banyak salah deteksi pada teks Indonesia (kelas naik ke confidential tanpa perlu); (3) timestamp 13 digit dan nomor pesanan yang lolos Luhn terbaca `CREDIT_CARD`, sehingga kelasnya restricted.
 
+**T22b · Akurasi detector Indonesia** (P0, T22, T24) · wajib sebelum T49
+- Masalah (diukur di T22, lihat `docs/benchmarks.md`): `ADDRESS` tertutup penuh 0% (nomor rumah dan kota tetap terkirim); `PERSON` 6,5% tidak tertutup dan precision 20%; 18% kalimat tanpa data menghasilkan temuan; timestamp 13 digit dan nomor pesanan yang lolos Luhn terbaca `CREDIT_CARD`.
+- Detector alamat Indonesia berbasis pola (Jalan/Jl/Gg, nomor, RT/RW, kelurahan, kecamatan, kota, kode pos) yang menutup alamat utuh; digabung dengan hasil NER.
+- Nama: pola konteks (Bapak, Ibu, Pak, Bu, Sdr, "atas nama", "a.n.") dan saring salah deteksi NER. Evaluasi model NER Indonesia; mengganti model atau image `ner` diputuskan dengan pemilik produk dulu.
+- Kartu: syarat prefix penerbit (IIN) dan panjang selain Luhn, atau kata konteks untuk yang di luar prefix; laporkan kartu yang jadi tidak terdeteksi.
+- Perluas dataset `/bench`: huruf kecil, nama di awal kalimat, variasi alamat, daftar nomor telepon, dan kalimat negatif yang tidak dipakai saat menulis detector.
+- **Selesai jika** (usulan, konfirmasi ke pemilik produk sebelum mulai): `ADDRESS` tertutup penuh ≥ 90%; `PERSON` recall ≥ 95% dan precision ≥ 80%; kalimat tanpa data yang memicu temuan ≤ 3%; `CREDIT_CARD` pada kalimat negatif ≤ 5 dari 3000; recall detector terstruktur tetap ≥ 98%.
+
 ### M3 · Policy, audit, governance
 
 **T23 · Policy DSL dan evaluator** (P0, T19) · modul `policy`
@@ -963,6 +971,8 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - Pasang langkah 4 sampai 8 di pipeline. Route switch untuk `kept_local`. Detokenisasi stream.
 - **Perlu diputuskan sebelum task ini:** field tak dikenal (`Extra`, misalnya `metadata`, `prediction`), `user`, deskripsi tool, argumen `tool_calls`, dan input embeddings berupa token ID bisa membawa teks yang tidak ikut di scan.
 - Header `X-Weir-Decision`.
+- Keputusan (pemilik produk): semua teks discan termasuk field tak dikenal, nama field, dan angka; yang dilewati hanya konstanta API. `user` selalu dibuang. Input embeddings berupa token ID: 400 kecuali Monitor. `X-Weir-Data-Class` tak dikenal: 400. Gambar, audio, file: 400 di Strict, diteruskan dengan warning di mode lain.
+- Catatan implementasi: embeddings yang harus pindah route diblokir, karena vektor model lain tidak bisa dicampur. Scan di atas 64 KB antre per slot CPU. Sisa yang diketahui: field numerik API di level atas (`seed` dll.) tidak discan; angka berbentuk eksponen lolos; `arguments` yang bukan JSON valid discan mentah sehingga escape `\u0040` bisa menyembunyikan nilai; token yang ditulis model sebagai `\u003c` di stream tidak di-restore; token tak dikenal pada stream tidak dicatat. Untuk T25/T27: simpan `ex.privacy` (kelas, tipe, jumlah, warnings, matched rules) ke audit dan usage, dan buat alert untuk fail open Balanced (8.4) yang sekarang baru warning di log.
 - **Test:** e2e dengan mock provider yang memastikan provider menerima teks bertoken, client menerima teks asli, request restricted ke provider lokal, block mengembalikan 403 format OpenAI.
 
 **T25 · Audit writer dan hash chain** (P0, T04) · modul `audit`
@@ -1067,8 +1077,8 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 ```
 M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x] T09
 M1  [x] T10 [x] T11 [x] T12 [x] T13 [x] T14
-M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [x] T22
-M3  [x] T23 [ ] T24 [ ] T25 [ ] T26 [ ] T27
+M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [x] T22 [ ] T22b
+M3  [x] T23 [x] T24 [ ] T25 [ ] T26 [ ] T27
 M4  [ ] T28 [ ] T29 [ ] T30 [ ] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
 M5  [ ] T37 [ ] T38 [ ] T39 [ ] T40 [ ] T41 [ ] T42 [ ] T43 [ ] T44 [ ] T45
 M6  [ ] T46 [ ] T47 [ ] T48 [ ] T49
@@ -1088,7 +1098,7 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | W6 | T08, T09, T11, T12 |
 | W7 | T13, T14, T26, T28 (ui) |
 | W8 | T24, T29 (ui), T31 (ui), T32 (ui), T33 (ui), T34 (ui), T35 (ui) |
-| W9 | T27, T37, T38, T39, T41, T42, T43, T44 |
+| W9 | T22b, T27, T37, T38, T39, T41, T42, T43, T44 |
 | W10 | T30 (ui), T36 (ui), T40 |
 | W11 | T45 |
 | W12 | T46 |
@@ -1114,7 +1124,7 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | T12 | T10, T06 | T28 | T09 | T43 | T23, T33 |
 | T13 | T08, T12 | T29 | T07, T28 | T44 | T25, T35 |
 | T14 | T12 | T30 | T27, T28 | T45 | T14, T40 |
-| T15 | T01 | | | T46 | T21, T24, T27, T36, T45 |
+| T15 | T01 | T22b | T22, T24 | T46 | T21, T24, T27, T36, T45 |
 | | | | | T47 | T46 |
 | | | | | T48 | T46 |
 | | | | | T49 | semua |

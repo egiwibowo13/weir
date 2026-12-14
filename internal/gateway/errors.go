@@ -1,9 +1,11 @@
 package gateway
 
 import (
+	"crypto/tls"
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 
@@ -77,8 +79,7 @@ func (g *Gateway) fail(w http.ResponseWriter, ex *exchange, err error) {
 		return // nobody is waiting for the answer
 	}
 	out := toClient(err)
-	// The provider counts nothing for a request it turns away.
-	ex.refused = out.Code == "upstream_rejected" || out.Code == codeRateLimited
+	ex.refused = uncounted(err)
 	ex.status, ex.errorCode = out.Status, out.Code
 	// A caller over its own limit is no failure of Weir.
 	if out.Status >= http.StatusInternalServerError || out.Status == http.StatusTooManyRequests && ex.retryAfter == 0 {
@@ -93,6 +94,25 @@ func (g *Gateway) fail(w http.ResponseWriter, ex *exchange, err error) {
 func (g *Gateway) logFailure(r *http.Request, err error) {
 	g.deps.Logger.WarnContext(r.Context(), "data plane request failed",
 		slog.String("request_id", httpx.RequestIDFrom(r.Context())), slog.String("error", err.Error()))
+}
+
+// uncounted reports a failed provider call that used no tokens: the provider
+// was never reached, or it answered with an error instead of a completion. A
+// timeout or a broken answer stays counted, as the model may have worked.
+func uncounted(err error) bool {
+	var upstream *providers.UpstreamError
+	return errors.As(err, &upstream) || unreached(err)
+}
+
+// unreached reports failures before the request was sent: no address, no
+// connection, or no trusted TLS session.
+func unreached(err error) bool {
+	var opErr *net.OpError
+	var dnsErr *net.DNSError
+	var certErr *tls.CertificateVerificationError
+	var headerErr tls.RecordHeaderError
+	return errors.As(err, &opErr) && opErr.Op == "dial" ||
+		errors.As(err, &dnsErr) || errors.As(err, &certErr) || errors.As(err, &headerErr)
 }
 
 // isTransport reports failures to reach the provider or to read its answer.

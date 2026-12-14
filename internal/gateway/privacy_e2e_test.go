@@ -39,6 +39,13 @@ type echo struct {
 	mu    sync.Mutex
 	body  string
 	usage string // added to answers, when set
+	fail  int    // status to answer with instead, when set
+}
+
+func (e *echo) failWith(status int) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.fail = status
 }
 
 func (e *echo) received() string {
@@ -53,7 +60,13 @@ func (e *echo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	data, _ := io.ReadAll(r.Body)
 	e.mu.Lock()
 	e.body = string(data)
+	fail := e.fail
 	e.mu.Unlock()
+	if fail != 0 {
+		w.WriteHeader(fail)
+		_, _ = io.WriteString(w, `{"error":{"message":"down","type":"server_error"}}`)
+		return
+	}
 	if r.URL.Path == "/embeddings" {
 		_, _ = io.WriteString(w, `{"object":"list","model":"v","data":[{"object":"embedding","index":0,"embedding":[1]}]}`)
 		return

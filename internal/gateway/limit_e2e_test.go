@@ -73,6 +73,14 @@ func TestRateLimits(t *testing.T) {
 	// Tokens: 320 characters are estimated at 80 of the 100 per minute.
 	waitForFreshMinute()
 	long := strings.Repeat("kata kata ", 32)
+	// A provider that fails uses no tokens, so retries do not use up the limit.
+	e.cloud.failWith(500)
+	for i := range 3 {
+		if got := send(one, "monitor", long); got.status != 502 {
+			t.Fatalf("failed request %d: %d %s", i+1, got.status, got.body)
+		}
+	}
+	e.cloud.failWith(0)
 	if got := send(one, "monitor", long); got.status != 200 {
 		t.Fatalf("%d %s", got.status, got.body)
 	}

@@ -65,6 +65,9 @@ type Classifier interface {
 	// the class the caller asks for at least. An error means the classes set
 	// by an admin could not be read, so the request is not classified.
 	Classify(ctx context.Context, result ScanResult, floor DataClass) (Classification, error)
+	// Types lists every detector ID that can be reported, custom ones
+	// included.
+	Types(ctx context.Context) ([]string, error)
 }
 
 // TokenSecretFunc returns the token secret of the application behind a request.

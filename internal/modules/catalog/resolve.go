@@ -138,3 +138,16 @@ func (s *service) RouteNames(ctx context.Context) ([]string, error) {
 	}
 	return names, nil
 }
+
+// Routes implements Service.
+func (s *service) Routes(ctx context.Context) ([]RouteModel, error) {
+	rows, err := dbgen.New(s.deps.DB.Pool).ListRouteModels(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: list route models: %w", err)
+	}
+	out := make([]RouteModel, len(rows))
+	for i, r := range rows {
+		out[i] = RouteModel{Route: r.Name, MaxClass: string(r.MaxClass), ZeroRetention: string(r.ZeroRetention)}
+	}
+	return out, nil
+}

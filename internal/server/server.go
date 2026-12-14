@@ -87,6 +87,7 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer, opts Opti
 	// Both stop before the Redis client and the database close.
 	defer background(ctx, app.Apps.Listen)()
 	defer background(ctx, app.Health)()
+	defer background(ctx, app.Policies)()
 
 	var listenConfig net.ListenConfig
 	dataListener, err := listenConfig.Listen(ctx, "tcp", cfg.Server.DataPlaneAddr)

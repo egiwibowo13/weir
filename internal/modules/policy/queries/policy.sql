@@ -41,3 +41,9 @@ select s.id, s.name, v.id as version_id from policy_sets s
 join policy_versions v on v.id = s.active_version_id
 where v.published_by is null
 for update of s;
+
+-- name: ListActivePolicies :many
+-- The default set first, as the first matching policy wins.
+select s.name, v.version, v.source_yaml from policy_sets s
+join policy_versions v on v.id = s.active_version_id
+order by s.name <> 'default', s.name;

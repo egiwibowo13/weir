@@ -1,0 +1,19 @@
+# Example policy set. Point policies.files in weir.yaml at a copy of this file.
+# Without a matching policy the rules of the privacy mode apply.
+policy_set: default
+policies:
+  - name: block_secrets
+    description: "Never send credentials"
+    when:
+      detection: [SECRET_API_KEY, PRIVATE_KEY, DB_CONNECTION]
+    then:
+      action: block
+      message: "Request contains credentials"
+
+  - name: mask_cards
+    description: "Card numbers never come back"
+    when:
+      detection: [CREDIT_CARD]
+      provider_posture: { zero_retention: [not_set, not_available] }
+    then:
+      action: mask

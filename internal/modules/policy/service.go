@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"gopkg.in/yaml.v3"
 
 	"github.com/weirhq/weir/internal/modules/policy/dbgen"
 	"github.com/weirhq/weir/internal/platform/cache"
@@ -21,14 +20,18 @@ const (
 	publishTimeout = time.Second
 )
 
-type service struct{ deps Deps }
+type service struct {
+	deps  Deps
+	store *store
+}
 
 type source struct{ set, yaml string }
 
 // SyncFiles publishes a new version for each set whose content changed, and
-// deactivates sets that were published from a file that is gone.
-func (s service) SyncFiles(ctx context.Context, files [][]byte) error {
-	sources, err := parseSources(files)
+// deactivates sets that were published from a file that is gone. Nothing is
+// published when a file is not valid.
+func (s *service) SyncFiles(ctx context.Context, files [][]byte) error {
+	sources, err := s.parseSources(ctx, files)
 	if err != nil {
 		return err
 	}
@@ -52,6 +55,7 @@ func (s service) SyncFiles(ctx context.Context, files [][]byte) error {
 	if err != nil {
 		return fmt.Errorf("policy: sync files: %w", err)
 	}
+	s.store.current.Store(nil) // read again on the next request
 	for _, version := range published {
 		// Best effort: instances also reload on a timer (plan 8.7).
 		publishCtx, cancel := context.WithTimeout(ctx, publishTimeout)
@@ -61,32 +65,44 @@ func (s service) SyncFiles(ctx context.Context, files [][]byte) error {
 	return nil
 }
 
-// parseSources reads only the set name. Full validation comes with the DSL
-// (T23). Errors must not quote the file content.
-func parseSources(files [][]byte) ([]source, error) {
+// parseSources validates every file. Errors do not quote their content.
+func (s *service) parseSources(ctx context.Context, files [][]byte) ([]source, error) {
 	var out []source
+	var detectors, routeNames []string
 	seen := map[string]bool{}
 	for i, content := range files {
-		var head struct {
-			PolicySet string `yaml:"policy_set"`
+		doc, problems := parse(content)
+		if len(problems) == 0 {
+			var err error
+			// The other modules are asked only for what a file refers to.
+			for _, r := range doc.Policies {
+				if r.When.Detection != nil && detectors == nil {
+					if detectors, err = s.deps.Privacy.Types(ctx); err != nil {
+						return nil, fmt.Errorf("policy: list detectors: %w", err)
+					}
+				}
+				if r.Then.Action == ActionRoute && routeNames == nil {
+					if routeNames, err = s.deps.Catalog.RouteNames(ctx); err != nil {
+						return nil, fmt.Errorf("policy: list routes: %w", err)
+					}
+				}
+			}
+			problems = check(doc, detectors, routeNames)
 		}
-		if err := yaml.Unmarshal(content, &head); err != nil {
-			return nil, fmt.Errorf("policy: file %d is not valid YAML", i+1)
+		if len(problems) > 0 {
+			return nil, fmt.Errorf("policy: file %d: %w", i+1, &ValidationError{problems})
 		}
-		if head.PolicySet == "" {
-			head.PolicySet = defaultSet
-		}
-		if seen[head.PolicySet] {
+		if seen[doc.PolicySet] {
 			return nil, fmt.Errorf("policy: file %d repeats a policy_set of an earlier file", i+1)
 		}
-		seen[head.PolicySet] = true
-		out = append(out, source{set: head.PolicySet, yaml: string(content)})
+		seen[doc.PolicySet] = true
+		out = append(out, source{set: doc.PolicySet, yaml: string(content)})
 	}
 	return out, nil
 }
 
 // publish returns the new version number, or 0 when nothing changed.
-func (s service) publish(ctx context.Context, q *dbgen.Queries, src source) (int, error) {
+func (s *service) publish(ctx context.Context, q *dbgen.Queries, src source) (int, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return 0, fmt.Errorf("new id: %w", err)

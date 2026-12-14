@@ -155,6 +155,39 @@ func (q *Queries) GetPolicyVersion(ctx context.Context, id uuid.UUID) (PolicyVer
 	return i, err
 }
 
+const listActivePolicies = `-- name: ListActivePolicies :many
+select s.name, v.version, v.source_yaml from policy_sets s
+join policy_versions v on v.id = s.active_version_id
+order by s.name <> 'default', s.name
+`
+
+type ListActivePoliciesRow struct {
+	Name       string
+	Version    int32
+	SourceYaml string
+}
+
+// The default set first, as the first matching policy wins.
+func (q *Queries) ListActivePolicies(ctx context.Context) ([]ListActivePoliciesRow, error) {
+	rows, err := q.db.Query(ctx, listActivePolicies)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActivePoliciesRow
+	for rows.Next() {
+		var i ListActivePoliciesRow
+		if err := rows.Scan(&i.Name, &i.Version, &i.SourceYaml); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFilePublishedSets = `-- name: ListFilePublishedSets :many
 select s.id, s.name, v.id as version_id from policy_sets s
 join policy_versions v on v.id = s.active_version_id

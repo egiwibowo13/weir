@@ -4,6 +4,8 @@ package privacy
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 
 	"github.com/weirhq/weir/internal/modules/privacy/detectors"
 )
@@ -65,10 +67,32 @@ type Classifier interface {
 	Classify(ctx context.Context, result ScanResult, floor DataClass) (Classification, error)
 }
 
+// Mapping holds, for one request, the original value of every token. It stays
+// in memory and is not safe for concurrent use.
+type Mapping map[string]string // "<<EMAIL_2c91a0f3>>" to the value
+
+// String keeps the values out of anything that prints a Mapping.
+func (m Mapping) String() string { return fmt.Sprintf("privacy.Mapping(%d tokens)", len(m)) }
+
+// LogValue does the same for slog.
+func (m Mapping) LogValue() slog.Value { return slog.StringValue(m.String()) }
+
+// Tokenizer swaps detected values for tokens and back.
+type Tokenizer interface {
+	// Tokenize replaces the spans of text with tokens made with secret, and
+	// adds them to m, which must not be nil. Use one m for all texts of a
+	// request.
+	Tokenize(text string, spans []Span, secret []byte, m Mapping) string
+	// Restore puts the values back. Tokens that m does not hold are left as
+	// they are and returned.
+	Restore(text string, m Mapping) (string, []string)
+}
+
 // Service is the only surface other modules may use.
 type Service interface {
 	Engine
 	Classifier
+	Tokenizer
 }
 
 var errDetectorPanic = errors.New("privacy: detector panicked")

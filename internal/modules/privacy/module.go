@@ -35,7 +35,7 @@ func New(deps Deps) *Module {
 		active = append(active, detectors.NewNER(deps.NER.URL, timeout))
 	}
 	classes := &classifier{store: dbStore{deps.DB}, clock: deps.Clock}
-	return &Module{deps: deps, svc: service{NewEngine(active, defaultTimeout), classes}}
+	return &Module{deps: deps, svc: service{Engine: NewEngine(active, defaultTimeout), classifier: classes}}
 }
 
 // builtin lists the detectors that ship with Weir.

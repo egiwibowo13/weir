@@ -642,7 +642,7 @@ Setiap detector mengembalikan `[]Span{Type, Start, End, Score}` (offset byte UTF
 |---|---|---|---|
 | `EMAIL` | global | regex RFC 5322 sederhana | confidential |
 | `PHONE` | global | regex internasional + normalisasi E.164, termasuk format Indonesia `08xx`, `+62`, `62` | confidential |
-| `CREDIT_CARD` | global | regex 13 sampai 19 digit + Luhn | restricted |
+| `CREDIT_CARD` | global | 13 sampai 19 digit + Luhn, dengan prefix dan panjang penerbit (IIN), atau kata kartu di dekatnya | restricted |
 | `IBAN` | global | regex + mod 97 | confidential |
 | `IP_ADDRESS` | global | IPv4/IPv6 parse | internal |
 | `URL_WITH_TOKEN` | global | URL yang query paramnya bernama token, key, sig, secret | confidential |
@@ -654,7 +654,7 @@ Setiap detector mengembalikan `[]Span{Type, Start, End, Score}` (offset byte UTF
 | `ID_PLATE` | indonesia | pola plat nomor (contoh `B 1234 XYZ`) | internal |
 | `SECRET_*` | secrets | pola provider (AWS, GitHub, OpenAI, Anthropic, Slack, Stripe, Google), `PRIVATE_KEY` (PEM), `JWT`, `DB_CONNECTION` (URI dengan password), entropi tinggi + kata kunci | confidential |
 | `HEALTH_TERMS` | global | dictionary EN + ID di `detectors/packs/health_terms_*.txt` | restricted |
-| `PERSON`, `ORG`, `ADDRESS` | ner | container NER, ambang skor 0.6 | confidential (`ORG` internal) |
+| `PERSON`, `ORG`, `ADDRESS` | ner, indonesia | container NER; `PERSON` dan `ADDRESS` juga dari pola (pack indonesia) | confidential (`ORG` internal) |
 | `CUSTOM_*` | custom | regex RE2 atau daftar kata | sesuai input |
 
 Regex memakai paket `regexp` (RE2) supaya aman dari ReDoS. Pattern custom divalidasi saat disimpan.
@@ -958,6 +958,11 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - Kartu: syarat prefix penerbit (IIN) dan panjang selain Luhn, atau kata konteks untuk yang di luar prefix; laporkan kartu yang jadi tidak terdeteksi.
 - Perluas dataset `/bench`: huruf kecil, nama di awal kalimat, variasi alamat, daftar nomor telepon, dan kalimat negatif yang tidak dipakai saat menulis detector.
 - **Selesai jika** (usulan, konfirmasi ke pemilik produk sebelum mulai): `ADDRESS` tertutup penuh ≥ 90%; `PERSON` recall ≥ 95% dan precision ≥ 80%; kalimat tanpa data yang memicu temuan ≤ 3%; `CREDIT_CARD` pada kalimat negatif ≤ 5 dari 3000; recall detector terstruktur tetap ≥ 98%.
+- Catatan implementasi: pola nama (pack indonesia, plus daftar nama umum) dan pola alamat ditambahkan, hasil NER hanya dipangkas, kartu butuh prefix penerbit atau kata kartu. Dua target **tidak tercapai** di set tertahan: precision `PERSON` 61,2% (target 80%) dan kalimat tanpa data yang memicu temuan 7,8% (target 3%). Diterima karena pilihan lain membuang nama asli atau melewati batas waktu NER. Model NER Indonesia dicoba dan tidak dipakai. Rincian dan ide lanjutan di `docs/detector-accuracy.md`, dikerjakan di T22c.
+
+**T22c · Precision nama dan salah picu** (P1, T22b)
+- Turunkan salah deteksi nama tanpa menurunkan recall dan tanpa melewati `privacy.ner.timeout_ms`. Lihat `docs/detector-accuracy.md`. Mengganti model atau image `ner` diputuskan dengan pemilik produk dulu.
+- **Selesai jika:** `PERSON` precision ≥ 80%, kalimat tanpa data yang memicu temuan ≤ 3%, dan nama di luar daftar tetap ditemukan ≥ 98%.
 
 ### M3 · Policy, audit, governance
 
@@ -1077,7 +1082,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 ```
 M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x] T09
 M1  [x] T10 [x] T11 [x] T12 [x] T13 [x] T14
-M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [x] T22 [ ] T22b
+M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [x] T22 [ ] T22b [ ] T22c
 M3  [x] T23 [x] T24 [ ] T25 [ ] T26 [ ] T27
 M4  [ ] T28 [ ] T29 [ ] T30 [ ] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
 M5  [ ] T37 [ ] T38 [ ] T39 [ ] T40 [ ] T41 [ ] T42 [ ] T43 [ ] T44 [ ] T45
@@ -1099,7 +1104,7 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | W7 | T13, T14, T26, T28 (ui) |
 | W8 | T24, T29 (ui), T31 (ui), T32 (ui), T33 (ui), T34 (ui), T35 (ui) |
 | W9 | T22b, T27, T37, T38, T39, T41, T42, T43, T44 |
-| W10 | T30 (ui), T36 (ui), T40 |
+| W10 | T22c, T30 (ui), T36 (ui), T40 |
 | W11 | T45 |
 | W12 | T46 |
 | W13 | T47, T48 |
@@ -1128,6 +1133,7 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | | | | | T47 | T46 |
 | | | | | T48 | T46 |
 | | | | | T49 | semua |
+| T22c | T22b | | | | |
 
 **Jangan dijalankan bersamaan** (menyentuh file yang sama):
 - T13 dan T26 (keduanya middleware gateway)

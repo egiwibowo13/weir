@@ -22,9 +22,6 @@ const (
 	negatives = 3000
 )
 
-// needsNER marks the types only the NER service finds.
-func needsNER(name string) bool { return name == "PERSON" || name == "ADDRESS" }
-
 func main() {
 	nerURL := flag.String("ner", "", "base URL of the NER service; without it names and addresses are not measured")
 	out := flag.String("out", "", "file for the report; empty writes to standard output")
@@ -40,12 +37,73 @@ func run(ctx context.Context, nerURL, path string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	text := report(results, nerURL != "")
+	held, err := measureHeldOut(ctx, nerURL)
+	if err != nil {
+		return err
+	}
+	unknown, err := scanSet(ctx, nerURL, unknownNames())
+	if err != nil {
+		return err
+	}
+	without := unknown
+	if nerURL != "" {
+		if without, err = scanSet(ctx, "", unknownNames()); err != nil {
+			return err
+		}
+	}
+	text := report(results, nerURL != "") + heldOutReport(held, unknown, without)
 	if path == "" {
 		_, err = io.WriteString(stdout, text)
 		return err
 	}
 	return os.WriteFile(path, []byte(text), 0o644)
+}
+
+// measureHeldOut scans the set the detectors were not tuned on.
+func measureHeldOut(ctx context.Context, nerURL string) (results, error) {
+	return scanSet(ctx, nerURL, heldOut())
+}
+
+func scanSet(ctx context.Context, nerURL string, samples []sample) (results, error) {
+	engine, err := privacy.NewEngine(privacy.Options{NERURL: nerURL, NERTimeout: 10 * time.Second})
+	if err != nil {
+		return results{}, err
+	}
+	return evaluate(ctx, engine, samples)
+}
+
+func heldOutReport(r, unknown, without results) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, `
+## Held out set
+
+Names and addresses in other sentences, with other names and streets, written before the detectors were
+tuned: %d per type and %d sentences with nothing to find. It was written by the same hand, so it is a
+weaker test than real data. Its misses were not used to change a detector.
+
+| Detector | Values | Recall | Partly | Hidden | Detections | Precision | Over nothing |
+|---|---:|---:|---:|---:|---:|---:|---:|
+`, heldOutPerType, heldOutNegatives)
+	for _, k := range heldKinds {
+		b.WriteString(row(k.name, r.of(k.name)))
+	}
+	fmt.Fprintf(&b, "\n%s of the sentences with nothing to find had a detection (%d of %d).\n", percent(r.alarmed, r.negatives), r.alarmed, r.negatives)
+	s, alone := unknown.of("PERSON"), without.of("PERSON")
+	fmt.Fprintf(&b, `
+All names of the set above are in the name list of the detectors. Of %d names that are not in it, %s were
+found, and %s without the NER service.
+`, s.values, percent(s.found, s.values), percent(alone.found, alone.values))
+	person := r.of("PERSON")
+	precision := float64(person.confirmed) / float64(max(person.reported, 1))
+	alarms := float64(r.alarmed) / float64(max(r.negatives, 1))
+	if precision < 0.8 || alarms > 0.03 {
+		b.WriteString("\n**Targets of plan T22b not met on this set:** precision of names at least 80%, and at most 3% of the\nsentences with nothing to find with a detection. Detectors prefer a false find over a missed value.\n")
+	}
+	return b.String()
+}
+
+func row(name string, s *score) string {
+	return fmt.Sprintf("| `%s` | %d | %s | %s | %s | %d | %s | %d |\n", name, s.values, percent(s.found, s.values), percent(s.partly, s.values), percent(s.hidden, s.values), s.reported, percent(s.confirmed, s.reported), s.stray)
 }
 
 // measure builds the data set and scans it.
@@ -57,11 +115,9 @@ func measure(ctx context.Context, nerURL string) (results, error) {
 	g := newGenerator(seed)
 	var samples []sample
 	for _, k := range kinds {
-		made := g.positives(k, perType) // always made, so the numbers do not shift
-		if nerURL != "" || !needsNER(k.name) {
-			samples = append(samples, made...)
-		}
+		samples = append(samples, g.positives(k, perType)...)
 	}
+	samples = append(samples, g.phoneLists(perType)...)
 	for range negatives {
 		samples = append(samples, sample{text: g.negative()})
 	}
@@ -85,7 +141,7 @@ The data is synthetic and was written together with the detectors, so these numb
 detectors handle the expected formats. They are not a measure of accuracy on real traffic.
 
 `)
-	fmt.Fprintf(&b, "Data set: seed %d, %d sentences per type with one value each, %d sentences with nothing to find.\n\n", seed, perType, negatives)
+	fmt.Fprintf(&b, "Data set: seed %d, %d sentences per type with one value each, %d lists of three phone numbers and\n%d sentences with nothing to find. The detectors were tuned on it, those sentences included, so its\nnumbers are a ceiling.\n\n", seed, perType, perType, negatives)
 	b.WriteString(`* **Recall:** values fully covered by a detection of their own type.
 * **Partly:** values of which only a part is covered by their own type. The rest is sent on unless another
   detection hides it.
@@ -98,12 +154,7 @@ detectors handle the expected formats. They are not a measure of accuracy on rea
 |---|---:|---:|---:|---:|---:|---:|---:|
 `)
 	for _, k := range kinds {
-		if needsNER(k.name) && !ner {
-			fmt.Fprintf(&b, "| `%s` | not measured | | | | | | |\n", k.name)
-			continue
-		}
-		s := r.of(k.name)
-		fmt.Fprintf(&b, "| `%s` | %d | %s | %s | %s | %d | %s | %d |\n", k.name, s.values, percent(s.found, s.values), percent(s.partly, s.values), percent(s.hidden, s.values), s.reported, percent(s.confirmed, s.reported), s.stray)
+		b.WriteString(row(k.name, r.of(k.name)))
 	}
 	fmt.Fprintf(&b, "\n## False alarms\n\n%s of the sentences with nothing to find had a detection (%d of %d).\n", percent(r.alarmed, r.negatives), r.alarmed, r.negatives)
 	if len(r.alarms) > 0 {
@@ -117,15 +168,26 @@ detectors handle the expected formats. They are not a measure of accuracy on rea
 
 * Numbers that are only recognized next to a word, written without it: KK, BPJS, bank accounts, and NPWP without dots.
 * Health terms and custom detectors, which are word lists.
+* Addresses without a street word, and places written in lower case other than large cities.
 * ORG: it has no values here, so it only shows up under false alarms.
 * Other formats. API keys are AWS AKIA, GitHub, OpenAI, Anthropic and Slack only. Cards are 16 digit Visa and
   Mastercard. IBANs are from Germany and Britain. Mobile numbers have 11 digits after the leading 0.
 
+
+Hidden counts a value only when every character of it is covered. In the lists of phone numbers a number can be
+covered by two detections with the space between them left open: no digit of it is left.
+
+## Cards no longer found
+
+A number is a card when it passes Luhn and has the first digits and length of Visa, Mastercard, American
+Express, Diners Club, JCB, Discover, UnionPay, Maestro or Mir, or when a word for a card is near it. Other
+numbers that pass Luhn, such as some store and fuel cards, are not found without such a word.
+
 `)
 	if ner {
-		b.WriteString("Names and addresses come from the NER service (spaCy `xx_ent_wiki_sm`), which is weak on Indonesian text.\n")
+		b.WriteString("Names and addresses come from patterns, a list of common names and the NER service (spaCy `xx_ent_wiki_sm`).\n")
 	} else {
-		b.WriteString("Names and addresses need the NER service: `make bench NER_URL=http://localhost:8000`.\n")
+		b.WriteString("Measured without the NER service: names and addresses come from patterns and a list of common names.\nRun `make bench NER_URL=http://localhost:8000` for the full result.\n")
 	}
 	return b.String()
 }

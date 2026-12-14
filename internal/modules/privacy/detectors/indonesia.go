@@ -36,6 +36,8 @@ func Indonesia() []Detector {
 		detector{"ID_BPJS", PackIndonesia, findBPJS},
 		detector{"ID_BANK_ACCOUNT", PackIndonesia, findBankAccounts},
 		detector{"ID_PLATE", PackIndonesia, findPlates},
+		detector{"PERSON", PackIndonesia, findPeople},
+		detector{"ADDRESS", PackIndonesia, findAddresses},
 	}
 }
 

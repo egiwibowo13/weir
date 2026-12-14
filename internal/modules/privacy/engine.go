@@ -165,7 +165,12 @@ func merge(spans []Span, text string) (kept, nested []Span) {
 				keep(piece)
 			}
 		}
-		if s.Type != winner.Type {
+		// A name, organization or place inside another value is part of it,
+		// such as the name in an email or a street named after a person. A
+		// person written after an address is not.
+		partOf := within && detectors.FreeText(s.Type) &&
+			(winner.Type != "ADDRESS" || !detectors.NameAfterAddress(text[winner.Start:s.Start], text[s.Start:s.End]))
+		if s.Type != winner.Type && !partOf {
 			nested = append(nested, s)
 		}
 	}

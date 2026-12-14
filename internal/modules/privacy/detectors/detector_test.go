@@ -131,6 +131,53 @@ var tables = map[string]table{
 			"token=abc tanpa url", "https://x.id/#bagian-2", "cari ?key=1 di dokumen", "https://x.id/?q=token",
 		},
 	},
+	"PERSON": {
+		found: []hit{
+			{"Klaim atas nama Teguh Wibisono disetujui.", "Teguh Wibisono"},
+			{"surat a.n. kartika permata", "kartika permata"},
+			{"Nama: Zulaikha Qotrunnada", "Zulaikha Qotrunnada"},
+			{"nama saya galih, mau tanya", "galih"},
+			{"Pak Darmawan minta dihubungi.", "Darmawan"},
+			{"kami sudah telepon Ibu Ratna Sari kemarin", "Ratna Sari"},
+			{"Nasabah Indah Nasution mengajukan keluhan.", "Indah Nasution"},
+			{"Saya bicara dengan Dewi Lestari kemarin.", "Dewi Lestari"},
+			{"budi santoso belum membalas", "budi santoso"},
+			{"Dear Michael Tan, your request", "Michael Tan"},
+			{"Penerima manfaat: Anak Agung Rai", "Anak Agung Rai"},
+		},
+		none: []string{
+			"Terima kasih atas bantuannya.", "Nama pengguna atau kata sandi salah.", "Bagaimana cara reset akun saya?",
+			"Surat Perjanjian Kerja Sama", "Kantor Pusat Jakarta tutup.", "Mohon cek status pengajuan saya.",
+			"Bapak dan ibu sekalian, selamat datang.", "Quarterly Report Summary", "Pasien sedang menunggu di ruang dua.",
+			"Kartu BPJS saya tidak aktif.", "atas nama perusahaan kami", "nama domain sudah aktif",
+		},
+	},
+	"ADDRESS": {
+		found: []hit{
+			{"tinggal di Jalan Melati No. 12, Bandung.", "Jalan Melati No. 12, Bandung"},
+			{"Jl. Gatot Subroto No.45, Jakarta Selatan ya", "Jl. Gatot Subroto No.45, Jakarta Selatan"},
+			{"kirim ke jl kenanga no 7", "jl kenanga no 7"},
+			{"Jl Merdeka No. 3 RT 02/RW 05, Kel. Sukamaju, Depok", "Jl Merdeka No. 3 RT 02/RW 05, Kel. Sukamaju, Depok"},
+			{"Jln. Pemuda nomor 8, Kecamatan Rungkut, Kota Surabaya 60293 ya", "Jln. Pemuda nomor 8, Kecamatan Rungkut, Kota Surabaya 60293"},
+			{"Gg. Mawar III No. 7B, Antapani, Bandung", "Gg. Mawar III No. 7B, Antapani, Bandung"},
+			{"Perumahan Griya Asri Blok C2 No. 5, Bekasi", "Perumahan Griya Asri Blok C2 No. 5, Bekasi"},
+			{"Komplek Permata Blok A-10", "Komplek Permata Blok A-10"},
+			{"Jalan Raya Bogor KM 30 No. 2, Depok 16451.", "Jalan Raya Bogor KM 30 No. 2, Depok 16451"},
+			{"alamat: Jl. H. Agus Salim No. 21/A", "Jl. H. Agus Salim No. 21/A"},
+			{"Jalan Diponegoro RT 1 RW 2", "Jalan Diponegoro RT 1 RW 2"},
+			{"di Jalan Melati 12, Bandung ya", "Jalan Melati 12, Bandung"},
+			{"Jl. Sudirman Kav. 52-53, Jakarta", "Jl. Sudirman Kav. 52-53, Jakarta"},
+			{"Jl. Melati No. 12 Bandung 40123", "Jl. Melati No. 12 Bandung 40123"},
+			{"jl melati no 3, depok", "jl melati no 3, depok"},
+		},
+		none: []string{
+			"Jalan tol menuju bandara ditutup.", "jalan keluar dari masalah ini", "Kami jalan bareng nomor satu di pasar.",
+			"gang motor meresahkan warga", "Perumahan subsidi makin diminati.", "No. 12 ada di lantai dua",
+			"Kota Bandung sangat sejuk.", "RT 02 mengadakan rapat", "kompleks sekali masalahnya",
+			"Jl. tidak bisa dilewati hari ini", "Blok C2 sudah penuh", "gangguan nomor 5 di server",
+			"jalankan perintah no 1", "Jalan sehat 5 km",
+		},
+	},
 }
 
 func allDetectors() []Detector {
@@ -147,7 +194,7 @@ func TestDetectors(t *testing.T) {
 			table := tables[d.ID()]
 			wantPack := PackGlobal
 			switch {
-			case strings.HasPrefix(d.ID(), "ID_"):
+			case strings.HasPrefix(d.ID(), "ID_") || d.ID() == "PERSON" || d.ID() == "ADDRESS":
 				wantPack = PackIndonesia
 			case slices.ContainsFunc(Secrets(), func(s Detector) bool { return s.ID() == d.ID() }):
 				wantPack = PackSecrets

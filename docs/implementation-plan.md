@@ -938,6 +938,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - Sesuai 8.5. Masker: ganti dengan `[TYPE]`.
 - Restore streaming: tipe `StreamRestorer` dengan `Write(chunk) string` dan `Flush() string`.
 - **Test:** determinisme, konsistensi multi turn, bentrok token, restore toleran, token terpotong di 2 sampai 5 chunk, property test (`testing/quick`) bahwa `Restore(Tokenize(x)) == x`.
+- Catatan implementasi: API ada di root package privacy: `Service.Tokenize/Restore`, `NewTokenizer()`, `Mask`, `NewStreamRestorer(mapping)` (`Write`, `Flush`, `Unresolved`). Ejaan berbeda dari satu nilai (mis. `0812...` dan `+62 812...`) mendapat token sama dan di-restore ke ejaan yang pertama terlihat. Token custom detector butuh `detector_id` berformat `^CUSTOM_[A-Z0-9_]+$`; T39 wajib memvalidasinya. Untuk T24: pakai satu `Mapping` per request untuk semua pesan, `secret` wajib secret aplikasi yang sudah didekripsi (kosong tidak ditolak), dan restore argumen tool call pada string hasil decode JSON atau escape nilainya, karena `Restore` menyisipkan nilai mentah dan token yang ditulis model sebagai `\u003c` tidak cocok.
 
 **T21 · Privacy API standalone dan `pkg/privacy`** (P0, T19, T20)
 - Endpoint 7.2, mode `weir serve --mode=privacy` (tanpa data plane chat).
@@ -1063,7 +1064,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 ```
 M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x] T09
 M1  [x] T10 [x] T11 [x] T12 [x] T13 [x] T14
-M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [ ] T20 [ ] T21 [ ] T22
+M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [ ] T21 [ ] T22
 M3  [ ] T23 [ ] T24 [ ] T25 [ ] T26 [ ] T27
 M4  [ ] T28 [ ] T29 [ ] T30 [ ] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
 M5  [ ] T37 [ ] T38 [ ] T39 [ ] T40 [ ] T41 [ ] T42 [ ] T43 [ ] T44 [ ] T45

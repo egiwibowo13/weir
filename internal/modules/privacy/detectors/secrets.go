@@ -36,18 +36,28 @@ func Secrets() []Detector {
 type keyFormat struct {
 	literals []string // one of them is in every key of the format
 	pattern  *regexp.Regexp
+	noDigit  bool // the format is distinct enough to hold letters only
 }
 
 // providerKey matches a key that does not continue a word. The boundary is part
 // of the pattern, so that "risk-" cannot take the "sk-" of a key after it. That
 // makes the pattern slow to search for, hence the literals.
 func providerKey(format string, literals ...string) keyFormat {
-	return keyFormat{literals, regexp.MustCompile(`(?:^|[^A-Za-z0-9])(` + format + `)`)}
+	return keyFormat{literals: literals, pattern: regexp.MustCompile(`(?:^|[^A-Za-z0-9])(` + format + `)`)}
+}
+
+// awsAccessKey is the long lived AWS key id, of which some hold no digit. No
+// word starts with AKIA, unlike ASIA.
+func awsAccessKey() keyFormat {
+	key := providerKey(`AKIA[0-9A-Z]{16}`, "AKIA")
+	key.noDigit = true
+	return key
 }
 
 // providerKeys are the key formats of well known services.
 var providerKeys = []keyFormat{
-	providerKey(`(?:AKIA|ASIA)[0-9A-Z]{16}`, "AKIA", "ASIA"),                       // AWS
+	awsAccessKey(),
+	providerKey(`ASIA[0-9A-Z]{16}`, "ASIA"),                                        // AWS, temporary
 	providerKey(`gh[pousr]_[A-Za-z0-9]{36,255}`, "gh"),                             // GitHub
 	providerKey(`github_pat_[A-Za-z0-9_]{22,255}`, "github_pat_"),                  // GitHub
 	providerKey(`sk-[A-Za-z0-9_\-]{20,}`, "sk-"),                                   // OpenAI and Anthropic
@@ -221,7 +231,7 @@ func findAPIKeys(text string) []match {
 		var found []match
 		for _, m := range key.pattern.FindAllStringSubmatchIndex(text, -1) {
 			// A digit tells a key from a long hyphenated name.
-			if !wordAfter(text, m[3]) && strings.ContainsFunc(text[m[2]:m[3]], unicode.IsDigit) {
+			if !wordAfter(text, m[3]) && (key.noDigit || strings.ContainsFunc(text[m[2]:m[3]], unicode.IsDigit)) {
 				found = append(found, match{m[2], m[3], scoreSecret})
 			}
 		}

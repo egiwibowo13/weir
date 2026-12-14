@@ -12,18 +12,19 @@ Data set: seed 20261214, 600 sentences per type with one value each, 3000 senten
   detection hides it.
 * **Hidden:** values fully covered by detections of any type, so tokenizing or masking removes them.
 * **Precision:** detections of a type that lie over a value of that type. It depends on the mix of this data set.
-* **Over nothing:** detections that lie over no value of any type. The other imprecise ones read a part of
-  another sensitive value, such as the user and host of a database URI as an email.
+* **Over nothing:** detections that lie over no value of any type. The other imprecise ones lie over another
+  sensitive value or a part of it, such as the user and host of a database URI read as an email.
 
 | Detector | Values | Recall | Partly | Hidden | Detections | Precision | Over nothing |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `EMAIL` | 600 | 100.0% | 0.0% | 100.0% | 1200 | 50.0% | 0 |
-| `PHONE` | 600 | 100.0% | 0.0% | 100.0% | 623 | 96.3% | 0 |
-| `CREDIT_CARD` | 600 | 100.0% | 0.0% | 100.0% | 856 | 70.1% | 43 |
+| `PHONE` | 600 | 100.0% | 0.0% | 100.0% | 621 | 96.6% | 0 |
+| `CREDIT_CARD` | 600 | 100.0% | 0.0% | 100.0% | 901 | 66.6% | 51 |
 | `IBAN` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
-| `IP_ADDRESS` | 600 | 100.0% | 0.0% | 100.0% | 605 | 99.2% | 0 |
+| `IP_ADDRESS` | 600 | 100.0% | 0.0% | 100.0% | 603 | 99.5% | 0 |
 | `URL_WITH_TOKEN` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
-| `SECRET_API_KEY` | 600 | 100.0% | 0.0% | 100.0% | 1092 | 54.9% | 0 |
+| `SECRET_API_KEY` | 600 | 100.0% | 0.0% | 100.0% | 1093 | 54.9% | 0 |
+| `PRIVATE_KEY` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `JWT` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `DB_CONNECTION` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `ID_NIK` | 600 | 100.0% | 0.0% | 100.0% | 1278 | 46.9% | 0 |
@@ -32,23 +33,26 @@ Data set: seed 20261214, 600 sentences per type with one value each, 3000 senten
 | `ID_BPJS` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `ID_BANK_ACCOUNT` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `ID_PLATE` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
-| `PERSON` | 600 | 87.8% | 0.3% | 93.5% | 2616 | 20.2% | 1614 |
-| `ADDRESS` | 600 | 0.0% | 94.8% | 0.0% | 2464 | 36.4% | 1043 |
+| `PERSON` | 600 | 88.2% | 0.8% | 94.0% | 2847 | 18.8% | 1715 |
+| `ADDRESS` | 600 | 0.0% | 94.3% | 0.0% | 2620 | 34.6% | 1165 |
 
 ## False alarms
 
-18.6% of the sentences with nothing to find had a detection (558 of 3000).
+17.9% of the sentences with nothing to find had a detection (536 of 3000).
 
 | Detector | Sentences |
 |---|---:|
-| `ADDRESS` | 182 |
-| `CREDIT_CARD` | 43 |
-| `ORG` | 43 |
-| `PERSON` | 293 |
+| `ADDRESS` | 172 |
+| `CREDIT_CARD` | 51 |
+| `ORG` | 39 |
+| `PERSON` | 279 |
 
 ## Not in the data set
 
 * Numbers that are only recognized next to a word, written without it: KK, BPJS, bank accounts, and NPWP without dots.
 * Health terms and custom detectors, which are word lists.
+* ORG: it has no values here, so it only shows up under false alarms.
+* Other formats. API keys are AWS AKIA, GitHub, OpenAI, Anthropic and Slack only. Cards are 16 digit Visa and
+  Mastercard. IBANs are from Germany and Britain. Mobile numbers have 11 digits after the leading 0.
 
 Names and addresses come from the NER service (spaCy `xx_ent_wiki_sm`), which is weak on Indonesian text.

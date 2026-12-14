@@ -91,8 +91,8 @@ detectors handle the expected formats. They are not a measure of accuracy on rea
   detection hides it.
 * **Hidden:** values fully covered by detections of any type, so tokenizing or masking removes them.
 * **Precision:** detections of a type that lie over a value of that type. It depends on the mix of this data set.
-* **Over nothing:** detections that lie over no value of any type. The other imprecise ones read a part of
-  another sensitive value, such as the user and host of a database URI as an email.
+* **Over nothing:** detections that lie over no value of any type. The other imprecise ones lie over another
+  sensitive value or a part of it, such as the user and host of a database URI read as an email.
 
 | Detector | Values | Recall | Partly | Hidden | Detections | Precision | Over nothing |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -117,6 +117,9 @@ detectors handle the expected formats. They are not a measure of accuracy on rea
 
 * Numbers that are only recognized next to a word, written without it: KK, BPJS, bank accounts, and NPWP without dots.
 * Health terms and custom detectors, which are word lists.
+* ORG: it has no values here, so it only shows up under false alarms.
+* Other formats. API keys are AWS AKIA, GitHub, OpenAI, Anthropic and Slack only. Cards are 16 digit Visa and
+  Mastercard. IBANs are from Germany and Britain. Mobile numbers have 11 digits after the leading 0.
 
 `)
 	if ner {

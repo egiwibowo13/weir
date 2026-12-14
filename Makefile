@@ -44,7 +44,8 @@ openapi:
 	@test -f api/openapi.yaml || { echo "openapi: spec arrives with T09"; exit 1; }
 	cd web && pnpm openapi
 
-# NER_URL adds names and addresses to the detector report.
+# With NER_URL the detector report, names and addresses included, is written to
+# docs/benchmarks.md. Without it the report is only printed.
 bench:
-	go run ./bench -ner "$(NER_URL)" -out docs/benchmarks.md
+	go run ./bench -ner "$(NER_URL)" -out "$(if $(NER_URL),docs/benchmarks.md)"
 	go test -run '^$$' -bench . -benchmem ./...

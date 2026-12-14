@@ -46,8 +46,8 @@ func providerKey(format string, literals ...string) keyFormat {
 	return keyFormat{literals: literals, pattern: regexp.MustCompile(`(?:^|[^A-Za-z0-9])(` + format + `)`)}
 }
 
-// awsAccessKey is the long lived AWS key id, of which some hold no digit. No
-// word starts with AKIA, unlike ASIA.
+// awsAccessKey is the long lived AWS key id, of which some hold no digit. An
+// ordinary word of this shape is very unlikely, unlike with ASIA.
 func awsAccessKey() keyFormat {
 	key := providerKey(`AKIA[0-9A-Z]{16}`, "AKIA")
 	key.noDigit = true

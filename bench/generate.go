@@ -167,6 +167,13 @@ func (g generator) jwt() string {
 	return encode([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + encode([]byte(payload)) + "." + g.from(alnum, 43)
 }
 
+// privateKey builds a PEM block. Its marker is put together here.
+func (g generator) privateKey() string {
+	label := g.pick("", "RSA ", "EC ", "OPENSSH ") + "PRIVATE " + "KEY-----"
+	body := g.from(alnum+"+/", 64) + "\n" + g.from(alnum+"+/", 64) + "\n" + g.from(alnum, 40) + "=="
+	return "-----BEGIN " + label + "\n" + body + "\n-----END " + label
+}
+
 func (g generator) database() string {
 	return g.pick("postgres", "mysql", "mongodb", "redis") + "://" + g.from(lower, 6) + ":" + g.from(alnum, 16) +
 		"@db.internal:5432/" + g.from(lower, 5)
@@ -200,7 +207,8 @@ var kinds = []kind{
 	{"IBAN", generator.iban, []string{"Transfer to IBAN {} please.", "rekening luar negeri {}", "IBAN: {}"}},
 	{"IP_ADDRESS", generator.ip, []string{"Server di {} tidak merespons.", "Request from {} was blocked", "ip={}"}},
 	{"URL_WITH_TOKEN", generator.tokenURL, []string{"Unduh di {} sebelum besok.", "Reset link: {}", "buka {}"}},
-	{"SECRET_API_KEY", generator.apiKey, []string{"Kenapa key {} ditolak?", "export API_KEY={}", "our token is {} and it fails"}},
+	{"SECRET_API_KEY", generator.apiKey, []string{"Kenapa key {} ditolak?", "export API_KEY={}", "our token is {} and it fails", "nilai {} ditolak server"}},
+	{"PRIVATE_KEY", generator.privateKey, []string{"Kenapa ini ditolak?\n{}", "{}", "file id_rsa berisi:\n{}\ntolong cek"}},
 	{"JWT", generator.jwt, []string{"Authorization: Bearer {}", "token ini kadaluarsa: {}", "decode {} please"}},
 	{"DB_CONNECTION", generator.database, []string{"DATABASE_URL={}", "koneksi gagal ke {}", "why does {} time out?"}},
 	{"ID_NIK", func(g generator) string {

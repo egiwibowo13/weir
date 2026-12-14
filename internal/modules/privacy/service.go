@@ -1,3 +1,6 @@
 package privacy
 
-type service struct{ Engine }
+type service struct {
+	Engine
+	*classifier
+}

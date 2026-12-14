@@ -1,0 +1,199 @@
+package privacy
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/weirhq/weir/internal/modules/privacy/dbgen"
+	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/weirhq/weir/internal/platform/db"
+)
+
+// classTTL is how long the data classes set by an admin are kept in memory, and
+// so how long a change takes to apply.
+const classTTL = 5 * time.Second
+
+// readTimeout bounds one read of those classes, so that a database that hangs
+// does not hold requests. It is shorter than classTTL, so refreshes never
+// overlap.
+const readTimeout = time.Second
+
+// ranked lists the data classes from the lowest.
+var ranked = []DataClass{ClassPublic, ClassInternal, ClassConfidential, ClassRestricted}
+
+// builtinClasses holds the default class of every built in detector (plan 8.1).
+var builtinClasses = map[string]DataClass{
+	"EMAIL":           ClassConfidential,
+	"PHONE":           ClassConfidential,
+	"CREDIT_CARD":     ClassRestricted,
+	"IBAN":            ClassConfidential,
+	"IP_ADDRESS":      ClassInternal,
+	"URL_WITH_TOKEN":  ClassConfidential,
+	"ID_NIK":          ClassConfidential,
+	"ID_NPWP":         ClassConfidential,
+	"ID_KK":           ClassConfidential,
+	"ID_BPJS":         ClassConfidential,
+	"ID_BANK_ACCOUNT": ClassConfidential,
+	"ID_PLATE":        ClassInternal,
+	"SECRET_API_KEY":  ClassConfidential,
+	"PRIVATE_KEY":     ClassConfidential,
+	"JWT":             ClassConfidential,
+	"DB_CONNECTION":   ClassConfidential,
+	"HEALTH_TERMS":    ClassRestricted,
+	"PERSON":          ClassConfidential,
+	"ORG":             ClassInternal,
+	"ADDRESS":         ClassConfidential,
+}
+
+// ParseDataClass reads the value of the X-Weir-Data-Class header. An empty
+// value is public. The error does not quote the value.
+func ParseDataClass(s string) (DataClass, error) {
+	class := DataClass(strings.ToLower(strings.TrimSpace(s)))
+	if class == "" {
+		return ClassPublic, nil
+	}
+	if !slices.Contains(ranked, class) {
+		return "", ErrUnknownDataClass
+	}
+	return class, nil
+}
+
+// Above reports whether c is a higher class than other.
+func (c DataClass) Above(other DataClass) bool {
+	return slices.Index(ranked, c) > slices.Index(ranked, other)
+}
+
+// classStore reads the classes an admin has set.
+type classStore interface {
+	ListDetectorOverrides(ctx context.Context) ([]dbgen.DetectorOverride, error)
+	ListCustomDetectors(ctx context.Context) ([]dbgen.CustomDetector, error)
+}
+
+// dbStore reaches for the pool only when asked, as the module is also built
+// without a database.
+type dbStore struct{ db *db.DB }
+
+func (s dbStore) ListDetectorOverrides(ctx context.Context) ([]dbgen.DetectorOverride, error) {
+	if s.db == nil {
+		return nil, nil // without a database no admin has set anything
+	}
+	return dbgen.New(s.db.Pool).ListDetectorOverrides(ctx)
+}
+
+func (s dbStore) ListCustomDetectors(ctx context.Context) ([]dbgen.CustomDetector, error) {
+	if s.db == nil {
+		return nil, nil
+	}
+	return dbgen.New(s.db.Pool).ListCustomDetectors(ctx)
+}
+
+// classifier maps detections to a data class.
+type classifier struct {
+	store classStore
+	clock clock.Clock
+
+	mu      sync.Mutex
+	classes map[string]DataClass // never changed once set
+	expires time.Time
+}
+
+// Classify implements Classifier.
+func (c *classifier) Classify(ctx context.Context, result ScanResult, floor DataClass) (Classification, error) {
+	classes, err := c.load(ctx)
+	if err != nil {
+		return Classification{}, err
+	}
+
+	found := map[string]bool{}
+	for _, group := range [][][]Span{result.Texts, result.Nested} {
+		for _, spans := range group {
+			for _, s := range spans {
+				found[s.Type] = true
+			}
+		}
+	}
+
+	out := Classification{Class: ClassPublic, Types: slices.Sorted(maps.Keys(found))}
+	raise := func(class DataClass) {
+		if class.Above(out.Class) {
+			out.Class = class
+		}
+	}
+	raise(floor)
+	for _, t := range out.Types {
+		class, ok := classes[t]
+		if !ok {
+			class = ClassConfidential // a type with no class is never let through as public
+		}
+		raise(class)
+	}
+	// A name with an identity number or address and a way to reach the person
+	// identifies them fully (plan 8.2).
+	if found["PERSON"] && (found["ID_NIK"] || found["ADDRESS"]) && (found["EMAIL"] || found["PHONE"]) {
+		raise(ClassRestricted)
+	}
+	return out, nil
+}
+
+// load returns the class of every known type. Once classes are read, one
+// request at a time refreshes them while the others go on with what is there,
+// and they stay in use when the database cannot be read.
+func (c *classifier) load(ctx context.Context) (map[string]DataClass, error) {
+	now := c.clock.Now()
+	c.mu.Lock()
+	classes := c.classes
+	if classes != nil {
+		if now.Before(c.expires) {
+			c.mu.Unlock()
+			return classes, nil
+		}
+		c.expires = now.Add(classTTL) // claims the refresh, also if it fails
+	}
+	c.mu.Unlock()
+
+	// A refresh serves all requests, so it does not end with the one that
+	// happens to run it.
+	readCtx := ctx
+	if classes != nil {
+		readCtx = context.WithoutCancel(ctx)
+	}
+	readCtx, cancel := context.WithTimeout(readCtx, readTimeout)
+	defer cancel()
+	fresh, err := c.read(readCtx)
+	if err != nil {
+		if classes != nil {
+			return classes, nil
+		}
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.classes, c.expires = fresh, now.Add(classTTL)
+	return fresh, nil
+}
+
+func (c *classifier) read(ctx context.Context) (map[string]DataClass, error) {
+	overrides, err := c.store.ListDetectorOverrides(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("privacy: list detector overrides: %w", err)
+	}
+	custom, err := c.store.ListCustomDetectors(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("privacy: list custom detectors: %w", err)
+	}
+	classes := maps.Clone(builtinClasses)
+	for _, d := range custom {
+		classes[d.DetectorID] = DataClass(d.DataClass)
+	}
+	for _, o := range overrides {
+		if o.DataClass != nil {
+			classes[o.DetectorID] = DataClass(*o.DataClass)
+		}
+	}
+	return classes, nil
+}

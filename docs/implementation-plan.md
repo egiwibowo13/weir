@@ -932,6 +932,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 **T19 · Klasifikasi** (P0, T16, T17, T18)
 - Mapping detector ke kelas (bawaan + `detector_overrides`), aturan kombinasi 8.2, header `X-Weir-Data-Class`.
 - **Test:** semua baris tabel 8.2 dan kasus kombinasi.
+- Catatan implementasi: `Service.Classify(ctx, ScanResult, floor)` mengembalikan kelas dan daftar tipe terdeteksi (termasuk `Nested`); `ParseDataClass` membaca header. Untuk T24: floor wajib lewat `ParseDataClass` (nilai tak dikenal menghasilkan `ErrUnknownDataClass`, respons HTTP nya diputuskan di T24), dan error `Classify` (kelas dari admin belum pernah terbaca) diperlakukan sebagai pemeriksaan privacy gagal sesuai mode. Kelas dari admin di cache 5 detik, pembacaan dibatasi 1 detik; task yang menulis `detector_overrides` atau custom detector (T39) sebaiknya membuang cache itu. `detector_overrides.enabled` dan custom detector belum diterapkan di engine.
 
 **T20 · Tokenizer, masker, restore** (P0, T15)
 - Sesuai 8.5. Masker: ganti dengan `[TYPE]`.
@@ -1062,7 +1063,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 ```
 M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x] T09
 M1  [x] T10 [x] T11 [x] T12 [x] T13 [x] T14
-M2  [x] T15 [x] T16 [x] T17 [x] T18 [ ] T19 [ ] T20 [ ] T21 [ ] T22
+M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [ ] T20 [ ] T21 [ ] T22
 M3  [ ] T23 [ ] T24 [ ] T25 [ ] T26 [ ] T27
 M4  [ ] T28 [ ] T29 [ ] T30 [ ] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
 M5  [ ] T37 [ ] T38 [ ] T39 [ ] T40 [ ] T41 [ ] T42 [ ] T43 [ ] T44 [ ] T45

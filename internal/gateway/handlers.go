@@ -81,6 +81,7 @@ func (g *Gateway) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := time.Now()
+	ex.sent = true
 	res, err := ex.target.Chat(r.Context(), *ex.chat)
 	ex.timed(start)
 	if err != nil {
@@ -88,6 +89,9 @@ func (g *Gateway) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ex.used(res.Usage)
+	for _, choice := range res.Choices {
+		ex.sawOutput(choice.Message)
+	}
 	if err := g.restoreResponse(res, ex.privacy.mapping); err != nil {
 		g.fail(w, ex, err)
 		return
@@ -108,6 +112,7 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 	// The time of the model is the whole of its stream.
 	defer ex.timed(time.Now())
 	// Errors up to the first chunk still get a normal status code.
+	ex.sent = true
 	stream, err := ex.target.ChatStream(r.Context(), *ex.chat)
 	if err != nil {
 		g.fail(w, ex, err)
@@ -167,6 +172,9 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 			return
 		}
 		ex.used(chunk.Usage)
+		for _, choice := range chunk.Choices {
+			ex.sawDelta(choice.Delta)
+		}
 		restorer.restore(chunk)
 		data, err := json.Marshal(chunk)
 		if err != nil {
@@ -214,6 +222,7 @@ func (g *Gateway) embeddings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := time.Now()
+	ex.sent = true
 	res, err := ex.target.Embeddings(r.Context(), *ex.embeddings)
 	ex.timed(start)
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/weirhq/weir/internal/modules/catalog/providers"
 	"github.com/weirhq/weir/internal/platform/apierror"
 )
 
@@ -48,14 +49,19 @@ func (g *Gateway) limit(ctx context.Context, ex *exchange) error {
 	if g.deps.Limiter == nil || limit == nil {
 		return nil
 	}
-	verdict := g.deps.Limiter.TakeTokens(ctx, ex.principal.ApplicationID, ex.estimate(), int(*limit))
+	estimate := ex.estimate()
+	verdict := g.deps.Limiter.TakeTokens(ctx, ex.principal.ApplicationID, estimate, int(*limit))
 	if verdict.Unavailable {
 		ex.warn(warnLimitUnavailable)
 	}
 	if !verdict.OK {
-		return ex.rateLimited(verdict.RetryAfter, "Token rate limit reached. Retry later")
+		message := "Token rate limit reached. Retry later"
+		if estimate > int(*limit) {
+			message = "The request is larger than the token limit per minute"
+		}
+		return ex.rateLimited(verdict.RetryAfter, message)
 	}
-	ex.estimated, ex.settle = ex.estimate(), verdict.Settle
+	ex.estimated, ex.settle = estimate, verdict.Settle
 	return nil
 }
 
@@ -79,8 +85,10 @@ func setRetryAfter(w http.ResponseWriter, ex *exchange) {
 	}
 }
 
-// settleTokens replaces the estimate once the request is over: with what the
-// provider counted, or with nothing when it gave no answer.
+// settleTokens replaces the estimate once the request is over. With no count
+// from the provider, the estimate stays and the output seen is added. Only a
+// request that never reached a provider, or that it refused, is given back: a
+// caller that leaves has still used the model.
 func (ex *exchange) settleTokens() {
 	if ex.settle == nil {
 		return
@@ -88,8 +96,41 @@ func (ex *exchange) settleTokens() {
 	switch {
 	case ex.usage != nil:
 		ex.settle(ex.req.Context(), ex.usage.PromptTokens+ex.usage.CompletionTokens)
-	case ex.status != http.StatusOK:
+	case !ex.sent || ex.refused:
 		ex.settle(ex.req.Context(), 0)
+	default:
+		ex.settle(ex.req.Context(), ex.estimated+tokensOf(ex.output))
+	}
+}
+
+func tokensOf(chars int) int { return (chars + charsPerToken - 1) / charsPerToken }
+
+// sawOutput counts the text a model wrote, for providers that report no usage.
+func (ex *exchange) sawOutput(m providers.Message) {
+	ex.sawText(m.Content.Text)
+	for _, part := range m.Content.Parts {
+		ex.sawText(part.Text)
+	}
+	ex.sawText(m.Refusal)
+	ex.sawCalls(m.ToolCalls)
+}
+
+// sawDelta does the same for a piece of a stream.
+func (ex *exchange) sawDelta(d providers.Delta) {
+	ex.sawText(d.Content)
+	ex.sawText(d.Refusal)
+	ex.sawCalls(d.ToolCalls)
+}
+
+func (ex *exchange) sawText(s *string) {
+	if s != nil {
+		ex.output += utf8.RuneCountInString(*s)
+	}
+}
+
+func (ex *exchange) sawCalls(calls []providers.ToolCall) {
+	for _, call := range calls {
+		ex.output += utf8.RuneCountInString(call.Function.Arguments)
 	}
 }
 
@@ -112,7 +153,9 @@ func (ex *exchange) estimate() int {
 				count(call.Function.Arguments)
 			}
 		}
+		chars += len(chat.ResponseFormat) + len(chat.ToolChoice)
 		for _, tool := range chat.Tools {
+			count(tool.Function.Name)
 			count(tool.Function.Description)
 			chars += len(tool.Function.Parameters)
 		}

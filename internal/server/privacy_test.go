@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/modules/usage"
 	"net/http"
 	"net/http/httptest"
@@ -13,7 +14,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/platform/clock"
 	"github.com/weirhq/weir/internal/platform/crypto"
 	"github.com/weirhq/weir/internal/platform/db/dbtest"

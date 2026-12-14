@@ -39,6 +39,9 @@ type exchange struct {
 	warnings   []string // beside those of the privacy checks
 	retryAfter int      // seconds, when the request is refused
 	estimated  int
+	sent       bool // a provider was called
+	refused    bool // and would not take the request
+	output     int  // characters the model wrote
 	settle     func(context.Context, int)
 }
 

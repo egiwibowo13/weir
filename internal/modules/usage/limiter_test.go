@@ -2,6 +2,7 @@ package usage_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,6 +81,26 @@ func TestLimiter(t *testing.T) {
 	if got := limiter.TakeTokens(ctx, app, 100, 100); !got.OK {
 		t.Errorf("next minute: %+v", got)
 	}
+
+	// A request that ends in a later minute counts its output there.
+	late := uuid.New()
+	slow := limiter.TakeTokens(ctx, late, 10, 100)
+	clock.now = clock.now.Add(time.Minute)
+	slow.Settle(ctx, 110) // 100 more than estimated
+	if got := limiter.TakeTokens(ctx, late, 1, 100); got.OK {
+		t.Errorf("output of a long request was not counted: %+v", got)
+	}
+
+	// All keys carry the prefix of Weir.
+	keys, err := client(t, url).Redis().Keys(ctx, "*").Result()
+	if err != nil || len(keys) < 3 {
+		t.Fatalf("%v %v", keys, err)
+	}
+	for _, key := range keys {
+		if !strings.HasPrefix(key, "weir:") {
+			t.Errorf("key %q", key)
+		}
+	}
 }
 
 // Redis going away and coming back opens and resolves one alert.
@@ -135,5 +156,15 @@ func TestRedisAlert(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor("resolved_at is not null", 1)
+	waitFor("resolved_at is null", 0)
+
+	// An alert left open by an outage before a restart is resolved.
+	if err := usage.New(usage.Deps{DB: database}).Service().OpenAlert(ctx, "redis_down", "warning", "left over", "system", uuid.Nil); err != nil {
+		t.Fatal(err)
+	}
+	restarted := usage.New(usage.Deps{Cache: client(t, url), DB: database}).Limiter()
+	if _, _, err := restarted.Allow(ctx, "weir:test", 10); err != nil {
+		t.Fatal(err)
+	}
 	waitFor("resolved_at is null", 0)
 }

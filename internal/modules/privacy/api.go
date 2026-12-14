@@ -4,6 +4,8 @@ package privacy
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 
 	"github.com/weirhq/weir/internal/modules/privacy/detectors"
 )
@@ -68,6 +70,12 @@ type Classifier interface {
 // Mapping holds, for one request, the original value of every token. It stays
 // in memory and is not safe for concurrent use.
 type Mapping map[string]string // "<<EMAIL_2c91a0f3>>" to the value
+
+// String keeps the values out of anything that prints a Mapping.
+func (m Mapping) String() string { return fmt.Sprintf("privacy.Mapping(%d tokens)", len(m)) }
+
+// LogValue does the same for slog.
+func (m Mapping) LogValue() slog.Value { return slog.StringValue(m.String()) }
 
 // Tokenizer swaps detected values for tokens and back.
 type Tokenizer interface {

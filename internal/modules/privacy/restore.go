@@ -20,6 +20,9 @@ var partialToken = regexp.MustCompile(`^<<?(?:[A-Za-z][A-Za-z0-9_]*>?)?$`)
 func (tokenizer) Restore(text string, m Mapping) (string, []string) {
 	var unresolved []string
 	out := tokenPattern.ReplaceAllStringFunc(text, func(found string) string {
+		if value, ok := m[found]; ok { // untouched, whatever case its type has
+			return value
+		}
 		parts := tokenPattern.FindStringSubmatch(found)
 		if value, ok := m["<<"+strings.ToUpper(parts[1])+"_"+strings.ToLower(parts[2])+">>"]; ok {
 			return value

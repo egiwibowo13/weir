@@ -5,6 +5,8 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -46,11 +48,15 @@ func TestTokenFormat(t *testing.T) {
 
 func TestNormalization(t *testing.T) {
 	for kind, values := range map[string][]string{
-		"EMAIL":   {"rina@contoh.co.id", " RINA@Contoh.co.id "},
-		"PHONE":   {"081234567890", "0812 3456 7890", "+62 812-3456-7890", "62812.3456.7890", "0812\u00a03456\u200b7890"},
-		"ID_NIK":  {"3171014101900001", "3171 0141 0190 0001", "3171.0141.0190.0001"},
-		"ID_NPWP": {"012345678901000", "01.234.567.8-901.000"},
-		"PERSON":  {"Rina Wijaya", " rina  WIJAYA ", "Rina\nWijaya"},
+		"EMAIL":       {"rina@contoh.co.id", " RINA@Contoh.co.id "},
+		"PHONE":       {"081234567890", "0812 3456 7890", "+62 812-3456-7890", "62812.3456.7890", "0812\u00a03456\u200b7890"},
+		"ID_NIK":      {"3171014101900001", "3171 0141 0190 0001", "3171.0141.0190.0001"},
+		"ID_NPWP":     {"012345678901000", "01.234.567.8-901.000"},
+		"PERSON":      {"Rina Wijaya", " rina  WIJAYA ", "Rina\nWijaya"},
+		"ORG":         {"Acme Jaya", "acme  JAYA"},
+		"ADDRESS":     {"Jl Melati 5", "jl  melati 5"},
+		"IBAN":        {"GB82 WEST 1234 5698 7654 32", "gb82west12345698765432"},
+		"CREDIT_CARD": {"4111 1111 1111 1111", "4111-1111-1111-1111"},
 	} {
 		want := tokenOf(kind, values[0], testSecret)
 		for _, v := range values[1:] {
@@ -126,6 +132,17 @@ func TestMaskAndOverlap(t *testing.T) {
 	spans := []Span{{Type: "B", Start: 2, End: 8}, {Type: "A", Start: 0, End: 4}, {Type: "C", Start: 3, End: 5}, {Type: "D", Start: 9, End: 99}}
 	if got := Mask("0123456789X", spans); got != "[A][B]8[D]" {
 		t.Errorf("%q", got)
+	}
+}
+
+func TestMappingPrintsNoValues(t *testing.T) {
+	m := Mapping{"<<EMAIL_2c91a0f3>>": "rina@x.io"}
+	var log strings.Builder
+	slog.New(slog.NewJSONHandler(&log, nil)).Info("request", "mapping", m)
+	for _, printed := range []string{log.String(), fmt.Sprintf("%v %s", m, m)} {
+		if strings.Contains(printed, "rina") || !strings.Contains(printed, "1 tokens") {
+			t.Errorf("printed %q", printed)
+		}
 	}
 }
 

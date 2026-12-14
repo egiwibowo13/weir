@@ -149,7 +149,7 @@ var tables = map[string]table{
 			"Terima kasih atas bantuannya.", "Nama pengguna atau kata sandi salah.", "Bagaimana cara reset akun saya?",
 			"Surat Perjanjian Kerja Sama", "Kantor Pusat Jakarta tutup.", "Mohon cek status pengajuan saya.",
 			"Bapak dan ibu sekalian, selamat datang.", "Quarterly Report Summary", "Pasien sedang menunggu di ruang dua.",
-			"Kartu BPJS saya tidak aktif.", "atas nama perusahaan kami",
+			"Kartu BPJS saya tidak aktif.", "atas nama perusahaan kami", "nama domain sudah aktif",
 		},
 	},
 	"ADDRESS": {
@@ -165,12 +165,17 @@ var tables = map[string]table{
 			{"Jalan Raya Bogor KM 30 No. 2, Depok 16451.", "Jalan Raya Bogor KM 30 No. 2, Depok 16451"},
 			{"alamat: Jl. H. Agus Salim No. 21/A", "Jl. H. Agus Salim No. 21/A"},
 			{"Jalan Diponegoro RT 1 RW 2", "Jalan Diponegoro RT 1 RW 2"},
+			{"di Jalan Melati 12, Bandung ya", "Jalan Melati 12, Bandung"},
+			{"Jl. Sudirman Kav. 52-53, Jakarta", "Jl. Sudirman Kav. 52-53, Jakarta"},
+			{"Jl. Melati No. 12 Bandung 40123", "Jl. Melati No. 12 Bandung 40123"},
+			{"jl melati no 3, depok", "jl melati no 3, depok"},
 		},
 		none: []string{
 			"Jalan tol menuju bandara ditutup.", "jalan keluar dari masalah ini", "Kami jalan bareng nomor satu di pasar.",
 			"gang motor meresahkan warga", "Perumahan subsidi makin diminati.", "No. 12 ada di lantai dua",
 			"Kota Bandung sangat sejuk.", "RT 02 mengadakan rapat", "kompleks sekali masalahnya",
-			"Jl. tidak bisa dilewati hari ini", "Blok C2 sudah penuh",
+			"Jl. tidak bisa dilewati hari ini", "Blok C2 sudah penuh", "gangguan nomor 5 di server",
+			"jalankan perintah no 1", "Jalan sehat 5 km",
 		},
 	},
 }

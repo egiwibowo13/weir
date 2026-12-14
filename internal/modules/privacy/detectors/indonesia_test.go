@@ -1,6 +1,7 @@
 package detectors
 
 import (
+	"context"
 	"maps"
 	"testing"
 )
@@ -128,31 +129,56 @@ var indonesiaTables = map[string]table{
 	},
 }
 
-// What the NER service takes for a name is often a label, an amount or the
-// first word of a sentence.
+// What the NER service takes for a name is often a label or an amount. A real
+// name must never be lost in trimming it.
 func TestTrimEntity(t *testing.T) {
-	for _, tt := range []struct{ kind, before, value, want string }{
-		{"ORG", "cek ", "NPWP", ""},
-		{"PERSON", "cek ", "akun", ""},
-		{"PERSON", "", "Zulkarnain", ""}, // one unknown word opens the sentence
-		{"PERSON", "Sudah. ", "Zulkarnain", ""},
-		{"PERSON", "", "Budi", "Budi"}, // a known name
-		{"PERSON", "tanya ", "Zulkarnain", "Zulkarnain"},
-		{"PERSON", "", "Zulkarnain Qomar", "Zulkarnain Qomar"},
-		{"PERSON", "Halo ", "Pak Zulkarnain", "Zulkarnain"},
-		{"ORG", "total ", "Rp3.633.684,00", ""},
-		{"PERSON", "commit ", "a07fc3c80aa3da1c", ""},
-		{"ADDRESS", "di ", "Kebayoran Baru 12", "Kebayoran Baru 12"},
-		{"ADDRESS", "isi ", "API_KEY", ""},
+	for _, tt := range []struct{ kind, value, want string }{
+		{"ORG", "NPWP", ""},
+		{"PERSON", "akun", ""},
+		{"ORG", "Rp3.633.684,00", ""},
+		{"ADDRESS", "Rp3.633.684,00", ""},
+		{"PERSON", "a07fc3c80aa3da1c", ""},
+		{"ADDRESS", "API_KEY", ""},
+		{"PERSON", "Zulkarnain", "Zulkarnain"},
+		{"PERSON", "BUDI", "BUDI"},
+		{"PERSON", "Tim Howard", "Tim Howard"},
+		{"PERSON", "Ada Lovelace", "Ada Lovelace"},
+		{"PERSON", "Le Thi An", "Le Thi An"},
+		{"PERSON", "__Budi Santoso__", "Budi Santoso"},
+		{"PERSON", "Budi_Santoso", "Budi_Santoso"},
+		{"PERSON", "Budi Santoso 081234567890", "Budi Santoso"},
+		{"PERSON", "Pak Zulkarnain", "Zulkarnain"},
+		{"ADDRESS", "Jalan Melati", "Jalan Melati"},
+		{"ADDRESS", "Kebayoran Baru 12", "Kebayoran Baru 12"},
 	} {
-		text := tt.before + tt.value
-		from, to, ok := trimEntity(tt.kind, text, len(tt.before), len(text))
+		from, to, ok := trimEntity(tt.kind, tt.value)
 		got := ""
 		if ok {
 			got = tt.value[from:to]
 		}
 		if got != tt.want {
-			t.Errorf("%s %q: %q, want %q", tt.kind, text, got, tt.want)
+			t.Errorf("%s %q: %q, want %q", tt.kind, tt.value, got, tt.want)
+		}
+	}
+}
+
+// Numbers next to a word for a card count, whatever issuer they look like.
+func TestCardsOutsideIssuerRanges(t *testing.T) {
+	find := detector{"CREDIT_CARD", PackGlobal, findCards}
+	for text, want := range map[string]int{
+		"card_number: 1234567812345670":          1,
+		"nomor_kartu: 1234567812345670":          1,
+		"cardNumber: 1234567812345670":           1,
+		"paymentCard 1234567812345670":           1,
+		"1234567812345670 itu kartu saya":        1,
+		"kartunya 1234567812345670":              1,
+		"2200 0000 0000 0004":                    1, // Mir
+		"pesanan 1234567812345670 sudah dikirim": 0,
+		"discard 1234567812345670":               0,
+	} {
+		spans, err := find.Detect(context.Background(), text)
+		if err != nil || len(spans) != want {
+			t.Errorf("%q: %v, %v", text, spans, err)
 		}
 	}
 }

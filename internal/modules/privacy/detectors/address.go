@@ -10,27 +10,38 @@ import "regexp"
 const scoreAddress = 0.8 // above names, so that a street named after a person stays one address
 
 const (
-	streetWord = `(?i:jalan|jln\.?|jl\.?|gang|gg\.?|komplek|kompleks|perumahan|perum\.?)`
+	// The word ends there, so that "gangguan" and "jalankan" start nothing.
+	streetWord = `(?i:(?:jalan|jln|jl|gang|gg|komplek|kompleks|perumahan|perum)\b\.?)`
 	between    = `(?:\s*,\s*|\s+)`
-	placeName  = `\p{Lu}[\p{L}'\-]*(?:[ \t]\p{Lu}[\p{L}'\-]*){0,2}`
+	placeName  = `\p{Lu}[\p{L}'\-]{0,30}(?:[ \t]\p{Lu}[\p{L}'\-]{0,30}){0,2}`
+	// Large cities count however they are written.
+	city = `(?i:(?:jakarta|bandung|surabaya|medan|semarang|yogyakarta|makassar|denpasar|malang|bogor|depok|bekasi|tangerang|` +
+		`surakarta|solo|palembang|balikpapan|manado|padang|pekanbaru|cirebon|samarinda|batam|banjarmasin|pontianak)` +
+		`(?:[ \t](?:pusat|selatan|utara|barat|timur|kota))?\b)`
+	place = `(?:` + city + `|` + placeName + `)`
 
 	// The parts that pin an address down.
 	houseNumber = `(?i:no\.?|nomor)[ \t]?\d{1,5}[A-Za-z]?(?:[/\-](?:\d{1,4}[A-Za-z]?|[A-Za-z]\b))?`
+	lot         = `(?i:kav\.?|kaveling)[ \t]?\d{1,4}(?:[ \t]?-[ \t]?\d{1,4})?`
 	block       = `(?i:blok)[ \t][A-Za-z]{1,3}[ \t\-]?\d{0,4}`
 	rtRW        = `(?i:rt)\.?[ \t]?\d{1,3}[ \t]?(?:/[ \t]?)?(?i:rw)\.?[ \t]?\d{1,3}`
 	area        = `(?:(?i:kel\.|kelurahan|desa|kec\.|kecamatan|kota|kab\.|kabupaten|provinsi|prov\.))[ \t]?` + placeName
-	exact       = `(?:` + houseNumber + `|` + block + `|` + rtRW + `|` + area + `)`
+	exact       = `(?:` + houseNumber + `|` + lot + `|` + block + `|` + rtRW + `|` + area + `)`
 	// What may follow once one exact part is there.
 	more = `(?:` + exact + `|\d{5}\b)`
+	// A city without a label, after a comma or before a postal code.
+	unlabeled = `(?:[ \t]*,[ \t]*` + place + `|[ \t]` + place + `[ \t]\d{5}\b)`
+	// The name of the street, up to six words.
+	street = `(?:[ \t]?[\p{L}0-9'.\-]{1,30}?){1,6}?`
 )
 
 var addressPattern = regexp.MustCompile(
-	// The street word and up to six words of its name.
-	streetWord + `(?:[ \t]?[\p{L}0-9'.\-]{1,30}?){1,6}?` +
-		`(?:` + between + exact + `){1,6}` +
-		// Then more parts, and a city written without a label after a comma.
-		`(?:` + between + more + `|[ \t]*,[ \t]*` + placeName + `){0,6}` +
-		`(?:[ \t]\d{5}\b)?`)
+	streetWord + street + `(?:` +
+		// Either an exact part and then whatever follows it,
+		`(?:` + between + exact + `){1,6}(?:` + between + more + `|` + unlabeled + `){0,6}` +
+		// or a bare house number with a city or a postal code after it.
+		`|[ \t]\d{1,4}[A-Za-z]?(?:[ \t]*,[ \t]*` + place + `(?:[ \t]\d{5}\b)?|[ \t]\d{5}\b)` +
+		`)`)
 
 func findAddresses(text string) []match {
 	if !mentions(text, "jalan", "jl", "gang", "gg", "komplek", "kompleks", "perum") {

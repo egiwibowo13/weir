@@ -266,3 +266,24 @@ func TestLongValueWithTrailingPunctuation(t *testing.T) {
 		t.Errorf("%d findings", len(got))
 	}
 }
+
+// A name after a comma in an address is a person, a street named after one is
+// not (plan 8.2 depends on it).
+func TestNamesAroundAddresses(t *testing.T) {
+	for text, want := range map[string]bool{
+		"Kirim ke Jl. Melati No. 5, Budi Santoso": true,
+		"Kirim ke Jl. Melati No. 5, Pak Darmawan": true,
+		"Kirim ke Jl. Melati No. 5, Bogor":        false,
+		"Kirim ke Jl. Budi Santoso No. 5":         false,
+		"email budi.santoso@x.io":                 false,
+	} {
+		got, err := New(Deps{}).Service().Scan(context.Background(), []string{text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		person := slices.ContainsFunc(slices.Concat(got.Texts[0], got.Nested[0]), func(s Span) bool { return s.Type == "PERSON" })
+		if person != want {
+			t.Errorf("%q: %v %v", text, got.Texts[0], got.Nested[0])
+		}
+	}
+}

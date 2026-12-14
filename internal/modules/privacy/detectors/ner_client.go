@@ -262,7 +262,7 @@ func (n *ner) analyze(ctx context.Context, text string) ([]Span, error) {
 			return nil, errNERReply
 		}
 		start := offsets[e.Start]
-		from, to, ok := trimEntity(e.Type, text, start, offsets[e.End])
+		from, to, ok := trimEntity(e.Type, text[start:offsets[e.End]])
 		if !ok {
 			continue
 		}

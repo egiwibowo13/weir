@@ -196,7 +196,13 @@ func (g generator) address() string {
 	street := g.pick("Jalan", "Jl.", "Jl", "jl.") + " " + g.pick(streets...)
 	no := strconv.Itoa(1 + g.r.IntN(200))
 	city := g.pick(cities...)
-	switch g.r.IntN(4) {
+	switch g.r.IntN(7) {
+	case 3:
+		return street + " " + no + ", " + city
+	case 4:
+		return street + " Kav. " + no + ", " + city
+	case 5:
+		return street + " No. " + no + " " + city + " " + g.from("123456789", 1) + g.digits(4)
 	case 0:
 		return street + " No. " + no + " RT " + g.from("123456789", 2) + "/RW " + g.from("123456789", 2) + ", " + city
 	case 1:
@@ -292,6 +298,23 @@ func (g generator) positives(k kind, n int) []sample {
 			text:  before + value + after,
 			truth: []privacy.Span{{Type: k.name, Start: len(before), End: len(before) + len(value)}},
 		}
+	}
+	return out
+}
+
+// phoneLists are sentences with several spaced numbers in a row, which must
+// not be read as one card number.
+func (g generator) phoneLists(n int) []sample {
+	out := make([]sample, n)
+	for i := range out {
+		text := g.pick("Daftar nomor telepon: ", "Kontak darurat ", "HP: ")
+		var truth []privacy.Span
+		for range 3 {
+			number := "08" + g.pick("11", "12", "52", "77") + " " + g.digits(4) + " " + g.digits(4)
+			truth = append(truth, privacy.Span{Type: "PHONE", Start: len(text), End: len(text) + len(number)})
+			text += number + " "
+		}
+		out[i] = sample{text: text, truth: truth}
 	}
 	return out
 }

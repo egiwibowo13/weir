@@ -642,7 +642,7 @@ Setiap detector mengembalikan `[]Span{Type, Start, End, Score}` (offset byte UTF
 |---|---|---|---|
 | `EMAIL` | global | regex RFC 5322 sederhana | confidential |
 | `PHONE` | global | regex internasional + normalisasi E.164, termasuk format Indonesia `08xx`, `+62`, `62` | confidential |
-| `CREDIT_CARD` | global | regex 13 sampai 19 digit + Luhn | restricted |
+| `CREDIT_CARD` | global | 13 sampai 19 digit + Luhn, dengan prefix dan panjang penerbit (IIN), atau kata kartu di dekatnya | restricted |
 | `IBAN` | global | regex + mod 97 | confidential |
 | `IP_ADDRESS` | global | IPv4/IPv6 parse | internal |
 | `URL_WITH_TOKEN` | global | URL yang query paramnya bernama token, key, sig, secret | confidential |
@@ -654,7 +654,7 @@ Setiap detector mengembalikan `[]Span{Type, Start, End, Score}` (offset byte UTF
 | `ID_PLATE` | indonesia | pola plat nomor (contoh `B 1234 XYZ`) | internal |
 | `SECRET_*` | secrets | pola provider (AWS, GitHub, OpenAI, Anthropic, Slack, Stripe, Google), `PRIVATE_KEY` (PEM), `JWT`, `DB_CONNECTION` (URI dengan password), entropi tinggi + kata kunci | confidential |
 | `HEALTH_TERMS` | global | dictionary EN + ID di `detectors/packs/health_terms_*.txt` | restricted |
-| `PERSON`, `ORG`, `ADDRESS` | ner | container NER, ambang skor 0.6 | confidential (`ORG` internal) |
+| `PERSON`, `ORG`, `ADDRESS` | ner, indonesia | container NER; `PERSON` dan `ADDRESS` juga dari pola (pack indonesia) | confidential (`ORG` internal) |
 | `CUSTOM_*` | custom | regex RE2 atau daftar kata | sesuai input |
 
 Regex memakai paket `regexp` (RE2) supaya aman dari ReDoS. Pattern custom divalidasi saat disimpan.

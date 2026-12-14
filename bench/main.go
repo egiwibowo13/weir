@@ -45,7 +45,13 @@ func run(ctx context.Context, nerURL, path string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	text := report(results, nerURL != "") + heldOutReport(held, unknown)
+	without := unknown
+	if nerURL != "" {
+		if without, err = scanSet(ctx, "", unknownNames()); err != nil {
+			return err
+		}
+	}
+	text := report(results, nerURL != "") + heldOutReport(held, unknown, without)
 	if path == "" {
 		_, err = io.WriteString(stdout, text)
 		return err
@@ -66,7 +72,7 @@ func scanSet(ctx context.Context, nerURL string, samples []sample) (results, err
 	return evaluate(ctx, engine, samples)
 }
 
-func heldOutReport(r, unknown results) string {
+func heldOutReport(r, unknown, without results) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `
 ## Held out set
@@ -82,11 +88,17 @@ weaker test than real data. Its misses were not used to change a detector.
 		b.WriteString(row(k.name, r.of(k.name)))
 	}
 	fmt.Fprintf(&b, "\n%s of the sentences with nothing to find had a detection (%d of %d).\n", percent(r.alarmed, r.negatives), r.alarmed, r.negatives)
-	s := unknown.of("PERSON")
+	s, alone := unknown.of("PERSON"), without.of("PERSON")
 	fmt.Fprintf(&b, `
 All names of the set above are in the name list of the detectors. Of %d names that are not in it, %s were
-found.
-`, s.values, percent(s.found, s.values))
+found, and %s without the NER service.
+`, s.values, percent(s.found, s.values), percent(alone.found, alone.values))
+	person := r.of("PERSON")
+	precision := float64(person.confirmed) / float64(max(person.reported, 1))
+	alarms := float64(r.alarmed) / float64(max(r.negatives, 1))
+	if precision < 0.8 || alarms > 0.03 {
+		b.WriteString("\n**Targets of plan T22b not met on this set:** precision of names at least 80%, and at most 3% of the\nsentences with nothing to find with a detection. Detectors prefer a false find over a missed value.\n")
+	}
 	return b.String()
 }
 
@@ -105,6 +117,7 @@ func measure(ctx context.Context, nerURL string) (results, error) {
 	for _, k := range kinds {
 		samples = append(samples, g.positives(k, perType)...)
 	}
+	samples = append(samples, g.phoneLists(perType)...)
 	for range negatives {
 		samples = append(samples, sample{text: g.negative()})
 	}
@@ -128,7 +141,7 @@ The data is synthetic and was written together with the detectors, so these numb
 detectors handle the expected formats. They are not a measure of accuracy on real traffic.
 
 `)
-	fmt.Fprintf(&b, "Data set: seed %d, %d sentences per type with one value each, %d sentences with nothing to find.\n\n", seed, perType, negatives)
+	fmt.Fprintf(&b, "Data set: seed %d, %d sentences per type with one value each, %d lists of three phone numbers and\n%d sentences with nothing to find. The detectors were tuned on it, those sentences included, so its\nnumbers are a ceiling.\n\n", seed, perType, perType, negatives)
 	b.WriteString(`* **Recall:** values fully covered by a detection of their own type.
 * **Partly:** values of which only a part is covered by their own type. The rest is sent on unless another
   detection hides it.
@@ -155,9 +168,17 @@ detectors handle the expected formats. They are not a measure of accuracy on rea
 
 * Numbers that are only recognized next to a word, written without it: KK, BPJS, bank accounts, and NPWP without dots.
 * Health terms and custom detectors, which are word lists.
+* Addresses without a street word, and places written in lower case other than large cities.
 * ORG: it has no values here, so it only shows up under false alarms.
 * Other formats. API keys are AWS AKIA, GitHub, OpenAI, Anthropic and Slack only. Cards are 16 digit Visa and
   Mastercard. IBANs are from Germany and Britain. Mobile numbers have 11 digits after the leading 0.
+
+
+## Cards no longer found
+
+A number is a card when it passes Luhn and has the first digits and length of Visa, Mastercard, American
+Express, Diners Club, JCB, Discover, UnionPay, Maestro or Mir, or when a word for a card is near it. Other
+numbers that pass Luhn, such as some store and fuel cards, are not found without such a word.
 
 `)
 	if ner {

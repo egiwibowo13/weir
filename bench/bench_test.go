@@ -19,7 +19,7 @@ func TestStructuredRecall(t *testing.T) {
 			continue // TestNamesAndAddresses
 		}
 		s := r.of(k.name)
-		if s.values != perType || float64(s.found) < 0.98*float64(s.values) {
+		if s.values < perType || float64(s.found) < 0.98*float64(s.values) {
 			t.Errorf("%s: %d of %d found", k.name, s.found, s.values)
 		}
 	}

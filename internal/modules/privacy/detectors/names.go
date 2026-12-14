@@ -1,6 +1,7 @@
 package detectors
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -15,7 +16,7 @@ import (
 const (
 	// Above the NER service, below every number and the address pattern.
 	scoreName = 0.65
-	maxName   = 4 // words
+	maxName   = 6 // words
 )
 
 var (
@@ -24,13 +25,13 @@ var (
 
 	// labels are followed by a name, however it is written.
 	labels = phrases(
-		"atas nama", "a n", "nama", "nama saya", "nama lengkap", "nama pasien", "nama nasabah", "nama pemohon",
+		"atas nama", "a n", "nama saya", "nama lengkap", "nama pasien", "nama nasabah", "nama pemohon",
 		"penerima manfaat", "pemegang polis",
 	)
 	// titles are followed by a name that starts with a capital or is known.
 	titles = phrases(
 		"pak", "bapak", "bu", "ibu", "sdr", "sdri", "saudara", "saudari", "tn", "tuan", "ny", "nyonya", "mr", "mrs",
-		"ms", "nasabah", "pasien", "dear", "kak", "mas", "mbak",
+		"ms", "nasabah", "pasien", "dear", "kak", "mas", "mbak", "nama",
 	)
 )
 
@@ -175,46 +176,51 @@ func findPeople(text string) []match {
 	return out
 }
 
-// startsSentence reports whether only space or a sentence end is before at.
-func startsSentence(text string, at int) bool {
-	before := strings.TrimRight(text[:at], " \t\r")
-	return before == "" || strings.ContainsRune(".!?\n", rune(before[len(before)-1]))
+var cityName = regexp.MustCompile(`^` + city + `$`)
+
+// NameAfterAddress reports whether a name found inside an address is a person
+// written after it: it follows a comma, with at most a title between, and is no
+// city. before is the part of the address in front of the name.
+func NameAfterAddress(before, name string) bool {
+	comma := strings.LastIndexByte(before, ',')
+	if comma < 0 || cityName.MatchString(name) {
+		return false
+	}
+	for _, w := range wordsOf(before[comma+1:]) {
+		if !titles.all[w.lower()] {
+			return false
+		}
+	}
+	return true
 }
 
-// trimEntity cuts common words off the edges of what the NER service found at
-// text[from:to], and drops it when nothing that could be a name is left. The
-// model takes labels, acronyms, amounts and first words of sentences for names.
-func trimEntity(kind, text string, from, to int) (start, end int, ok bool) {
-	value := text[from:to]
-	if strings.ContainsRune(value, '_') {
-		return 0, 0, false
-	}
+// streetWords start an address, so they stay part of one.
+var streetWords = map[string]bool{"jalan": true, "jln": true, "jl": true, "gang": true, "gg": true}
+
+// trimEntity cuts common words and numbers off the edges of what the NER
+// service found, and drops it only when nothing is left. The model takes
+// labels, acronyms and amounts for names, but a name lost is worse than a word
+// too many, so anything that could be one stays.
+func trimEntity(kind, value string) (start, end int, ok bool) {
 	words := wordsOf(value)
-	for len(words) > 0 && commonWords[words[0].lower()] {
+	filler := func(w word) bool {
+		lower := w.lower()
+		if knownNames[lower] || kind == "ADDRESS" && streetWords[lower] {
+			return false
+		}
+		// Numbers belong in an address, next to the name of a place.
+		return commonWords[lower] || kind != "ADDRESS" && strings.ContainsFunc(w.text, unicode.IsDigit)
+	}
+	for len(words) > 0 && filler(words[0]) {
 		words = words[1:]
 	}
-	for len(words) > 0 && commonWords[words[len(words)-1].lower()] {
+	for len(words) > 0 && filler(words[len(words)-1]) {
 		words = words[:len(words)-1]
 	}
-	if len(words) == 0 {
+	// Numbers alone, such as an amount, name no place.
+	named := func(w word) bool { return !strings.ContainsFunc(w.text, unicode.IsDigit) }
+	if !slices.ContainsFunc(words, named) {
 		return 0, 0, false
 	}
-	// Numbers belong in an address, next to the name of a place.
-	digit := func(w word) bool { return strings.ContainsFunc(w.text, unicode.IsDigit) }
-	named := func(w word) bool { return len(w.text) >= 3 && nameShaped(w.text) }
-	if slices.ContainsFunc(words, digit) && (kind != "ADDRESS" || !slices.ContainsFunc(words, named)) {
-		return 0, 0, false
-	}
-	start, end = words[0].start, words[len(words)-1].end
-	// A single unknown word has its capital from the sentence, not from being a
-	// name.
-	if len(words) == 1 && !knownNames[words[0].lower()] && startsSentence(text, from+start) {
-		return 0, 0, false
-	}
-	rest := value[start:end]
-	acronym := len(words) == 1 && len(rest) <= 5 && strings.ToUpper(rest) == rest && strings.ToLower(rest) != rest
-	if acronym || !strings.ContainsFunc(rest, unicode.IsLetter) {
-		return 0, 0, false
-	}
-	return start, end, true
+	return words[0].start, words[len(words)-1].end, true
 }

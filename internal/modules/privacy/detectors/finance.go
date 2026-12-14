@@ -3,7 +3,6 @@ package detectors
 import (
 	"regexp"
 	"slices"
-	"strings"
 )
 
 var ibanPattern = regexp.MustCompile(`[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}`)
@@ -50,6 +49,8 @@ func issued(d []byte) bool {
 	}
 	one, two, three, four := lead(1), lead(2), lead(3), lead(4)
 	switch {
+	case four >= 2200 && four <= 2204: // Mir
+		return length >= 16
 	case one == 4: // Visa
 		return length == 13 || length == 16 || length == 19
 	case two >= 51 && two <= 55 || four >= 2221 && four <= 2720: // Mastercard
@@ -70,25 +71,28 @@ func issued(d []byte) bool {
 	return false
 }
 
-var cardWords = regexp.MustCompile(`(?i)\b(?:kartu|card|cc|debit|kredit|credit|visa|mastercard|amex|jcb)\b`)
+// cardWords also matches field names, such as card_number and paymentCard.
+var cardWords = regexp.MustCompile(`(?:(?i:(?:^|[^a-z0-9])(?:kartu|card|cc|debit|kredit|credit|visa|mastercard|amex|jcb))|[a-z](?:Card|Kartu))`)
 
-// cardMentions says whether a card is mentioned shortly before a place. The
-// words are found once, and only when a number needs them.
+// cardMentions says whether a card is mentioned shortly before or after a
+// number. The words are found once, and only when a number needs them.
 type cardMentions struct {
-	text  string
-	ends  []int
-	found bool
+	text         string
+	starts, ends []int
+	found        bool
 }
 
-func (c *cardMentions) before(start int) bool {
+func (c *cardMentions) near(start, end int) bool {
 	if !c.found {
 		for _, m := range cardWords.FindAllStringIndex(c.text, -1) {
-			c.ends = append(c.ends, m[1])
+			c.starts, c.ends = append(c.starts, m[0]), append(c.ends, m[1])
 		}
 		c.found = true
 	}
-	i, _ := slices.BinarySearch(c.ends, start+1)
-	return i > 0 && start-c.ends[i-1] <= contextWindow
+	before, _ := slices.BinarySearch(c.ends, start+1)
+	after, _ := slices.BinarySearch(c.starts, end)
+	return before > 0 && start-c.ends[before-1] <= contextWindow ||
+		after < len(c.starts) && c.starts[after]-end <= contextWindow
 }
 
 // findCards reads digits joined by single spaces or hyphens. It tries every
@@ -122,7 +126,7 @@ func findCards(text string) []match {
 			i++
 		}
 		for n := count; n >= minCard; n-- {
-			if end := ends[n]; end > 0 && !wordAfter(text, end) && validCard(number[:n], func() bool { return spoken.before(start) }) {
+			if end := ends[n]; end > 0 && !wordAfter(text, end) && validCard(number[:n], func() bool { return spoken.near(start, end) }) {
 				if last := len(out) - 1; last >= 0 && start < out[last].end {
 					out[last].end = max(out[last].end, end)
 				} else {
@@ -137,13 +141,26 @@ func findCards(text string) []match {
 
 // validIBAN applies the mod 97 check of ISO 13616.
 func validIBAN(s string) bool {
-	s = strings.ReplaceAll(s, " ", "")
-	if len(s) < 15 || len(s) > 34 {
+	// Without spaces, in a buffer: this runs for every candidate of a large text.
+	var buf [34]byte
+	n := 0
+	for i := range len(s) {
+		if s[i] == ' ' {
+			continue
+		}
+		if n == len(buf) {
+			return false
+		}
+		buf[n] = s[i]
+		n++
+	}
+	if n < 15 {
 		return false
 	}
 	remainder := 0
-	for _, c := range s[4:] + s[:4] {
-		if c >= 'A' {
+	for i := range n {
+		// The first four characters are read last.
+		if c := buf[(i+4)%n]; c >= 'A' {
 			remainder = (remainder*100 + int(c-'A') + 10) % 97
 		} else {
 			remainder = (remainder*10 + int(c-'0')) % 97

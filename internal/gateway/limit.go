@@ -87,8 +87,9 @@ func setRetryAfter(w http.ResponseWriter, ex *exchange) {
 
 // settleTokens replaces the estimate once the request is over. With no count
 // from the provider, the estimate stays and the output seen is added. Only a
-// request that never reached a provider, or that it refused, is given back: a
-// caller that leaves has still used the model.
+// request that never reached a provider, or that it answered with an error, is
+// given back: a caller that leaves, or a provider that times out, has still
+// used the model.
 func (ex *exchange) settleTokens() {
 	if ex.settle == nil {
 		return

@@ -40,7 +40,7 @@ type exchange struct {
 	retryAfter int      // seconds, when the request is refused
 	estimated  int
 	sent       bool // a provider was called
-	refused    bool // and would not take the request
+	refused    bool // and was not reached, or answered with an error
 	output     int  // characters the model wrote
 	settle     func(context.Context, int)
 }

@@ -12,14 +12,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/platform/clock"
 )
 
 func standalone(svc Service, logs *strings.Builder) http.Handler {
 	r := chi.NewRouter()
-	api{svc: svc, logger: slog.New(slog.NewJSONHandler(logs, nil)), principal: func(context.Context) (apps.Principal, bool) {
-		return apps.Principal{TokenSecret: testSecret}, true
+	api{svc: svc, logger: slog.New(slog.NewJSONHandler(logs, nil)), secret: func(context.Context) ([]byte, bool) {
+		return testSecret, true
 	}}.routes(r)
 	return r
 }
@@ -83,6 +82,11 @@ func TestStandaloneTransformAndRestore(t *testing.T) {
 		t.Errorf("%s, want %s", got, want)
 	}
 
+	code, out = post(t, h, "/transform", `{"action":"mask","text":"https://x.io/a?token=5500005555555559"}`, "")
+	want = `{"data_class":"restricted","detections":[{"count":1,"type":"CREDIT_CARD"},{"count":1,"type":"URL_WITH_TOKEN"}],"text":"[URL_WITH_TOKEN]"}`
+	if got := asJSON(t, out); code != 200 || got != want {
+		t.Errorf("nested: %d %s", code, got)
+	}
 	code, out = post(t, h, "/transform", `{"action":"mask","text":"a `+email+`"}`, "")
 	want = `{"data_class":"confidential","detections":[{"count":1,"type":"EMAIL"}],"text":"a [EMAIL]"}`
 	if got := asJSON(t, out); code != 200 || got != want {

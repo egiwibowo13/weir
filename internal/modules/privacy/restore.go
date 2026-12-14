@@ -2,7 +2,6 @@ package privacy
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 )
 
@@ -19,6 +18,7 @@ var partialToken = regexp.MustCompile(`^<<?(?:[A-Za-z][A-Za-z0-9_]*>?)?$`)
 // Restore implements Tokenizer.
 func (tokenizer) Restore(text string, m Mapping) (string, []string) {
 	var unresolved []string
+	listed := map[string]bool{} // an answer can hold very many unknown tokens
 	out := tokenPattern.ReplaceAllStringFunc(text, func(found string) string {
 		if value, ok := m[found]; ok { // untouched, whatever case its type has
 			return value
@@ -27,7 +27,8 @@ func (tokenizer) Restore(text string, m Mapping) (string, []string) {
 		if value, ok := m["<<"+strings.ToUpper(parts[1])+"_"+strings.ToLower(parts[2])+">>"]; ok {
 			return value
 		}
-		if !slices.Contains(unresolved, found) {
+		if !listed[found] {
+			listed[found] = true
 			unresolved = append(unresolved, found)
 		}
 		return found
@@ -42,6 +43,7 @@ type StreamRestorer struct {
 	limit      int
 	held       string
 	unresolved []string
+	listed     map[string]bool
 }
 
 // NewStreamRestorer returns a restorer for the tokens of m.
@@ -50,7 +52,7 @@ func NewStreamRestorer(m Mapping) *StreamRestorer {
 	for token := range m {
 		limit = max(limit, len(token))
 	}
-	return &StreamRestorer{mapping: m, limit: limit}
+	return &StreamRestorer{mapping: m, limit: limit, listed: map[string]bool{}}
 }
 
 // Write takes the next chunk and returns the text that is ready, restored. What
@@ -83,7 +85,8 @@ func (r *StreamRestorer) Unresolved() []string { return r.unresolved }
 func (r *StreamRestorer) restore(text string) string {
 	out, unresolved := tokenizer{}.Restore(text, r.mapping)
 	for _, token := range unresolved {
-		if !slices.Contains(r.unresolved, token) {
+		if !r.listed[token] {
+			r.listed[token] = true
 			r.unresolved = append(r.unresolved, token)
 		}
 	}

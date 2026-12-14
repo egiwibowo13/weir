@@ -2,7 +2,6 @@ package privacy
 
 import (
 	"cmp"
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/platform/apierror"
 	"github.com/weirhq/weir/internal/platform/httpx"
 )
@@ -103,8 +101,8 @@ type restoreResponse struct {
 type api struct {
 	svc    Service
 	logger *slog.Logger
-	// principal returns the application of an authenticated request.
-	principal func(context.Context) (apps.Principal, bool)
+	// secret returns the token secret of the authenticated application.
+	secret TokenSecretFunc
 }
 
 func (a api) routes(r chi.Router) {
@@ -167,12 +165,12 @@ func (a api) transform(w http.ResponseWriter, r *http.Request) {
 	var mapping Mapping
 	var secret []byte
 	if req.Action == "tokenize" {
-		principal, ok := a.principal(r.Context())
-		if !ok || len(principal.TokenSecret) == 0 {
+		key, ok := a.secret(r.Context())
+		if !ok || len(key) == 0 {
 			a.fail(w, r, errors.New("privacy: no token secret for the request"))
 			return
 		}
-		secret, mapping = principal.TokenSecret, Mapping{}
+		secret, mapping = key, Mapping{}
 	}
 	found, class, ok := a.check(w, r, texts)
 	if !ok {
@@ -181,7 +179,8 @@ func (a api) transform(w http.ResponseWriter, r *http.Request) {
 
 	counts := map[string]int{}
 	for i, spans := range found.Texts {
-		for _, s := range spans {
+		// Nested detections count for the data class, so they are counted too.
+		for _, s := range slices.Concat(spans, found.Nested[i]) {
 			counts[s.Type]++
 		}
 		if mapping != nil {
@@ -240,8 +239,9 @@ func (a api) check(w http.ResponseWriter, r *http.Request, texts []string) (Scan
 		return ScanResult{}, "", false
 	}
 	found, err := a.svc.Scan(r.Context(), texts)
-	if err != nil {
-		return ScanResult{}, "", false // the caller is gone
+	if err != nil { // the request ended, but never answer it with a success
+		a.unavailable(w, r, err.Error())
+		return ScanResult{}, "", false
 	}
 	if len(found.Failed) > 0 {
 		a.unavailable(w, r, "detectors failed: "+strings.Join(found.Failed, ", "))

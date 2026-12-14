@@ -99,12 +99,7 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer, opts Opti
 		return fmt.Errorf("server: admin: %w", err)
 	}
 
-	v1, privacyAPI := app.Gateway.Routes, app.Privacy
-	if opts.PrivacyOnly {
-		v1 = nil
-	} else if !cfg.Privacy.StandaloneAPI {
-		privacyAPI = nil
-	}
+	v1, privacyAPI := dataPlaneAPIs(opts.PrivacyOnly, cfg.Privacy.StandaloneAPI, app.Gateway.Routes, app.Privacy)
 
 	logger.Info("weir started",
 		slog.Bool("chat_api", v1 != nil), slog.Bool("privacy_api", privacyAPI != nil),
@@ -116,6 +111,17 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer, opts Opti
 		endpoint{newHTTPServer(dataPlaneRouter(logger, registry, database, redis, v1, privacyAPI), logger), dataListener},
 		endpoint{newHTTPServer(adminRouter(logger, app.Admin), logger), adminListener},
 	)
+}
+
+// dataPlaneAPIs picks what the public port serves. A nil API is left out.
+func dataPlaneAPIs(privacyOnly, standalone bool, chat, privacyAPI func(chi.Router)) (v1, standaloneAPI func(chi.Router)) {
+	switch {
+	case privacyOnly:
+		return nil, privacyAPI
+	case standalone:
+		return chat, privacyAPI
+	}
+	return chat, nil
 }
 
 // background runs a loop and returns a function that stops it and waits.

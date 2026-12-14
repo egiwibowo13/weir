@@ -85,8 +85,15 @@ func Wire(d Deps) App {
 		Health: catalogMod.Monitor(usageMod.Service()),
 		Privacy: func(r chi.Router) {
 			r.Use(appsMod.Service().Authenticate)
-			privacyMod.StandaloneRoutes(r)
+			privacyMod.StandaloneRoutes(r, tokenSecret)
 		},
 		Gateway: gateway.New(gateway.Deps{Apps: appsMod.Service(), Catalog: catalogMod.Service(), Logger: d.Logger}),
 	}
+}
+
+// tokenSecret hands the privacy module the secret of the authenticated
+// application, so that it does not depend on the apps module.
+func tokenSecret(ctx context.Context) ([]byte, bool) {
+	principal, ok := apps.PrincipalFrom(ctx)
+	return principal.TokenSecret, ok
 }

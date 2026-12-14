@@ -78,3 +78,20 @@ func TestPrivacyMode(t *testing.T) {
 		t.Errorf("chat is served in privacy mode: %d", code)
 	}
 }
+
+func TestDataPlaneAPIs(t *testing.T) {
+	for name, tt := range map[string]struct {
+		privacyOnly, standalone bool
+		chat, privacyAPI        bool
+	}{
+		"default":                       {false, false, true, false},
+		"standalone switched on":        {false, true, true, true},
+		"privacy mode":                  {true, false, false, true},
+		"privacy mode, also configured": {true, true, false, true},
+	} {
+		chat, privacyAPI := dataPlaneAPIs(tt.privacyOnly, tt.standalone, noRoutes, noRoutes)
+		if (chat != nil) != tt.chat || (privacyAPI != nil) != tt.privacyAPI {
+			t.Errorf("%s: chat %v, privacy %v", name, chat != nil, privacyAPI != nil)
+		}
+	}
+}

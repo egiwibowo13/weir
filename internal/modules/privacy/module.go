@@ -7,7 +7,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/modules/audit"
 	"github.com/weirhq/weir/internal/modules/privacy/detectors"
 	"github.com/weirhq/weir/internal/platform/clock"
@@ -55,9 +54,10 @@ func (m *Module) Service() Service {
 }
 
 // StandaloneRoutes registers the standalone privacy API, relative to
-// /privacy/v1. The caller puts API key authentication in front of it.
-func (m *Module) StandaloneRoutes(r chi.Router) {
-	api{svc: m.svc, logger: m.deps.Logger, principal: apps.PrincipalFrom}.routes(r)
+// /privacy/v1. The caller puts API key authentication in front of it, and
+// secret returns the token secret of the application it found.
+func (m *Module) StandaloneRoutes(r chi.Router, secret TokenSecretFunc) {
+	api{svc: m.svc, logger: m.deps.Logger, secret: secret}.routes(r)
 }
 
 // Routes registers the admin API routes of the module.

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"testing/quick"
+	"time"
 )
 
 var (
@@ -166,6 +167,20 @@ func TestTolerantRestore(t *testing.T) {
 	got, unresolved := tok.Restore(in, m)
 	if got != in || !slices.Equal(unresolved, []string{"<<EMAIL_ffffffff>>", "<<PHONE_2c91a0f3>>"}) {
 		t.Errorf("%q, %v", got, unresolved)
+	}
+}
+
+// TestManyUnknownTokens would take minutes if listing them were quadratic.
+func TestManyUnknownTokens(t *testing.T) {
+	var text strings.Builder
+	for i := range 200_000 {
+		fmt.Fprintf(&text, "<<EMAIL_%08x>>", i)
+	}
+	start := time.Now()
+	_, unresolved := tok.Restore(text.String()+text.String(), Mapping{})
+	_, streamed := stream(Mapping{}, text.String(), text.String())
+	if len(unresolved) != 200_000 || len(streamed) != 200_000 || time.Since(start) > 30*time.Second {
+		t.Errorf("%d and %d tokens in %v", len(unresolved), len(streamed), time.Since(start))
 	}
 }
 

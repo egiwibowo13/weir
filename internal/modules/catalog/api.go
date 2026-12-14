@@ -19,6 +19,17 @@ type Service interface {
 	Resolve(ctx context.Context, name string) (*Target, error)
 	// RouteNames lists the routes that can be served.
 	RouteNames(ctx context.Context) ([]string, error)
+	// Routes lists the servable routes by name, with the model each starts
+	// with.
+	Routes(ctx context.Context) ([]RouteModel, error)
+}
+
+// RouteModel says what the primary model of a route may receive, and how its
+// provider keeps data.
+type RouteModel struct {
+	Route         string
+	MaxClass      string
+	ZeroRetention string
 }
 
 // Alerts records that something needs the attention of an admin. The usage

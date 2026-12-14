@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/weirhq/weir/internal/modules/catalog"
+	"github.com/weirhq/weir/internal/modules/policy"
 	"github.com/weirhq/weir/internal/modules/settings/dbgen"
 	"github.com/weirhq/weir/internal/platform/config"
 	"github.com/weirhq/weir/internal/platform/db/dbtest"
@@ -24,7 +25,10 @@ func (f *fakeCatalog) SyncFile(_ context.Context, file catalog.FileCatalog) erro
 	return nil
 }
 
-type fakePolicy struct{ sources [][]byte }
+type fakePolicy struct {
+	policy.Service
+	sources [][]byte
+}
 
 func (f *fakePolicy) SyncFiles(_ context.Context, sources [][]byte) error {
 	f.sources = sources

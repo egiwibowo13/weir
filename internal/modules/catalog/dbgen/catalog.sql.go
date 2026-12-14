@@ -233,6 +233,41 @@ func (q *Queries) ListProviders(ctx context.Context) ([]Provider, error) {
 	return items, nil
 }
 
+const listRouteModels = `-- name: ListRouteModels :many
+select r.name, m.max_class, p.zero_retention from routes r
+join models m on m.id = r.primary_model_id
+join providers p on p.id = m.provider_id
+where r.enabled and m.enabled and p.enabled
+order by r.name
+`
+
+type ListRouteModelsRow struct {
+	Name          string
+	MaxClass      DataClass
+	ZeroRetention ZdrStatus
+}
+
+// The model each servable route starts with.
+func (q *Queries) ListRouteModels(ctx context.Context) ([]ListRouteModelsRow, error) {
+	rows, err := q.db.Query(ctx, listRouteModels)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRouteModelsRow
+	for rows.Next() {
+		var i ListRouteModelsRow
+		if err := rows.Scan(&i.Name, &i.MaxClass, &i.ZeroRetention); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRouteNames = `-- name: ListRouteNames :many
 select r.name from routes r
 join models m on m.id = r.primary_model_id

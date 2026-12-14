@@ -72,3 +72,11 @@ join models m on m.id = r.primary_model_id
 join providers p on p.id = m.provider_id
 where r.enabled and m.enabled and p.enabled
 order by r.name;
+
+-- name: ListRouteModels :many
+-- The model each servable route starts with.
+select r.name, m.max_class, p.zero_retention from routes r
+join models m on m.id = r.primary_model_id
+join providers p on p.id = m.provider_id
+where r.enabled and m.enabled and p.enabled
+order by r.name;

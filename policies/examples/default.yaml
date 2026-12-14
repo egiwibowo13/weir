@@ -1,0 +1,13 @@
+# Example policy set. Point policies.files in weir.yaml at a copy of this file.
+# Without a matching policy the rules of the privacy mode apply. A policy that
+# matches replaces them, so an allow, mask or tokenize policy can be more
+# lenient than having none.
+policy_set: default
+policies:
+  - name: block_secrets
+    description: "Never send credentials"
+    when:
+      detection: [SECRET_API_KEY, PRIVATE_KEY, DB_CONNECTION]
+    then:
+      action: block
+      message: "Request contains credentials"

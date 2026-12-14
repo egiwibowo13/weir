@@ -140,6 +140,15 @@ func (c *classifier) Classify(ctx context.Context, result ScanResult, floor Data
 	return out, nil
 }
 
+// Types implements Classifier.
+func (c *classifier) Types(ctx context.Context) ([]string, error) {
+	classes, err := c.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(classes)), nil
+}
+
 // load returns the class of every known type. Once classes are read, one
 // request at a time refreshes them while the others go on with what is there,
 // and they stay in use when the database cannot be read.

@@ -36,11 +36,12 @@ var anyToken = regexp.MustCompile(`<<[A-Z_]+_[0-9a-f]{8}>>`)
 // echo is a provider that answers with what it received, so that a restored
 // answer shows the tokens were put back.
 type echo struct {
-	mu    sync.Mutex
-	body  string
-	usage string // added to answers, when set
-	fail  int    // status to answer with instead, when set
-	say   string // added to the text of answers, when set
+	mu      sync.Mutex
+	body    string
+	usage   string // added to answers, when set
+	fail    int    // status to answer with instead, when set
+	say     string // added to the text of answers, when set
+	sayArgs string // an extra value in the arguments of the call, when set
 	// noStreamOptions refuses stream_options, as some compatible servers do.
 	noStreamOptions bool
 }
@@ -96,9 +97,13 @@ func (e *echo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	text, _ := req.Messages[len(req.Messages)-1].Content.(string)
 	e.mu.Lock()
 	text += e.say
+	more := ""
+	if e.sayArgs != "" {
+		more = `,"cc":"` + e.sayArgs + `"`
+	}
 	e.mu.Unlock()
 	token := anyToken.FindString(text)
-	args, _ := json.Marshal(`{"to":"` + token + `"}`)
+	args, _ := json.Marshal(`{"to":"` + token + `"` + more + `}`)
 	content, _ := json.Marshal(text)
 	if !req.Stream {
 		_, _ = io.WriteString(w, `{"id":"r","object":"chat.completion","created":1,"model":"v","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":`+
@@ -115,7 +120,7 @@ func (e *echo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for i := 0; i < len(text); i += 5 {
 		send(map[string]any{"content": text[i:min(i+5, len(text))]}, "")
 	}
-	arguments := `{"to":"` + token + `"}`
+	arguments := `{"to":"` + token + `"` + more + `}`
 	for i := 0; i < len(arguments); i += 5 {
 		send(map[string]any{"tool_calls": []any{map[string]any{"index": 0, "function": map[string]any{"arguments": arguments[i:min(i+5, len(arguments))]}}}}, "")
 	}
@@ -136,6 +141,8 @@ type privacyEnv struct {
 	database     *db.DB
 	serve        func(usage.Limiter) string
 	recorder     usage.Recorder // of the instances started next
+	// wrap changes the privacy service of the instances started next.
+	wrap func(privacy.Service) privacy.Service
 	// flush stops the audit writer once all queued events are stored.
 	flush func()
 }
@@ -237,7 +244,7 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: e.logs}, nil))
 	// serve starts one instance of the gateway on the shared database.
 	e.serve = func(limiter usage.Limiter) string {
-		g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: privacyModule.Service(), Policy: policyModule.Service(), Audit: auditModule.Service(), Limiter: limiter, Usage: e.recorder, Logger: logger})
+		g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: e.privacy(privacyModule.Service()), Policy: policyModule.Service(), Audit: auditModule.Service(), Limiter: limiter, Usage: e.recorder, Logger: logger})
 		r := chi.NewRouter()
 		r.Use(httpx.RequestID, httpx.Log(logger))
 		r.Route("/v1", g.Routes)
@@ -567,4 +574,11 @@ func TestPrivacyCheckFails(t *testing.T) {
 	if !strings.Contains(e.logs.String(), policy.WarningCheckFailed) {
 		t.Error("no warning")
 	}
+}
+
+func (e *privacyEnv) privacy(s privacy.Service) privacy.Service {
+	if e.wrap != nil {
+		return e.wrap(s)
+	}
+	return s
 }

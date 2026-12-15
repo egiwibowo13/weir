@@ -20,6 +20,8 @@ const (
 	maxBody = 16 << 20
 	// writeTimeout frees a stream whose client stops reading.
 	writeTimeout = time.Minute
+	// monitorScanTimeout bounds the check of a streamed answer after its end.
+	monitorScanTimeout = 10 * time.Second
 
 	decisionHeader = "X-Weir-Decision"
 )
@@ -229,7 +231,10 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 			send([]byte("[DONE]"))
 			if ex.principal.Mode == policy.ModeMonitor && !buffer.over {
 				// Recorded after the end, as nothing is changed in monitor mode.
-				_ = g.screen(r.Context(), ex, buffer.items())
+				// The caller may be gone, and the detection is still wanted.
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), monitorScanTimeout)
+				_ = g.screen(ctx, ex, buffer.items())
+				cancel()
 			}
 			return
 		}

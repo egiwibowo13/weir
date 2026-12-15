@@ -30,9 +30,12 @@ const (
 	// warnOutputUnchecked marks an answer too large to hold for a check.
 	warnOutputUnchecked = "output_not_checked"
 
-	// maxOutputBuffer is the most text of one answer that is held for a check.
-	maxOutputBuffer = 8 << 20
+	defaultOutputBuffer = 8 << 20
 )
+
+// maxOutputBuffer is the most text of one answer that is held for a check.
+// Tests lower it.
+var maxOutputBuffer = defaultOutputBuffer //nolint:gochecknoglobals // a limit that tests lower
 
 // normalizeValue makes values of the request and of the answer comparable.
 func normalizeValue(v string) string {
@@ -171,7 +174,7 @@ func (ex *exchange) fresh(text string, spans []privacy.Span) []privacy.Span {
 }
 
 func isStrict(ex *exchange) bool {
-	return ex.principal.Mode != policy.ModeMonitor && ex.principal.Mode != policy.ModeBalanced
+	return ex.principal.Mode == policy.ModeStrict
 }
 
 func appendOnce(list []string, v string) []string {

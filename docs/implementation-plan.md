@@ -700,6 +700,8 @@ policies:
 | detector/NER error atau timeout | allow + warning | allow + warning + alert (fail open) | 503 `privacy_check_unavailable` (fail closed) |
 | output scan (P1) | log saja | tokenize ulang data baru yang tidak ada di input | sama, dengan buffer penuh sebelum kirim |
 
+Catatan output scan (T38): Balanced dan Strict menahan stream sampai selesai, lalu memindai dan mengirim. Monitor melakukan stream langsung dan mencatat deteksi setelah akhir stream. Provider yang terputus di tengah stream pada Balanced menghasilkan 502 tanpa teks. Jawaban lebih dari 8 MiB tidak bisa ditahan: Strict menolak dengan 503, mode lain mengirim apa adanya dengan warning `output_not_checked`.
+
 Aturan tambahan yang selalu berlaku di semua mode: model tujuan tidak boleh menerima data dengan kelas di atas `max_class` miliknya setelah transformasi. Data yang sudah ditokenisasi dihitung sebagai `internal`.
 
 ### 8.5 Tokenisasi

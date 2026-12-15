@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Field, Select } from '../../../shared/components'
 import { useCreateModel, useDeleteModel, useUpdateModel, type Model, type Provider } from '../api'
-import { classOptions, formErrors, providerName } from '../format'
+import { classOptions, formErrors, providerName, slugHint } from '../format'
 import { DeleteButton, EnabledField, Footer, FormError, ManagedNote } from './FormParts'
 
 interface ModelDialogProps {
@@ -61,7 +61,7 @@ export function ModelDialog({ model, providers, onClose }: ModelDialogProps) {
               label="Model ID"
               className="font-mono"
               disabled={Boolean(model)}
-              hint={model ? undefined : 'Lowercase letters, numbers and underscores'}
+              hint={model ? undefined : slugHint}
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
               error={server.fields.slug}

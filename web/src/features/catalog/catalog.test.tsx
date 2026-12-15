@@ -135,6 +135,32 @@ describe('providers and models', () => {
     expect(within(dialog).getByLabelText('Location').closest('fieldset[disabled]')).toBeTruthy()
   })
 
+  it('asks an Ollama provider with a stored key for it again', async () => {
+    const ollama = { ...provider, slug: 'ollama', kind: 'ollama', base_url: 'http://localhost:11434' }
+    const problem = 'Enter the key again to change the address'
+    const { user } = start(paths.providers, {
+      providers: [ollama],
+      write: () => json({ error: { code: 'validation_failed', message: 'Check the fields', fields: { api_key: problem } } }, 400),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Ollama' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText(problem)).toBeTruthy()
+    expect(screen.getByLabelText('API key').getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('shows an error of a field that is not on screen', async () => {
+    const ollama = { ...provider, slug: 'ollama', kind: 'ollama', has_credentials: false }
+    const { user } = start(paths.providers, {
+      providers: [ollama],
+      write: () =>
+        json({ error: { code: 'validation_failed', message: 'Check the fields', fields: { api_key: 'Required' } } }, 400),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Ollama' }))
+    expect(screen.queryByLabelText('API key')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Required')
+  })
+
   it('shows why a model cannot be deleted', async () => {
     const message = 'A route uses this model. Change the route first'
     const { user, writes } = start(paths.providers, {

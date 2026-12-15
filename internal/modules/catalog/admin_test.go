@@ -240,6 +240,16 @@ func TestAdminAPI(t *testing.T) {
 	if route["timeout_ms"] != 30000.0 || route["max_retries"] != 2.0 {
 		t.Errorf("route defaults: %v", route)
 	}
+	// A route and a model never share a name, in either order.
+	if code, _ := errorOf(call(http.MethodPost, "/routes",
+		obj{"name": "two", "primary_model_id": id(model)}, http.StatusConflict)); code != "name_taken" {
+		t.Errorf("route named like a model: %s", code)
+	}
+	for _, slug := range []string{"chat", "filed_route"} {
+		if code, _ := errorOf(call(http.MethodPost, "/models", newModel(slug), http.StatusConflict)); code != "name_taken" {
+			t.Errorf("model named like route %s: %s", slug, code)
+		}
+	}
 	apps.users[uuid.MustParse(id(route))] = []string{"Support Copilot"}
 	patched := call(http.MethodPatch, "/routes/"+id(route), obj{"fallback_model_id": nil, "timeout_ms": 60000}, http.StatusOK)
 	if patched["fallback_model_id"] != nil || patched["timeout_ms"] != 60000.0 || fmt.Sprint(patched["used_by"]) != "[Support Copilot]" {

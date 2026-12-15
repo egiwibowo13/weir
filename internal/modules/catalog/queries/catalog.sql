@@ -148,3 +148,15 @@ returning *;
 
 -- name: DeleteRoute :exec
 delete from routes where id = $1;
+
+-- Route names and model slugs share one namespace, as apps send either one as
+-- the model name. The lock holds until the transaction ends.
+
+-- name: LockName :exec
+select pg_advisory_xact_lock(hashtextextended(sqlc.arg(name)::text, 0));
+
+-- name: ModelSlugExists :one
+select exists (select 1 from models where slug = $1);
+
+-- name: RouteNameExists :one
+select exists (select 1 from routes where name = $1);

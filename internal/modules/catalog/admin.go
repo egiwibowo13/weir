@@ -207,9 +207,33 @@ func pgCode(err error) (code, table string) {
 	return "", ""
 }
 
+// withFreeName runs create in a transaction, unless the other kind of entity
+// already has the name. Resolve would pick the route and hide the model.
+// weir.yaml is not checked here.
+func (s *service) withFreeName(ctx context.Context, name string,
+	taken func(*dbgen.Queries, context.Context, string) (bool, error), conflict conflictError,
+	create func(*dbgen.Queries) error,
+) error {
+	return s.deps.DB.WithTx(ctx, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
+		if err := q.LockName(ctx, name); err != nil {
+			return err
+		}
+		exists, err := taken(q, ctx, name)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return conflict
+		}
+		return create(q)
+	})
+}
+
 func checkSlug(value, field string, invalid validationError) {
 	if len(value) > maxSlugChars || !slugPattern.MatchString(value) {
-		invalid[field] = "Use lowercase letters, numbers and underscores"
+		invalid[field] = "Use up to 100 lowercase letters, numbers, underscores, dots, colons or dashes. " +
+			"Start with a letter or number"
 	}
 }
 
@@ -589,11 +613,17 @@ func (s *service) createModel(ctx context.Context, in newModel) (modelView, erro
 	if err != nil {
 		return modelView{}, fmt.Errorf("catalog: new id: %w", err)
 	}
-	row, err := s.queries().CreateModel(ctx, dbgen.CreateModelParams{
-		ID: id, Slug: in.Slug, ProviderID: in.ProviderID, ProviderModel: in.ProviderModel,
-		DisplayName: in.DisplayName, MaxClass: dbgen.DataClass(in.MaxClass),
-		PriceInPerMtok: priceIn, PriceOutPerMtok: priceOut,
-	})
+	var row dbgen.Model
+	err = s.withFreeName(ctx, in.Slug, (*dbgen.Queries).RouteNameExists,
+		conflictError{"name_taken", "A route already uses this ID"},
+		func(q *dbgen.Queries) (err error) {
+			row, err = q.CreateModel(ctx, dbgen.CreateModelParams{
+				ID: id, Slug: in.Slug, ProviderID: in.ProviderID, ProviderModel: in.ProviderModel,
+				DisplayName: in.DisplayName, MaxClass: dbgen.DataClass(in.MaxClass),
+				PriceInPerMtok: priceIn, PriceOutPerMtok: priceOut,
+			})
+			return err
+		})
 	switch code, _ := pgCode(err); {
 	case code == uniqueViolation:
 		return modelView{}, conflictError{"name_taken", "A model with this ID already exists"}
@@ -777,10 +807,16 @@ func (s *service) createRoute(ctx context.Context, in newRoute) (routeView, erro
 	if err != nil {
 		return routeView{}, fmt.Errorf("catalog: new id: %w", err)
 	}
-	row, err := s.queries().CreateRoute(ctx, dbgen.CreateRouteParams{
-		ID: id, Name: in.Name, PrimaryModelID: route.PrimaryModelID, FallbackModelID: route.FallbackModelID,
-		TimeoutMs: route.TimeoutMs, MaxRetries: route.MaxRetries,
-	})
+	var row dbgen.Route
+	err = s.withFreeName(ctx, in.Name, (*dbgen.Queries).ModelSlugExists,
+		conflictError{"name_taken", "A model already uses this name"},
+		func(q *dbgen.Queries) (err error) {
+			row, err = q.CreateRoute(ctx, dbgen.CreateRouteParams{
+				ID: id, Name: in.Name, PrimaryModelID: route.PrimaryModelID, FallbackModelID: route.FallbackModelID,
+				TimeoutMs: route.TimeoutMs, MaxRetries: route.MaxRetries,
+			})
+			return err
+		})
 	if code, _ := pgCode(err); code == uniqueViolation {
 		return routeView{}, conflictError{"name_taken", "A route with this name already exists"}
 	}

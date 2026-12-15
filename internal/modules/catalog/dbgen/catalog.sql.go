@@ -575,6 +575,18 @@ func (q *Queries) LockModel(ctx context.Context, id uuid.UUID) (Model, error) {
 	return i, err
 }
 
+const lockName = `-- name: LockName :exec
+
+select pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// Route names and model slugs share one namespace, as apps send either one as
+// the model name. The lock holds until the transaction ends.
+func (q *Queries) LockName(ctx context.Context, name string) error {
+	_, err := q.db.Exec(ctx, lockName, name)
+	return err
+}
+
 const lockProvider = `-- name: LockProvider :one
 select id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled from providers where id = $1 for update
 `
@@ -623,6 +635,17 @@ func (q *Queries) LockRoute(ctx context.Context, id uuid.UUID) (Route, error) {
 		&i.Enabled,
 	)
 	return i, err
+}
+
+const modelSlugExists = `-- name: ModelSlugExists :one
+select exists (select 1 from models where slug = $1)
+`
+
+func (q *Queries) ModelSlugExists(ctx context.Context, slug string) (bool, error) {
+	row := q.db.QueryRow(ctx, modelSlugExists, slug)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const pageModels = `-- name: PageModels :many
@@ -752,6 +775,17 @@ func (q *Queries) PageRoutes(ctx context.Context, arg PageRoutesParams) ([]Route
 		return nil, err
 	}
 	return items, nil
+}
+
+const routeNameExists = `-- name: RouteNameExists :one
+select exists (select 1 from routes where name = $1)
+`
+
+func (q *Queries) RouteNameExists(ctx context.Context, name string) (bool, error) {
+	row := q.db.QueryRow(ctx, routeNameExists, name)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setProviderHealth = `-- name: SetProviderHealth :exec

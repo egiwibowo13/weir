@@ -22,7 +22,17 @@ export function EditProviderDialog({ provider, onClose }: { provider: Provider; 
 
   const readOnly = provider.managed_by_file
   const showAddress = provider.kind === 'ollama' || provider.kind === 'openai_compatible' || provider.base_url !== null
+  // An Ollama server can have a stored key too, set through the API or weir.yaml.
+  const showKey = !readOnly && (provider.kind !== 'ollama' || provider.has_credentials)
   const server = formErrors(update.error ?? remove.error)
+  // An error of a field that is not on screen must not be lost.
+  const rendered = ['location', 'zero_retention', 'training_use', 'source_url']
+  if (showAddress) rendered.push('base_url')
+  if (showKey) rendered.push('api_key')
+  const unrendered = Object.entries(server.fields)
+    .filter(([field]) => !rendered.includes(field))
+    .map(([, problem]) => problem)
+  const message = server.message ?? (unrendered.join('. ') || undefined)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -54,7 +64,7 @@ export function EditProviderDialog({ provider, onClose }: { provider: Provider; 
                 error={server.fields.base_url}
               />
             )}
-            {provider.kind !== 'ollama' && !readOnly && (
+            {showKey && (
               <Field
                 label="API key"
                 type="password"
@@ -75,7 +85,7 @@ export function EditProviderDialog({ provider, onClose }: { provider: Provider; 
           <EnabledField checked={enabled} onChange={setEnabled} />
         </fieldset>
         <ConnectionTest test={test} />
-        {server.message && <FormError message={server.message} />}
+        {message && <FormError message={message} />}
         <Footer>
           {!readOnly && (
             <DeleteButton

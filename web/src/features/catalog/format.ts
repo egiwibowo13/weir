@@ -8,6 +8,9 @@ export const kindLabels: Record<ProviderKind, string> = {
   openai_compatible: 'OpenAI compatible',
 }
 
+/** What the server accepts for provider names and model IDs. */
+export const slugHint = 'Lowercase letters, numbers, underscores, dots, colons and dashes. Start with a letter or number'
+
 /** A provider is named after its kind unless it was given another name. */
 export function providerName(provider: Pick<Provider, 'slug' | 'kind'>): string {
   return provider.slug === provider.kind ? kindLabels[provider.kind] : provider.slug

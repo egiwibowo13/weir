@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Field, Select } from '../../../shared/components'
 import { useCreateProvider, useTestProvider, type ProviderKind } from '../api'
-import { formErrors, kindLabels, providerName } from '../format'
+import { formErrors, kindLabels, providerName, slugHint } from '../format'
 import { ConnectionTest } from './ConnectionTest'
 import { Footer, FormError } from './FormParts'
 import { emptyPosture, postureBody, PostureFields } from './PostureFields'
@@ -77,7 +77,7 @@ export function ConnectProviderDialog({ onClose }: { onClose: () => void }) {
             label="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            hint="Lowercase letters, numbers and underscores"
+            hint={slugHint}
             error={server.fields.slug}
           />
           {needsAddress && (

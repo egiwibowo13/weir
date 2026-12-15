@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -37,6 +38,9 @@ func (s service) Sync(ctx context.Context, cfg *config.Config) error {
 	})
 	if err != nil {
 		return fmt.Errorf("settings: sync: %w", err)
+	}
+	if err := s.warnPacks(ctx); err != nil {
+		return err
 	}
 
 	err = s.deps.Catalog.SyncFile(ctx, catalog.FileCatalog{Providers: cfg.Providers, Models: cfg.Models, Routes: cfg.Routes})
@@ -148,6 +152,35 @@ func syncProject(ctx context.Context, q *dbgen.Queries, cfg *config.Config) erro
 		}
 	}
 	return nil
+}
+
+// warnPacks tells the operator when the chosen packs leave out secrets, which
+// run all the same.
+func (s service) warnPacks(ctx context.Context) error {
+	packs, err := s.DetectorPacks(ctx)
+	if err != nil {
+		return err
+	}
+	if packs != nil && !slices.Contains(packs, "secrets") {
+		s.deps.Logger.WarnContext(ctx, "detector_packs does not list secrets, secret detection stays on")
+	}
+	return nil
+}
+
+// DetectorPacks implements Service. Sync has already written the values of
+// weir.yaml over the stored ones.
+func (s service) DetectorPacks(ctx context.Context) ([]string, error) {
+	org, err := dbgen.New(s.deps.DB.Pool).GetOrganization(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("settings: read organization: %w", err)
+	}
+	var stored struct {
+		DetectorPacks []string `json:"detector_packs"`
+	}
+	if err := json.Unmarshal(org.Settings, &stored); err != nil {
+		return nil, fmt.Errorf("settings: decode settings: %w", err)
+	}
+	return stored.DetectorPacks, nil
 }
 
 // DefaultProjectID implements Service.

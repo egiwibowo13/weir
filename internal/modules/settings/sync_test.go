@@ -3,8 +3,11 @@ package settings
 import (
 	"context"
 	"encoding/base64"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/weirhq/weir/internal/modules/catalog"
@@ -109,6 +112,57 @@ func TestSync(t *testing.T) {
 	var same bool
 	if err := database.Pool.QueryRow(ctx, `select settings = $1::jsonb from organization`, want).Scan(&same); err != nil || !same {
 		t.Errorf("settings = %s, err %v", second.Settings, err)
+	}
+}
+
+// weir.yaml wins for the packs it sets, the stored choice survives otherwise,
+// and leaving out secrets is accepted with a warning.
+func TestDetectorPacks(t *testing.T) {
+	ctx := context.Background()
+	database := dbtest.Start(t)
+	if _, err := database.MigrateUp(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var logs strings.Builder
+	svc := New(Deps{
+		DB: database, Catalog: &fakeCatalog{}, Policy: &fakePolicy{},
+		Logger: slog.New(slog.NewTextHandler(&logs, nil)),
+	}).Service()
+	if _, err := svc.DetectorPacks(ctx); err == nil {
+		t.Error("no error without an organization")
+	}
+
+	for _, step := range []struct {
+		name      string
+		dashboard string // stored before the start, when not empty
+		yaml      string
+		want      []string
+		warns     bool
+	}{
+		{"defaults", "", "", []string{"global", "indonesia", "secrets"}, false},
+		{"dashboard choice survives", `["global"]`, "", []string{"global"}, true},
+		{"file wins", `["indonesia"]`, "privacy: { detector_packs: [global, secrets] }", []string{"global", "secrets"}, false},
+		{"file without secrets", "", "privacy: { detector_packs: [indonesia] }", []string{"indonesia"}, true},
+		{"empty list in the file", "", "privacy: { detector_packs: [] }", []string{}, true},
+		{"nothing stored", `null`, "", nil, false},
+	} {
+		if step.dashboard != "" {
+			_, err := database.Pool.Exec(ctx, `update organization set settings = jsonb_set(settings, '{detector_packs}', $1::jsonb)`, step.dashboard)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		logs.Reset()
+		if err := svc.Sync(ctx, load(t, step.yaml)); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		got, err := svc.DetectorPacks(ctx)
+		if err != nil || !slices.Equal(got, step.want) || (got == nil) != (step.want == nil) {
+			t.Errorf("%s: got %#v, err %v", step.name, got, err)
+		}
+		if warned := strings.Contains(logs.String(), "secret detection stays on"); warned != step.warns {
+			t.Errorf("%s: warned %v, log %q", step.name, warned, logs.String())
+		}
 	}
 }
 

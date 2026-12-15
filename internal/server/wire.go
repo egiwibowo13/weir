@@ -26,6 +26,7 @@ import (
 	"github.com/weirhq/weir/internal/platform/config"
 	"github.com/weirhq/weir/internal/platform/crypto"
 	"github.com/weirhq/weir/internal/platform/db"
+	"github.com/weirhq/weir/internal/platform/telemetry"
 )
 
 // Deps holds the platform handles shared by all modules.
@@ -35,7 +36,8 @@ type Deps struct {
 	Crypto *crypto.Cipher
 	Clock  clock.Clock
 	Logger *slog.Logger
-	NER    config.NER // the zero value leaves the NER service off
+	NER    config.NER        // the zero value leaves the NER service off
+	Tracer *telemetry.Tracer // nil records no spans
 	// RetentionDays of audit events. Zero keeps everything.
 	RetentionDays int
 	Registry      prometheus.Registerer // may be nil
@@ -115,7 +117,7 @@ func Wire(d Deps) App {
 		},
 		Gateway: gateway.New(gateway.Deps{
 			Apps: appsMod.Service(), Catalog: catalogMod.Service(),
-			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Audit: auditMod.Service(), Limiter: usageMod.Limiter(), Usage: usageMod.Recorder(), Logger: d.Logger,
+			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Audit: auditMod.Service(), Limiter: usageMod.Limiter(), Usage: usageMod.Recorder(), Logger: d.Logger, Tracer: d.Tracer,
 		}),
 	}
 }

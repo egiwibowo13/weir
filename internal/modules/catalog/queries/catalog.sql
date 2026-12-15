@@ -80,3 +80,71 @@ join models m on m.id = r.primary_model_id
 join providers p on p.id = m.provider_id
 where r.enabled and m.enabled and p.enabled
 order by r.name;
+
+-- Admin API. Lists page over UUID v7 IDs.
+
+-- name: PageProviders :many
+select * from providers where id > sqlc.arg(after)::uuid order by id limit sqlc.arg(max_rows);
+
+-- name: GetProvider :one
+select * from providers where id = $1;
+
+-- name: LockProvider :one
+select * from providers where id = $1 for update;
+
+-- name: CreateProvider :one
+insert into providers (id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url,
+  posture_verified_at, posture_verified_by)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+returning *;
+
+-- name: UpdateProvider :one
+update providers set base_url = $2, credentials_enc = $3, location = $4, zero_retention = $5, training_use = $6,
+  posture_source_url = $7, posture_verified_at = $8, posture_verified_by = $9, enabled = $10
+where id = $1
+returning *;
+
+-- name: DeleteProvider :exec
+delete from providers where id = $1;
+
+-- name: PageModels :many
+select * from models where id > sqlc.arg(after)::uuid order by id limit sqlc.arg(max_rows);
+
+-- name: GetModel :one
+select * from models where id = $1;
+
+-- name: LockModel :one
+select * from models where id = $1 for update;
+
+-- name: CreateModel :one
+insert into models (id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+returning *;
+
+-- name: UpdateModel :one
+update models set provider_model = $2, display_name = $3, max_class = $4, price_in_per_mtok = $5,
+  price_out_per_mtok = $6, enabled = $7
+where id = $1
+returning *;
+
+-- name: DeleteModel :exec
+delete from models where id = $1;
+
+-- name: PageRoutes :many
+select * from routes where id > sqlc.arg(after)::uuid order by id limit sqlc.arg(max_rows);
+
+-- name: LockRoute :one
+select * from routes where id = $1 for update;
+
+-- name: CreateRoute :one
+insert into routes (id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries)
+values ($1, $2, $3, $4, $5, $6)
+returning *;
+
+-- name: UpdateRoute :one
+update routes set primary_model_id = $2, fallback_model_id = $3, timeout_ms = $4, max_retries = $5, enabled = $6
+where id = $1
+returning *;
+
+-- name: DeleteRoute :exec
+delete from routes where id = $1;

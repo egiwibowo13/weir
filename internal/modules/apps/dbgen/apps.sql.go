@@ -319,6 +319,37 @@ func (q *Queries) ListApplications(ctx context.Context, arg ListApplicationsPara
 	return items, nil
 }
 
+const listDefaultRouteUsers = `-- name: ListDefaultRouteUsers :many
+select default_route_id::uuid as route_id, name from applications
+where deleted_at is null and default_route_id is not null
+order by name
+`
+
+type ListDefaultRouteUsersRow struct {
+	RouteID uuid.UUID
+	Name    string
+}
+
+func (q *Queries) ListDefaultRouteUsers(ctx context.Context) ([]ListDefaultRouteUsersRow, error) {
+	rows, err := q.db.Query(ctx, listDefaultRouteUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDefaultRouteUsersRow
+	for rows.Next() {
+		var i ListDefaultRouteUsersRow
+		if err := rows.Scan(&i.RouteID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listKeyIDs = `-- name: ListKeyIDs :many
 select id from api_keys where application_id = $1 and revoked_at is null
 `
@@ -366,6 +397,17 @@ func (q *Queries) LockApplication(ctx context.Context, id uuid.UUID) (Applicatio
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const releaseDeletedDefaultRoute = `-- name: ReleaseDeletedDefaultRoute :exec
+update applications set default_route_id = null
+where default_route_id = $1::uuid and deleted_at is not null
+`
+
+// A deleted application must not keep a route from being removed.
+func (q *Queries) ReleaseDeletedDefaultRoute(ctx context.Context, routeID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, releaseDeletedDefaultRoute, routeID)
+	return err
 }
 
 const revokeAPIKey = `-- name: RevokeAPIKey :execrows

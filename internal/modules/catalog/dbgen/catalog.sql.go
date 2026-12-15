@@ -13,6 +13,175 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const createModel = `-- name: CreateModel :one
+insert into models (id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+returning id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok, enabled, managed_by_file, created_at
+`
+
+type CreateModelParams struct {
+	ID              uuid.UUID
+	Slug            string
+	ProviderID      uuid.UUID
+	ProviderModel   string
+	DisplayName     string
+	MaxClass        DataClass
+	PriceInPerMtok  *decimal.Decimal
+	PriceOutPerMtok *decimal.Decimal
+}
+
+func (q *Queries) CreateModel(ctx context.Context, arg CreateModelParams) (Model, error) {
+	row := q.db.QueryRow(ctx, createModel,
+		arg.ID,
+		arg.Slug,
+		arg.ProviderID,
+		arg.ProviderModel,
+		arg.DisplayName,
+		arg.MaxClass,
+		arg.PriceInPerMtok,
+		arg.PriceOutPerMtok,
+	)
+	var i Model
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.ProviderID,
+		&i.ProviderModel,
+		&i.DisplayName,
+		&i.MaxClass,
+		&i.PriceInPerMtok,
+		&i.PriceOutPerMtok,
+		&i.Enabled,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const createProvider = `-- name: CreateProvider :one
+insert into providers (id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url,
+  posture_verified_at, posture_verified_by)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+returning id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled
+`
+
+type CreateProviderParams struct {
+	ID                uuid.UUID
+	Slug              string
+	Kind              ProviderKind
+	BaseUrl           *string
+	CredentialsEnc    []byte
+	Location          string
+	ZeroRetention     ZdrStatus
+	TrainingUse       TriState
+	PostureSourceUrl  *string
+	PostureVerifiedAt *time.Time
+	PostureVerifiedBy *uuid.UUID
+}
+
+func (q *Queries) CreateProvider(ctx context.Context, arg CreateProviderParams) (Provider, error) {
+	row := q.db.QueryRow(ctx, createProvider,
+		arg.ID,
+		arg.Slug,
+		arg.Kind,
+		arg.BaseUrl,
+		arg.CredentialsEnc,
+		arg.Location,
+		arg.ZeroRetention,
+		arg.TrainingUse,
+		arg.PostureSourceUrl,
+		arg.PostureVerifiedAt,
+		arg.PostureVerifiedBy,
+	)
+	var i Provider
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Kind,
+		&i.BaseUrl,
+		&i.CredentialsEnc,
+		&i.Location,
+		&i.ZeroRetention,
+		&i.TrainingUse,
+		&i.PostureSourceUrl,
+		&i.PostureVerifiedAt,
+		&i.PostureVerifiedBy,
+		&i.Health,
+		&i.HealthCheckedAt,
+		&i.HealthLatencyMs,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
+	)
+	return i, err
+}
+
+const createRoute = `-- name: CreateRoute :one
+insert into routes (id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries)
+values ($1, $2, $3, $4, $5, $6)
+returning id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, created_at, enabled
+`
+
+type CreateRouteParams struct {
+	ID              uuid.UUID
+	Name            string
+	PrimaryModelID  uuid.UUID
+	FallbackModelID *uuid.UUID
+	TimeoutMs       int32
+	MaxRetries      int32
+}
+
+func (q *Queries) CreateRoute(ctx context.Context, arg CreateRouteParams) (Route, error) {
+	row := q.db.QueryRow(ctx, createRoute,
+		arg.ID,
+		arg.Name,
+		arg.PrimaryModelID,
+		arg.FallbackModelID,
+		arg.TimeoutMs,
+		arg.MaxRetries,
+	)
+	var i Route
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.PrimaryModelID,
+		&i.FallbackModelID,
+		&i.TimeoutMs,
+		&i.MaxRetries,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
+	)
+	return i, err
+}
+
+const deleteModel = `-- name: DeleteModel :exec
+delete from models where id = $1
+`
+
+func (q *Queries) DeleteModel(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteModel, id)
+	return err
+}
+
+const deleteProvider = `-- name: DeleteProvider :exec
+delete from providers where id = $1
+`
+
+func (q *Queries) DeleteProvider(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteProvider, id)
+	return err
+}
+
+const deleteRoute = `-- name: DeleteRoute :exec
+delete from routes where id = $1
+`
+
+func (q *Queries) DeleteRoute(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRoute, id)
+	return err
+}
+
 const disableFileModels = `-- name: DisableFileModels :exec
 update models set enabled = false where managed_by_file and not (slug = any($1::text[]))
 `
@@ -38,6 +207,29 @@ update routes set enabled = false where managed_by_file and not (name = any($1::
 func (q *Queries) DisableFileRoutes(ctx context.Context, keep []string) error {
 	_, err := q.db.Exec(ctx, disableFileRoutes, keep)
 	return err
+}
+
+const getModel = `-- name: GetModel :one
+select id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok, enabled, managed_by_file, created_at from models where id = $1
+`
+
+func (q *Queries) GetModel(ctx context.Context, id uuid.UUID) (Model, error) {
+	row := q.db.QueryRow(ctx, getModel, id)
+	var i Model
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.ProviderID,
+		&i.ProviderModel,
+		&i.DisplayName,
+		&i.MaxClass,
+		&i.PriceInPerMtok,
+		&i.PriceOutPerMtok,
+		&i.Enabled,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const getModelTarget = `-- name: GetModelTarget :one
@@ -130,6 +322,35 @@ func (q *Queries) GetModelTargetBySlug(ctx context.Context, slug string) (GetMod
 		&i.Provider.ManagedByFile,
 		&i.Provider.CreatedAt,
 		&i.Provider.Enabled,
+	)
+	return i, err
+}
+
+const getProvider = `-- name: GetProvider :one
+select id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled from providers where id = $1
+`
+
+func (q *Queries) GetProvider(ctx context.Context, id uuid.UUID) (Provider, error) {
+	row := q.db.QueryRow(ctx, getProvider, id)
+	var i Provider
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Kind,
+		&i.BaseUrl,
+		&i.CredentialsEnc,
+		&i.Location,
+		&i.ZeroRetention,
+		&i.TrainingUse,
+		&i.PostureSourceUrl,
+		&i.PostureVerifiedAt,
+		&i.PostureVerifiedBy,
+		&i.Health,
+		&i.HealthCheckedAt,
+		&i.HealthLatencyMs,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
 	)
 	return i, err
 }
@@ -331,6 +552,208 @@ func (q *Queries) ListRoutes(ctx context.Context) ([]Route, error) {
 	return items, nil
 }
 
+const lockModel = `-- name: LockModel :one
+select id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok, enabled, managed_by_file, created_at from models where id = $1 for update
+`
+
+func (q *Queries) LockModel(ctx context.Context, id uuid.UUID) (Model, error) {
+	row := q.db.QueryRow(ctx, lockModel, id)
+	var i Model
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.ProviderID,
+		&i.ProviderModel,
+		&i.DisplayName,
+		&i.MaxClass,
+		&i.PriceInPerMtok,
+		&i.PriceOutPerMtok,
+		&i.Enabled,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const lockProvider = `-- name: LockProvider :one
+select id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled from providers where id = $1 for update
+`
+
+func (q *Queries) LockProvider(ctx context.Context, id uuid.UUID) (Provider, error) {
+	row := q.db.QueryRow(ctx, lockProvider, id)
+	var i Provider
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Kind,
+		&i.BaseUrl,
+		&i.CredentialsEnc,
+		&i.Location,
+		&i.ZeroRetention,
+		&i.TrainingUse,
+		&i.PostureSourceUrl,
+		&i.PostureVerifiedAt,
+		&i.PostureVerifiedBy,
+		&i.Health,
+		&i.HealthCheckedAt,
+		&i.HealthLatencyMs,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
+	)
+	return i, err
+}
+
+const lockRoute = `-- name: LockRoute :one
+select id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, created_at, enabled from routes where id = $1 for update
+`
+
+func (q *Queries) LockRoute(ctx context.Context, id uuid.UUID) (Route, error) {
+	row := q.db.QueryRow(ctx, lockRoute, id)
+	var i Route
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.PrimaryModelID,
+		&i.FallbackModelID,
+		&i.TimeoutMs,
+		&i.MaxRetries,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
+	)
+	return i, err
+}
+
+const pageModels = `-- name: PageModels :many
+select id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok, enabled, managed_by_file, created_at from models where id > $1::uuid order by id limit $2
+`
+
+type PageModelsParams struct {
+	After   uuid.UUID
+	MaxRows int32
+}
+
+func (q *Queries) PageModels(ctx context.Context, arg PageModelsParams) ([]Model, error) {
+	rows, err := q.db.Query(ctx, pageModels, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Model
+	for rows.Next() {
+		var i Model
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.ProviderID,
+			&i.ProviderModel,
+			&i.DisplayName,
+			&i.MaxClass,
+			&i.PriceInPerMtok,
+			&i.PriceOutPerMtok,
+			&i.Enabled,
+			&i.ManagedByFile,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pageProviders = `-- name: PageProviders :many
+
+select id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled from providers where id > $1::uuid order by id limit $2
+`
+
+type PageProvidersParams struct {
+	After   uuid.UUID
+	MaxRows int32
+}
+
+// Admin API. Lists page over UUID v7 IDs.
+func (q *Queries) PageProviders(ctx context.Context, arg PageProvidersParams) ([]Provider, error) {
+	rows, err := q.db.Query(ctx, pageProviders, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Provider
+	for rows.Next() {
+		var i Provider
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Kind,
+			&i.BaseUrl,
+			&i.CredentialsEnc,
+			&i.Location,
+			&i.ZeroRetention,
+			&i.TrainingUse,
+			&i.PostureSourceUrl,
+			&i.PostureVerifiedAt,
+			&i.PostureVerifiedBy,
+			&i.Health,
+			&i.HealthCheckedAt,
+			&i.HealthLatencyMs,
+			&i.ManagedByFile,
+			&i.CreatedAt,
+			&i.Enabled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pageRoutes = `-- name: PageRoutes :many
+select id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, created_at, enabled from routes where id > $1::uuid order by id limit $2
+`
+
+type PageRoutesParams struct {
+	After   uuid.UUID
+	MaxRows int32
+}
+
+func (q *Queries) PageRoutes(ctx context.Context, arg PageRoutesParams) ([]Route, error) {
+	rows, err := q.db.Query(ctx, pageRoutes, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Route
+	for rows.Next() {
+		var i Route
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.PrimaryModelID,
+			&i.FallbackModelID,
+			&i.TimeoutMs,
+			&i.MaxRetries,
+			&i.ManagedByFile,
+			&i.CreatedAt,
+			&i.Enabled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setProviderHealth = `-- name: SetProviderHealth :exec
 update providers set health = $2, health_checked_at = $3, health_latency_ms = $4 where id = $1
 `
@@ -350,6 +773,145 @@ func (q *Queries) SetProviderHealth(ctx context.Context, arg SetProviderHealthPa
 		arg.HealthLatencyMs,
 	)
 	return err
+}
+
+const updateModel = `-- name: UpdateModel :one
+update models set provider_model = $2, display_name = $3, max_class = $4, price_in_per_mtok = $5,
+  price_out_per_mtok = $6, enabled = $7
+where id = $1
+returning id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok, enabled, managed_by_file, created_at
+`
+
+type UpdateModelParams struct {
+	ID              uuid.UUID
+	ProviderModel   string
+	DisplayName     string
+	MaxClass        DataClass
+	PriceInPerMtok  *decimal.Decimal
+	PriceOutPerMtok *decimal.Decimal
+	Enabled         bool
+}
+
+func (q *Queries) UpdateModel(ctx context.Context, arg UpdateModelParams) (Model, error) {
+	row := q.db.QueryRow(ctx, updateModel,
+		arg.ID,
+		arg.ProviderModel,
+		arg.DisplayName,
+		arg.MaxClass,
+		arg.PriceInPerMtok,
+		arg.PriceOutPerMtok,
+		arg.Enabled,
+	)
+	var i Model
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.ProviderID,
+		&i.ProviderModel,
+		&i.DisplayName,
+		&i.MaxClass,
+		&i.PriceInPerMtok,
+		&i.PriceOutPerMtok,
+		&i.Enabled,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const updateProvider = `-- name: UpdateProvider :one
+update providers set base_url = $2, credentials_enc = $3, location = $4, zero_retention = $5, training_use = $6,
+  posture_source_url = $7, posture_verified_at = $8, posture_verified_by = $9, enabled = $10
+where id = $1
+returning id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled
+`
+
+type UpdateProviderParams struct {
+	ID                uuid.UUID
+	BaseUrl           *string
+	CredentialsEnc    []byte
+	Location          string
+	ZeroRetention     ZdrStatus
+	TrainingUse       TriState
+	PostureSourceUrl  *string
+	PostureVerifiedAt *time.Time
+	PostureVerifiedBy *uuid.UUID
+	Enabled           bool
+}
+
+func (q *Queries) UpdateProvider(ctx context.Context, arg UpdateProviderParams) (Provider, error) {
+	row := q.db.QueryRow(ctx, updateProvider,
+		arg.ID,
+		arg.BaseUrl,
+		arg.CredentialsEnc,
+		arg.Location,
+		arg.ZeroRetention,
+		arg.TrainingUse,
+		arg.PostureSourceUrl,
+		arg.PostureVerifiedAt,
+		arg.PostureVerifiedBy,
+		arg.Enabled,
+	)
+	var i Provider
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Kind,
+		&i.BaseUrl,
+		&i.CredentialsEnc,
+		&i.Location,
+		&i.ZeroRetention,
+		&i.TrainingUse,
+		&i.PostureSourceUrl,
+		&i.PostureVerifiedAt,
+		&i.PostureVerifiedBy,
+		&i.Health,
+		&i.HealthCheckedAt,
+		&i.HealthLatencyMs,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
+	)
+	return i, err
+}
+
+const updateRoute = `-- name: UpdateRoute :one
+update routes set primary_model_id = $2, fallback_model_id = $3, timeout_ms = $4, max_retries = $5, enabled = $6
+where id = $1
+returning id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, created_at, enabled
+`
+
+type UpdateRouteParams struct {
+	ID              uuid.UUID
+	PrimaryModelID  uuid.UUID
+	FallbackModelID *uuid.UUID
+	TimeoutMs       int32
+	MaxRetries      int32
+	Enabled         bool
+}
+
+func (q *Queries) UpdateRoute(ctx context.Context, arg UpdateRouteParams) (Route, error) {
+	row := q.db.QueryRow(ctx, updateRoute,
+		arg.ID,
+		arg.PrimaryModelID,
+		arg.FallbackModelID,
+		arg.TimeoutMs,
+		arg.MaxRetries,
+		arg.Enabled,
+	)
+	var i Route
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.PrimaryModelID,
+		&i.FallbackModelID,
+		&i.TimeoutMs,
+		&i.MaxRetries,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
+	)
+	return i, err
 }
 
 const upsertModel = `-- name: UpsertModel :one

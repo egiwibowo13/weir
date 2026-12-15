@@ -68,11 +68,13 @@ const detail = {
 interface Server {
   events?: (query: URLSearchParams) => Response
   detail?: () => Response
+  verify?: () => Response
 }
 
 function start({
   events = () => json({ data: [event, adminEvent], next_cursor: null }),
   detail: detailAnswer = () => json(detail),
+  verify: verifyAnswer = () => json({ ok: true, checked: 48210, first_bad_seq: null }),
 }: Server = {}, path = '/activity') {
   const queries: URLSearchParams[] = []
   stubFetch((request) => {
@@ -81,6 +83,7 @@ function start({
       queries.push(url.searchParams)
       return events(url.searchParams)
     }
+    if (url.pathname === '/admin/v1/events/verify') return verifyAnswer()
     if (url.pathname.startsWith('/admin/v1/events/')) return detailAnswer()
     if (url.pathname === '/admin/v1/applications') {
       return json({ data: [{ id: 'app1', name: 'Claims Assistant' }], next_cursor: null })
@@ -105,7 +108,8 @@ describe('ActivityPage', () => {
     expect(within(table).getByText('NIK ×1')).toBeTruthy()
     expect(within(table).getByText('Kept local')).toBeTruthy()
     expect(within(table).getByText('API key created', { exact: false })).toBeTruthy()
-    expect(screen.getByText('Not checked yet.', { exact: false })).toBeTruthy()
+    expect(await screen.findByText('Log integrity verified.')).toBeTruthy()
+    expect(screen.getByText('48,210 events checked, chain unbroken.', { exact: false })).toBeTruthy()
     expect(screen.getByText('Showing 2 events. Select a time to see the event.')).toBeTruthy()
   })
 
@@ -178,6 +182,37 @@ describe('ActivityPage', () => {
     await expect(navigator.clipboard.readText()).resolves.toContain('"route_name": "chat_private"')
     await user.click(within(drawer).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('warns when the chain is broken and marks the event', async () => {
+    const { user } = start({ verify: () => json({ ok: false, checked: 10, first_bad_seq: 2 }) })
+    expect(await screen.findByText('The chain breaks at event 2.')).toBeTruthy()
+    const table = await screen.findByRole('table')
+    await user.click(within(table).getAllByRole('link')[0]!)
+    const drawer = await screen.findByRole('dialog')
+    expect(await within(drawer).findByText('Chain broken here or before')).toBeTruthy()
+  })
+
+  it('shows the event as verified and verifies again', async () => {
+    let calls = 0
+    const { user } = start({
+      verify: () => {
+        calls += 1
+        return json({ ok: true, checked: 2, first_bad_seq: null })
+      },
+    })
+    await screen.findByText('Log integrity verified.')
+    await user.click(screen.getByRole('button', { name: 'Verify again' }))
+    await waitFor(() => expect(calls).toBe(2))
+    const table = await screen.findByRole('table')
+    await user.click(within(table).getAllByRole('link')[0]!)
+    const drawer = await screen.findByRole('dialog')
+    expect(await within(drawer).findByText('Verified')).toBeTruthy()
+  })
+
+  it('says when the check cannot run', async () => {
+    start({ verify: () => json({ error: { code: 'internal', message: 'Failed' } }, 500) })
+    expect(await screen.findByText('The check could not run.', { exact: false })).toBeTruthy()
   })
 
   it('says when an event does not exist', async () => {

@@ -42,6 +42,19 @@ export function useEvent(id: string) {
   })
 }
 
+export type VerifyResult = Schemas['VerifyResult']
+
+/** Checks the hash chain. One check is shared by the banner and the event details. */
+export function useVerify() {
+  return useQuery({
+    queryKey: ['activity', 'verify'],
+    queryFn: () => unwrap(api.POST('/admin/v1/events/verify')),
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+}
+
 /** Names for the application filter. */
 export function useApplicationOptions() {
   return useQuery({

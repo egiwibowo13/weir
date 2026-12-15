@@ -28,6 +28,7 @@ type Module struct {
 	deps  Deps
 	svc   service
 	packs *packed
+	admin *admin
 }
 
 // New builds the module.
@@ -37,12 +38,18 @@ func New(deps Deps) *Module {
 		url = deps.NER.URL
 	}
 	active := StandardDetectors(url, time.Duration(deps.NER.TimeoutMS)*time.Millisecond)
+	if deps.Clock == nil {
+		deps.Clock = clock.System{}
+	}
 	if deps.Logger == nil {
 		deps.Logger = slog.New(slog.DiscardHandler)
 	}
 	classes := &classifier{store: dbStore{deps.DB}, clock: deps.Clock}
-	packs := &packed{all: active, timeout: defaultTimeout, clock: deps.Clock, logger: deps.Logger}
-	return &Module{deps: deps, svc: service{Engine: limit(packs), classifier: classes}, packs: packs}
+	packs := &packed{all: active, timeout: defaultTimeout, clock: deps.Clock, logger: deps.Logger, admin: classes.load}
+	return &Module{
+		deps: deps, svc: service{Engine: limit(packs), classifier: classes}, packs: packs,
+		admin: newAdmin(deps, dbStore{deps.DB}, classes),
+	}
 }
 
 // UsePacks limits every scan to the detector packs of source. It is not part of
@@ -50,6 +57,12 @@ func New(deps Deps) *Module {
 // without it every detector runs.
 func (m *Module) UsePacks(source PackSource) {
 	m.packs.source = source
+}
+
+// UseHits connects the module that counts detections, which is built after
+// this one. Without it the detector list shows no hits.
+func (m *Module) UseHits(hits HitSource) {
+	m.admin.hits = hits
 }
 
 // builtin lists the detectors that ship with Weir.
@@ -70,4 +83,6 @@ func (m *Module) StandaloneRoutes(r chi.Router, secret TokenSecretFunc) {
 }
 
 // Routes registers the admin API routes of the module.
-func (m *Module) Routes(r chi.Router) {}
+func (m *Module) Routes(r chi.Router) {
+	m.admin.routes(r)
+}

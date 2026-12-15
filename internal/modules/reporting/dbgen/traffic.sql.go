@@ -12,6 +12,45 @@ import (
 	"github.com/google/uuid"
 )
 
+const detectionHits24h = `-- name: DetectionHits24h :many
+select (d.value ->> 'type')::text as type, sum((d.value ->> 'count')::bigint)::bigint as total
+from audit_events e
+cross join lateral jsonb_array_elements(e.detections) as d
+where e.kind = 'request' and e.ts >= $1 and e.ts <= $2
+group by 1
+`
+
+type DetectionHits24hParams struct {
+	Since time.Time
+	Until time.Time
+}
+
+type DetectionHits24hRow struct {
+	Type  string
+	Total int64
+}
+
+// Values found per detector type since @since. Counts only, as the events hold.
+func (q *Queries) DetectionHits24h(ctx context.Context, arg DetectionHits24hParams) ([]DetectionHits24hRow, error) {
+	rows, err := q.db.Query(ctx, detectionHits24h, arg.Since, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DetectionHits24hRow
+	for rows.Next() {
+		var i DetectionHits24hRow
+		if err := rows.Scan(&i.Type, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const modelLatencyP95 = `-- name: ModelLatencyP95 :many
 select routed_model_id::uuid as model_id, percentile_disc(0.95) within group (order by latency_model_ms)::int as p95_ms
 from audit_events

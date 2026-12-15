@@ -22,6 +22,8 @@ type packed struct {
 	clock   clock.Clock
 	logger  *slog.Logger
 	source  PackSource // set before serving; nil runs every detector
+	// admin returns what the admin turned off or added. Nil changes nothing.
+	admin func(context.Context) (*snapshot, error)
 
 	mu      sync.Mutex
 	active  []Detector // never changed once set
@@ -31,7 +33,36 @@ type packed struct {
 
 // Scan implements Engine.
 func (p *packed) Scan(ctx context.Context, texts []string) (ScanResult, error) {
-	return NewEngine(p.detectors(ctx), p.timeout).Scan(ctx, texts)
+	return NewEngine(p.withAdmin(ctx, p.detectors(ctx)), p.timeout).Scan(ctx, texts)
+}
+
+// withAdmin leaves out the detectors an admin turned off and adds the custom
+// ones. When the settings were never read, the detectors stay as they are: the
+// classification fails in that case, so nothing goes through unchecked.
+func (p *packed) withAdmin(ctx context.Context, active []Detector) []Detector {
+	if p.admin == nil {
+		return active
+	}
+	snap, err := p.admin(ctx)
+	if err != nil {
+		p.logger.WarnContext(ctx, "detector settings could not be read", slog.String("error", err.Error()))
+		return active
+	}
+	if len(snap.off) == 0 && len(snap.custom) == 0 {
+		return active
+	}
+	out := make([]Detector, 0, len(active)+len(snap.custom))
+	for _, d := range active {
+		switch {
+		case snap.off[d.ID()]:
+			// the detector of a type that is off
+		case len(snap.off) > 0 && d.ID() == "NER":
+			out = append(out, gate(d, snap.off))
+		default:
+			out = append(out, d)
+		}
+	}
+	return append(out, snap.custom...)
 }
 
 // detectors returns what a scan runs. Once the packs are read, one request at a

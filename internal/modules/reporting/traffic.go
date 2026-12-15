@@ -43,3 +43,19 @@ func (s service) ModelLatencyP95(ctx context.Context) (map[uuid.UUID]int32, erro
 	}
 	return out, nil
 }
+
+// DetectionHits24h implements Service.
+func (s service) DetectionHits24h(ctx context.Context) (map[string]int64, error) {
+	until := s.deps.Clock.Now().UTC().Truncate(time.Microsecond)
+	rows, err := dbgen.New(s.deps.DB.Pool).DetectionHits24h(ctx, dbgen.DetectionHits24hParams{
+		Since: until.Add(-trafficWindow), Until: until,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reporting: detection hits: %w", err)
+	}
+	out := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		out[row.Type] = row.Total
+	}
+	return out, nil
+}

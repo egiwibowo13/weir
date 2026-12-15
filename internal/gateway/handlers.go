@@ -10,6 +10,7 @@ import (
 
 	"github.com/weirhq/weir/internal/modules/apps"
 	"github.com/weirhq/weir/internal/modules/catalog/providers"
+	"github.com/weirhq/weir/internal/modules/policy"
 	"github.com/weirhq/weir/internal/platform/apierror"
 	"github.com/weirhq/weir/internal/platform/httpx"
 )
@@ -19,6 +20,8 @@ const (
 	maxBody = 16 << 20
 	// writeTimeout frees a stream whose client stops reading.
 	writeTimeout = time.Minute
+	// monitorScanTimeout bounds the check of a streamed answer after its end.
+	monitorScanTimeout = 10 * time.Second
 
 	decisionHeader = "X-Weir-Decision"
 )
@@ -97,6 +100,10 @@ func (g *Gateway) chat(w http.ResponseWriter, r *http.Request) {
 		g.fail(w, ex, err)
 		return
 	}
+	if err := g.screenResponse(r.Context(), ex, res); err != nil {
+		g.fail(w, ex, err)
+		return
+	}
 	ex.status = http.StatusOK
 	w.Header().Set(decisionHeader, ex.decision)
 	httpx.JSON(w, http.StatusOK, res)
@@ -123,43 +130,120 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 	defer func() { _ = stream.Close() }() // the response is already decided
 
 	ex.status = http.StatusOK
-	header := w.Header()
-	header.Set(decisionHeader, ex.decision)
-	header.Set("Content-Type", "text/event-stream")
-	header.Set("Cache-Control", "no-cache")
-	header.Set("X-Accel-Buffering", "no")
-	w.WriteHeader(http.StatusOK)
-
+	// Monitor mode streams as it goes. The other modes hold the answer until it
+	// is checked, so that new data never reaches the caller (plan 8.4).
+	holding := ex.principal.Mode != policy.ModeMonitor
+	buffer := newOutputBuffer(holding)
+	var held []*providers.ChatChunk
+	started := false
 	controller := http.NewResponseController(w)
+	begin := func() {
+		if started {
+			return
+		}
+		started = true
+		header := w.Header()
+		header.Set(decisionHeader, ex.decision)
+		header.Set("Content-Type", "text/event-stream")
+		header.Set("Cache-Control", "no-cache")
+		header.Set("X-Accel-Buffering", "no")
+		w.WriteHeader(http.StatusOK)
+	}
 	send := func(data []byte) bool {
+		begin()
 		// Not every writer supports deadlines, such as test recorders.
 		_ = controller.SetWriteDeadline(time.Now().Add(writeTimeout))
 		_, err := w.Write(append(append([]byte("data: "), data...), '\n', '\n'))
 		return err == nil && controller.Flush() == nil
 	}
+	sendChunk := func(chunk *providers.ChatChunk) bool {
+		data, err := json.Marshal(chunk)
+		if err != nil {
+			ex.errorCode = "internal_error"
+			g.logFailure(r, err)
+			return false
+		}
+		if !send(data) {
+			if ex.errorCode == "" {
+				ex.errorCode = codeClientClosed
+			}
+			return false
+		}
+		return true
+	}
+	if !holding {
+		begin()
+	}
 	// The deadline must not apply to the next request on this connection.
 	defer func() { _ = controller.SetWriteDeadline(time.Time{}) }()
+
+	// emit sends a chunk, or holds it for the check.
+	emit := func(chunk *providers.ChatChunk) bool {
+		buffer.addChunk(chunk)
+		if !holding {
+			if buffer.over {
+				ex.warnings = appendOnce(ex.warnings, warnOutputUnchecked)
+			}
+			return sendChunk(chunk)
+		}
+		held = append(held, chunk)
+		if !buffer.over {
+			return true
+		}
+		// Too large to hold. Strict mode refuses it, and the others go on
+		// with what cannot be checked.
+		if isStrict(ex) {
+			g.fail(w, ex, blocked(policy.CodeCheckUnavailable, "The response is too large to be checked"))
+			return false
+		}
+		ex.warnings = appendOnce(ex.warnings, warnOutputUnchecked)
+		holding = false
+		for _, c := range held {
+			if !sendChunk(c) {
+				return false
+			}
+		}
+		held = nil
+		return true
+	}
 
 	restorer := newStreamState(ex.privacy.mapping)
 	for {
 		chunk, err := stream.Next()
 		if errors.Is(err, io.EOF) {
-			if rest := restorer.closing(); rest != nil {
-				data, err := json.Marshal(rest)
-				if err != nil {
-					ex.errorCode = "internal_error"
-					g.logFailure(r, err)
+			if rest := restorer.closing(); rest != nil && !emit(rest) {
+				return
+			}
+			if holding {
+				// Nothing was sent yet, so a refusal is still a normal answer.
+				if err := g.screen(r.Context(), ex, buffer.items()); err != nil {
+					g.fail(w, ex, err)
 					return
 				}
-				if !send(data) {
-					return
+				for _, c := range held {
+					if !sendChunk(c) {
+						return
+					}
 				}
+				send([]byte("[DONE]"))
+				return
 			}
 			send([]byte("[DONE]"))
+			if ex.principal.Mode == policy.ModeMonitor && !buffer.over {
+				// Recorded after the end, as nothing is changed in monitor mode.
+				// The caller may be gone, and the detection is still wanted.
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), monitorScanTimeout)
+				_ = g.screen(ctx, ex, buffer.items())
+				cancel()
+			}
 			return
 		}
 		if err != nil {
 			if ex.abandoned(r.Context(), err) {
+				return
+			}
+			if !started {
+				g.fail(w, ex, err)
 				return
 			}
 			ex.errorCode = codeUpstreamUnavailable
@@ -185,15 +269,8 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 			ex.sawDelta(choice.Delta)
 		}
 		restorer.restore(chunk)
-		data, err := json.Marshal(chunk)
-		if err != nil {
-			ex.errorCode = "internal_error"
-			g.logFailure(r, err)
+		if !emit(chunk) {
 			return
-		}
-		if !send(data) {
-			ex.errorCode = codeClientClosed
-			return // the client is gone
 		}
 	}
 }

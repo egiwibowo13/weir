@@ -45,6 +45,9 @@ type privacyState struct {
 	types     []string        // detected types of the classification
 	mapping   privacy.Mapping // tokens of this request
 	warnings  []string
+	// known holds the normalized values found in the request. It stays in
+	// memory, and tells the output scan what is not new.
+	known map[string]bool
 }
 
 func (ex *exchange) request() any {
@@ -106,6 +109,15 @@ func (g *Gateway) scan(ctx context.Context, ex *exchange) error {
 		found.Texts[i], found.Nested[i] = l.detections(texts), l.detections(nested)
 	}
 	ex.privacy.found = found
+	ex.privacy.known = map[string]bool{}
+	for i, l := range ex.privacy.collector.leaves {
+		value := l.value()
+		for _, s := range slices.Concat(found.Texts[i], found.Nested[i]) {
+			if s.Start >= 0 && s.End <= len(value) && s.Start < s.End {
+				ex.privacy.known[normalizeValue(value[s.Start:s.End])] = true
+			}
+		}
+	}
 	return nil
 }
 

@@ -240,7 +240,8 @@ func TestEndToEnd(t *testing.T) {
 	})
 
 	t.Run("stream cut by the provider raises an error", func(t *testing.T) {
-		if text, err := stream("cut"); err == nil || text != "hello" {
+		// Balanced mode holds the answer until it is checked, so none of it was sent.
+		if text, err := stream("cut"); err == nil || text != "" {
 			t.Errorf("%q %v", text, err)
 		}
 	})

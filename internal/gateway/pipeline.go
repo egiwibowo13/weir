@@ -42,7 +42,9 @@ type exchange struct {
 	sent       bool // a provider was called
 	refused    bool // and was not reached, or answered with an error
 	output     int  // characters the model wrote
-	settle     func(context.Context, int)
+
+	outputCounts map[string]int // new values the answer held, by type
+	settle       func(context.Context, int)
 }
 
 var (

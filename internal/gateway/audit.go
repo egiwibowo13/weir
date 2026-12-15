@@ -75,7 +75,8 @@ func (ex *exchange) event(total time.Duration) audit.Event {
 		Kind: audit.KindRequest, ApplicationID: &principal.ApplicationID, APIKeyID: &principal.APIKeyID,
 		Mode: principal.Mode, EndUserHash: endUserHash(principal.TokenSecret, ex.req.Header.Get(endUserHeader)),
 		DataClass: string(ex.privacy.class), Detections: counts(ex.privacy),
-		MatchedRules: ex.privacy.verdict.MatchedRules, PolicyVersion: ex.privacy.verdict.Version,
+		OutputDetections: ex.outputDetections(),
+		MatchedRules:     ex.privacy.verdict.MatchedRules, PolicyVersion: ex.privacy.verdict.Version,
 		LatencyWeir: &weir, StatusCode: ex.status, ErrorCode: ex.errorCode, Warnings: slices.Concat(ex.warnings, ex.privacy.warnings),
 	}
 	if ex.status == 0 {

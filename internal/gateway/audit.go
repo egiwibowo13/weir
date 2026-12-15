@@ -17,6 +17,7 @@ import (
 	"github.com/weirhq/weir/internal/modules/privacy"
 	"github.com/weirhq/weir/internal/modules/usage"
 	"github.com/weirhq/weir/internal/platform/apierror"
+	"github.com/weirhq/weir/internal/platform/telemetry"
 )
 
 // Step 9 of the pipeline (plan 8.6). Events and usage hold identifiers, types and
@@ -54,7 +55,9 @@ func (g *Gateway) begin(w http.ResponseWriter, ex *exchange) (done func(), ok bo
 		if p != nil {
 			ex.errorCode = "internal_error"
 		}
-		ev := ex.event(time.Since(started))
+		total := time.Since(started)
+		ev := ex.event(total)
+		g.trace(ex, ev, total)
 		// Usage comes first: at shutdown it is written once the audit trail has
 		// every event, which then means every request is counted.
 		g.count(ex, ev)
@@ -65,6 +68,19 @@ func (g *Gateway) begin(w http.ResponseWriter, ex *exchange) (done func(), ok bo
 			panic(p)
 		}
 	}, true
+}
+
+// trace emits one span per finished request. It carries names only: the route,
+// the provider slug, the decision and the duration.
+func (g *Gateway) trace(ex *exchange, ev audit.Event, total time.Duration) {
+	if g.deps.Tracer == nil {
+		return
+	}
+	span := telemetry.RequestSpan{Route: ev.RouteName, Decision: ev.Decision, Duration: total}
+	if ex.target != nil {
+		span.Provider = ex.target.Used().ProviderSlug
+	}
+	g.deps.Tracer.RecordRequest(ex.req.Context(), span)
 }
 
 // event describes the request after it was answered.

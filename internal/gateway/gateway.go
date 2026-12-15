@@ -14,6 +14,7 @@ import (
 	"github.com/weirhq/weir/internal/modules/policy"
 	"github.com/weirhq/weir/internal/modules/privacy"
 	"github.com/weirhq/weir/internal/modules/usage"
+	"github.com/weirhq/weir/internal/platform/telemetry"
 )
 
 // Deps holds everything the gateway needs.
@@ -26,6 +27,7 @@ type Deps struct {
 	Limiter usage.Limiter  // nil limits nothing
 	Usage   usage.Recorder // nil counts nothing
 	Logger  *slog.Logger
+	Tracer  *telemetry.Tracer // nil records no spans
 }
 
 // Gateway serves the OpenAI compatible API.

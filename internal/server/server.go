@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -70,8 +71,24 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer, opts Opti
 		return err
 	}
 
+	// Tracing is on only with OTEL_EXPORTER_OTLP_ENDPOINT. A failure leaves the
+	// gateway running without spans. The error is not logged, as it may name the endpoint.
+	tracer, stopTracing, err := telemetry.SetupTracing(ctx)
+	switch {
+	case err != nil:
+		logger.Warn("tracing setup failed, spans are off")
+		tracer = nil
+	case os.Getenv(telemetry.EndpointEnv) != "":
+		logger.Info("tracing enabled")
+		defer func() {
+			flush, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+			defer cancel()
+			_ = stopTracing(flush)
+		}()
+	}
+
 	app := Wire(Deps{
-		DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}, Logger: logger, NER: cfg.Privacy.NER,
+		DB: database, Cache: redis, Crypto: cipher, Clock: clock.System{}, Logger: logger, NER: cfg.Privacy.NER, Tracer: tracer,
 		RetentionDays: cfg.Audit.RetentionDays, Registry: registry,
 	})
 	// Partitions exist before the first event. A failure is not fatal, as the

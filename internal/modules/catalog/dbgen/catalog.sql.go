@@ -376,6 +376,21 @@ func (q *Queries) GetRouteByName(ctx context.Context, name string) (Route, error
 	return i, err
 }
 
+const getRouteName = `-- name: GetRouteName :one
+select r.name from routes r
+join models m on m.id = r.primary_model_id
+join providers p on p.id = m.provider_id
+where r.id = $1 and r.enabled and m.enabled and p.enabled
+`
+
+// Only a route that can be served.
+func (q *Queries) GetRouteName(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getRouteName, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const listModels = `-- name: ListModels :many
 select id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok, enabled, managed_by_file, created_at from models order by slug
 `

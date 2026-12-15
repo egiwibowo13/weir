@@ -89,3 +89,21 @@ export function useApplications() {
       allPages((cursor) => unwrap(api.GET('/admin/v1/applications', { params: { query: { limit: 200, cursor } } }))),
   })
 }
+
+export type SimulateResult = Schemas['SimulateResult']
+export type ImpactResult = Schemas['ImpactResult']
+
+/** Tests a sample text. The text is sent once and never kept. */
+export function useSimulate() {
+  return useMutation({
+    mutationFn: (body: { application_id: string; text: string }) =>
+      unwrap(api.POST('/admin/v1/simulate', { body })),
+  })
+}
+
+/** Counts how the saved draft changes the decisions of the last 24 hours. */
+export function useImpact() {
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/admin/v1/policy-sets/default/draft/impact')),
+  })
+}

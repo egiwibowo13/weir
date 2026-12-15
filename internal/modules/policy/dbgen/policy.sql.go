@@ -117,6 +117,29 @@ func (q *Queries) GetActivePolicyVersion(ctx context.Context, name string) (Poli
 	return i, err
 }
 
+const getDraftPolicyVersion = `-- name: GetDraftPolicyVersion :one
+select v.id, v.policy_set_id, v.version, v.source_yaml, v.rego_modules, v.note, v.status, v.published_by, v.published_at, v.created_at from policy_sets s join policy_versions v on v.policy_set_id = s.id
+where s.name = $1 and v.status = 'draft'
+`
+
+func (q *Queries) GetDraftPolicyVersion(ctx context.Context, name string) (PolicyVersion, error) {
+	row := q.db.QueryRow(ctx, getDraftPolicyVersion, name)
+	var i PolicyVersion
+	err := row.Scan(
+		&i.ID,
+		&i.PolicySetID,
+		&i.Version,
+		&i.SourceYaml,
+		&i.RegoModules,
+		&i.Note,
+		&i.Status,
+		&i.PublishedBy,
+		&i.PublishedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getPolicySetByName = `-- name: GetPolicySetByName :one
 select id, name, active_version_id, created_at from policy_sets where name = $1
 `
@@ -305,4 +328,33 @@ type SetActivePolicyVersionParams struct {
 func (q *Queries) SetActivePolicyVersion(ctx context.Context, arg SetActivePolicyVersionParams) error {
 	_, err := q.db.Exec(ctx, setActivePolicyVersion, arg.ID, arg.ActiveVersionID)
 	return err
+}
+
+const updateDraftPolicyVersion = `-- name: UpdateDraftPolicyVersion :one
+update policy_versions set source_yaml = $2, note = $3 where id = $1
+returning id, policy_set_id, version, source_yaml, rego_modules, note, status, published_by, published_at, created_at
+`
+
+type UpdateDraftPolicyVersionParams struct {
+	ID         uuid.UUID
+	SourceYaml string
+	Note       string
+}
+
+func (q *Queries) UpdateDraftPolicyVersion(ctx context.Context, arg UpdateDraftPolicyVersionParams) (PolicyVersion, error) {
+	row := q.db.QueryRow(ctx, updateDraftPolicyVersion, arg.ID, arg.SourceYaml, arg.Note)
+	var i PolicyVersion
+	err := row.Scan(
+		&i.ID,
+		&i.PolicySetID,
+		&i.Version,
+		&i.SourceYaml,
+		&i.RegoModules,
+		&i.Note,
+		&i.Status,
+		&i.PublishedBy,
+		&i.PublishedAt,
+		&i.CreatedAt,
+	)
+	return i, err
 }

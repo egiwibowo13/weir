@@ -1,0 +1,103 @@
+package policy
+
+import (
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/weirhq/weir/internal/platform/apierror"
+	"github.com/weirhq/weir/internal/platform/httpx"
+)
+
+func (s *service) routes(r chi.Router) {
+	r.Get("/policy-sets/default", s.handleGet)
+	r.Put("/policy-sets/default/draft", s.handleSaveDraft)
+	r.Post("/policy-sets/default/draft/validate", s.handleValidate)
+	r.Post("/policy-sets/default/draft/impact", s.handleImpact)
+	r.Post("/simulate", s.handleSimulate)
+}
+
+func (s *service) fail(w http.ResponseWriter, r *http.Request, err error) {
+	var invalid invalidError
+	out := &apierror.Error{}
+	switch {
+	case errors.As(err, &invalid):
+		out.Status, out.Code, out.Message, out.Fields = http.StatusBadRequest, "validation_failed", "Check the fields", invalid
+	case errors.Is(err, errManagedByFile):
+		out.Status, out.Code, out.Message = http.StatusConflict, "managed_by_file", "This policy set is set in weir.yaml"
+	case errors.Is(err, errNoDraft):
+		out.Status, out.Code, out.Message = http.StatusConflict, "no_draft", "Save a draft first"
+	case errors.Is(err, errNoApplication):
+		out.Status, out.Code, out.Message = http.StatusBadRequest, "validation_failed", "Check the fields"
+		out.Fields = map[string]string{"application_id": "Choose an application"}
+	default:
+		s.deps.Logger.ErrorContext(r.Context(), "admin request failed",
+			slog.String("request_id", httpx.RequestIDFrom(r.Context())), slog.String("error", err.Error()))
+		out.Status, out.Code, out.Message = http.StatusInternalServerError, "internal_error", "Internal error"
+	}
+	apierror.WriteAdmin(w, out)
+}
+
+func (s *service) handleGet(w http.ResponseWriter, r *http.Request) {
+	view, err := s.getSet(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, view)
+}
+
+func (s *service) handleSaveDraft(w http.ResponseWriter, r *http.Request) {
+	var body draftBody
+	if apiErr := httpx.DecodeJSON(w, r, &body); apiErr != nil {
+		apierror.WriteAdmin(w, apiErr)
+		return
+	}
+	view, err := s.saveDraft(r.Context(), body)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, view)
+}
+
+func (s *service) handleValidate(w http.ResponseWriter, r *http.Request) {
+	var body draftBody
+	if apiErr := httpx.DecodeJSON(w, r, &body); apiErr != nil {
+		apierror.WriteAdmin(w, apiErr)
+		return
+	}
+	view, err := s.validateText(r.Context(), body)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, view)
+}
+
+func (s *service) handleImpact(w http.ResponseWriter, r *http.Request) {
+	view, err := s.impact(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, view)
+}
+
+func (s *service) handleSimulate(w http.ResponseWriter, r *http.Request) {
+	var body simulateBody
+	if apiErr := httpx.DecodeJSON(w, r, &body); apiErr != nil {
+		apierror.WriteAdmin(w, apiErr)
+		return
+	}
+	view, err := s.simulate(r.Context(), body)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	// The answer holds the sample text in its tokenized form.
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.JSON(w, http.StatusOK, view)
+}

@@ -5,7 +5,6 @@
     summary: Active version and draft
     tags:
     - policy
-    x-weir-task: T33
     security:
     - session: []
     responses:
@@ -77,7 +76,6 @@
     summary: Save the draft
     tags:
     - policy
-    x-weir-task: T33
     security:
     - session: []
       csrf: []
@@ -102,7 +100,6 @@
     summary: Validate YAML
     tags:
     - policy
-    x-weir-task: T33
     security:
     - session: []
       csrf: []
@@ -127,7 +124,6 @@
     summary: Re evaluate the last 24 hours
     tags:
     - policy
-    x-weir-task: T42
     security:
     - session: []
       csrf: []
@@ -196,7 +192,6 @@
     summary: Try a sample prompt
     tags:
     - policy
-    x-weir-task: T42
     security:
     - session: []
       csrf: []

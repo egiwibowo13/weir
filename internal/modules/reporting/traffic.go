@@ -59,3 +59,22 @@ func (s service) DetectionHits24h(ctx context.Context) (map[string]int64, error)
 	}
 	return out, nil
 }
+
+// RequestShapes24h implements Service.
+func (s service) RequestShapes24h(ctx context.Context) ([]RequestShape, error) {
+	until := s.deps.Clock.Now().UTC().Truncate(time.Microsecond)
+	rows, err := dbgen.New(s.deps.DB.Pool).RequestShapes24h(ctx, dbgen.RequestShapes24hParams{
+		Since: until.Add(-trafficWindow), Until: until,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reporting: request shapes: %w", err)
+	}
+	out := make([]RequestShape, len(rows))
+	for i, row := range rows {
+		out[i] = RequestShape{
+			ApplicationID: row.ApplicationID, Mode: row.Mode, Route: row.RouteName,
+			DataClass: row.DataClass, Types: row.Types, Count: row.Total,
+		}
+	}
+	return out, nil
+}

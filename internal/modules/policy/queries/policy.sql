@@ -47,3 +47,11 @@ for update of s;
 select s.name, v.version, v.source_yaml from policy_sets s
 join policy_versions v on v.id = s.active_version_id
 order by s.name <> 'default', s.name;
+
+-- name: GetDraftPolicyVersion :one
+select v.* from policy_sets s join policy_versions v on v.policy_set_id = s.id
+where s.name = $1 and v.status = 'draft';
+
+-- name: UpdateDraftPolicyVersion :one
+update policy_versions set source_yaml = $2, note = $3 where id = $1
+returning *;

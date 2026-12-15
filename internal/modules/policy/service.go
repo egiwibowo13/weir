@@ -68,26 +68,11 @@ func (s *service) SyncFiles(ctx context.Context, files [][]byte) error {
 // parseSources validates every file. Errors do not quote their content.
 func (s *service) parseSources(ctx context.Context, files [][]byte) ([]source, error) {
 	var out []source
-	var detectors, routeNames []string
 	seen := map[string]bool{}
 	for i, content := range files {
-		doc, problems := parse(content)
-		if len(problems) == 0 {
-			var err error
-			// The other modules are asked only for what a file refers to.
-			for _, r := range doc.Policies {
-				if r.When.Detection != nil && detectors == nil {
-					if detectors, err = s.deps.Privacy.Types(ctx); err != nil {
-						return nil, fmt.Errorf("policy: list detectors: %w", err)
-					}
-				}
-				if r.Then.Action == ActionRoute && routeNames == nil {
-					if routeNames, err = s.deps.Catalog.RouteNames(ctx); err != nil {
-						return nil, fmt.Errorf("policy: list routes: %w", err)
-					}
-				}
-			}
-			problems = check(doc, detectors, routeNames)
+		doc, problems, err := s.inspect(ctx, content)
+		if err != nil {
+			return nil, err
 		}
 		if len(problems) > 0 {
 			return nil, fmt.Errorf("policy: file %d: %w", i+1, &ValidationError{problems})

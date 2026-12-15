@@ -6,6 +6,8 @@ import { useSaveDraft, useValidation, type PolicyProblem, type PolicySet } from 
 import { actionBadge, addRule, emptyPolicyText, parseRules } from '../rules'
 import { useDebounced } from '../useDebounced'
 import { AddRuleDialog } from './AddRuleDialog'
+import { ImpactPanel } from './ImpactPanel'
+import { Simulator } from './Simulator'
 import { RuleForm } from './RuleForm'
 import { YamlEditor } from './YamlEditor'
 
@@ -174,6 +176,15 @@ export function Workspace({ set }: { set: PolicySet }) {
             </ul>
           )}
         </section>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-4">
+          <ImpactPanel hasDraft={Boolean(set.draft)} />
+        </div>
+        <div className="flex min-w-0 flex-[2_1_380px] flex-col">
+          <Simulator />
+        </div>
       </div>
 
       {adding && (

@@ -45,14 +45,25 @@ interface FormFooterProps {
   message?: string
   variant?: 'primary' | 'danger'
   disabled?: boolean
+  cancelDisabled?: boolean
 }
 
-export function FormFooter({ submitLabel, pending, onCancel, message, variant = 'primary', disabled }: FormFooterProps) {
+export function FormFooter({
+  submitLabel,
+  pending,
+  onCancel,
+  message,
+  variant = 'primary',
+  disabled,
+  cancelDisabled,
+}: FormFooterProps) {
   return (
     <>
       {message && <FormError message={message} />}
       <div className="flex justify-end gap-2.5">
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button onClick={onCancel} disabled={cancelDisabled}>
+          Cancel
+        </Button>
         <Button type="submit" variant={variant} disabled={pending || disabled}>
           {submitLabel}
         </Button>

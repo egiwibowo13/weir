@@ -7,7 +7,9 @@ const expiresSoonDays = 14
 
 export const count = (value: number) => value.toLocaleString('en-US')
 
-export const date = (iso: string) =>
+export const requestCount = (value: number) => `${count(value)} ${value === 1 ? 'request' : 'requests'}`
+
+export const date =(iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 export const maskedKey = (key: Pick<ApiKey, 'kind' | 'last4'>) => `wr_${key.kind}_••••${key.last4}`
@@ -35,25 +37,31 @@ export function keyStatus(key: ApiKey, requests: number | undefined, now = Date.
     const days = Math.ceil(left / day)
     state = days === 1 ? 'expires in 1 day' : `expires in ${days} days`
   }
-  const text = requests === undefined ? state : `${count(requests)} requests in 24 h · ${state}`
+  const text = requests === undefined ? state : `${requestCount(requests)} in 24 h · ${state}`
   return { text: text.charAt(0).toUpperCase() + text.slice(1), warning: soon }
 }
 
 export interface AppUsage {
   requests: number
-  /** Share of requests that were masked, kept local or blocked, in percent. */
-  protected: number
+  /**
+   * Share of requests that were masked, kept local or blocked, in percent. Rate
+   * limited requests are left out. Null when nothing is left to count.
+   */
+  protected: number | null
 }
 
 export function usageOfApp(usage: Schemas['Usage'], applicationId: string): AppUsage {
   let requests = 0
+  let limited = 0
   let covered = 0
   for (const key of usage.keys) {
     if (key.application_id !== applicationId) continue
     requests += key.requests
+    limited += key.rate_limited
     covered += key.masked + key.kept_local + key.blocked
   }
-  return { requests, protected: requests === 0 ? 0 : Math.round((covered / requests) * 100) }
+  const checked = requests - limited
+  return { requests, protected: checked > 0 ? Math.round((covered / checked) * 100) : null }
 }
 
 export const maxLimit = 1_000_000_000

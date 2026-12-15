@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -37,7 +37,9 @@ const key = {
 
 const usage = {
   totals: { requests: 200, tokens_in: 0, tokens_out: 0, cost_usd: null },
-  keys: [{ api_key_id: 'key1', application_id: 'app1', requests: 200, masked: 30, kept_local: 4, blocked: 2 }],
+  keys: [
+    { api_key_id: 'key1', application_id: 'app1', requests: 220, masked: 30, kept_local: 4, blocked: 2, rate_limited: 20 },
+  ],
   days: [],
   models: [],
 }
@@ -49,7 +51,7 @@ interface Server {
   apps?: unknown[]
   keys?: unknown[]
   usage?: () => Response
-  write?: (method: string, path: string, body: unknown) => Response
+  write?: (method: string, path: string, body: unknown) => Response | Promise<Response>
 }
 
 /** Renders the page against a fake admin API and records what it changes. */
@@ -86,10 +88,19 @@ describe('Applications', () => {
     const row = (await screen.findByRole('link', { name: 'Support Copilot' })).closest('tr')!
     expect(row.textContent).toContain('Balanced')
     expect(row.textContent).toContain('600 per minute')
-    await waitFor(() => expect(row.textContent).toContain('200'))
+    await waitFor(() => expect(row.textContent).toContain('220'))
+    // 36 of the 200 requests that were not rate limited.
     expect(row.textContent).toContain('18%')
     expect(await screen.findByText('wr_live_••••3f9a')).toBeTruthy()
-    expect(screen.getByText('200 requests in 24 h · never used')).toBeTruthy()
+    expect(screen.getByText('220 requests in 24 h · never used')).toBeTruthy()
+  })
+
+  it('shows no share for an application without traffic', async () => {
+    start({ usage: () => json({ ...usage, keys: [] }) })
+
+    const row = (await screen.findByRole('link', { name: 'Support Copilot' })).closest('tr')!
+    await waitFor(() => expect(row.textContent).toContain('No data'))
+    expect(row.textContent).not.toContain('%')
   })
 
   it('works without usage numbers', async () => {
@@ -100,7 +111,7 @@ describe('Applications', () => {
     expect(await screen.findByText('Never used')).toBeTruthy()
   })
 
-  it('shows an empty state and an error state', async () => {
+  it('shows an empty state', async () => {
     start({ apps: [] })
     expect(await screen.findByText('No applications yet')).toBeTruthy()
   })
@@ -171,7 +182,12 @@ describe('Applications', () => {
     await user.click(await screen.findByRole('button', { name: 'Edit settings' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     expect(writes).toHaveLength(0)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep application' }))
 
+    await user.click(screen.getByRole('button', { name: 'Keep application' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete' }))
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
     await user.click(screen.getByRole('button', { name: 'Delete now' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(writes[0]).toMatchObject({ method: 'DELETE', path: '/applications/app1' })
@@ -206,6 +222,38 @@ describe('Applications', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.queryByText(secret)).toBeNull()
     await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0))
+  })
+
+  it('cannot be closed while a key is being created, nor by Escape once it shows', async () => {
+    let answer: (response: Response) => void = () => {}
+    const { writes, user } = start({ write: () => new Promise<Response>((resolve) => (answer = resolve)) })
+    /** What the browser sends for Escape. False when the page refused it. */
+    const escape = () => {
+      const dialog = screen.getByRole('dialog')
+      const keyAllowed = fireEvent.keyDown(dialog, { key: 'Escape' })
+      fireEvent(dialog, new Event('cancel', { cancelable: true }))
+      return keyAllowed
+    }
+
+    await user.click(await screen.findByRole('button', { name: 'Create key' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText('Key name'), 'Mobile app')
+    await user.click(dialog.getByRole('button', { name: 'Create key' }))
+    await waitFor(() => expect(writes).toHaveLength(1))
+
+    expect(dialog.getByRole('button', { name: 'Close' })).toHaveProperty('disabled', true)
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true)
+    expect(escape()).toBe(false)
+    expect(screen.getByRole('dialog', { name: 'Create API key' })).toBeTruthy()
+
+    answer(json({ ...key, id: 'key2', name: 'Mobile app', key: 'wr_live_abcdefgh12345678' }, 201))
+    const copy = await screen.findByRole('button', { name: 'Copy' })
+    expect(document.activeElement).toBe(copy)
+    expect(escape()).toBe(false)
+    expect(screen.getByRole('dialog', { name: 'Your new key' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('revokes a key only after its name is typed', async () => {

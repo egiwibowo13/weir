@@ -21,6 +21,7 @@ describe('format', () => {
 
   it('describes a key', () => {
     expect(keyStatus(key, 1480, now)).toEqual({ text: '1,480 requests in 24 h · used 2 min ago', warning: false })
+    expect(keyStatus(key, 1, now).text).toBe('1 request in 24 h · used 2 min ago')
     expect(keyStatus({ ...key, expires_at: '2026-12-21T12:00:00Z' }, undefined, now)).toEqual({
       text: 'Expires in 6 days',
       warning: true,

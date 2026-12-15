@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { buttonClass, CodeBlock, Dialog, Field, Select } from '../../../shared/components'
 import { useCreateKey, type Application, type CreatedApiKey, type NewApiKey } from '../api'
 import { formErrors, limitError, parseLimit } from '../format'
@@ -46,6 +46,8 @@ export function CreateKeyDialog({ application, onClose }: { application: Applica
       title={created ? 'Your new key' : 'Create API key'}
       subtitle={created ? `${created.name} · ${application.name}` : `For ${application.name}`}
       onClose={onClose}
+      // The answer holds the only copy of the key, so it must not get lost.
+      dismiss={create.isPending ? 'none' : created ? 'button' : 'any'}
     >
       {created ? (
         <NewKey created={created} onDone={onClose} />
@@ -86,7 +88,13 @@ export function CreateKeyDialog({ application, onClose }: { application: Applica
               error={errors.rpm_limit}
             />
           </div>
-          <FormFooter submitLabel="Create key" pending={create.isPending} onCancel={onClose} message={server.message} />
+          <FormFooter
+            submitLabel="Create key"
+            pending={create.isPending}
+            cancelDisabled={create.isPending}
+            onCancel={onClose}
+            message={server.message}
+          />
         </form>
       )}
     </Dialog>
@@ -96,6 +104,10 @@ export function CreateKeyDialog({ application, onClose }: { application: Applica
 /** The only time the key is shown. */
 function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => void }) {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const copyButton = useRef<HTMLButtonElement>(null)
+
+  // The form that had the focus is gone.
+  useEffect(() => copyButton.current?.focus(), [])
 
   async function copyKey() {
     try {
@@ -121,6 +133,7 @@ function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => voi
           {created.key}
         </code>
         <button
+          ref={copyButton}
           type="button"
           onClick={copyKey}
           className="h-11 rounded-lg border-0 bg-ink px-4 text-sm font-medium text-white"

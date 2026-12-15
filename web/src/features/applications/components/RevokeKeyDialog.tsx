@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Dialog, FieldShell } from '../../../shared/components'
 import { useRevokeKey, type ApiKey, type Application } from '../api'
-import { count, formErrors, maskedKey } from '../format'
+import { formErrors, maskedKey, requestCount } from '../format'
 import { FormFooter } from './FormParts'
 
 interface RevokeKeyDialogProps {
@@ -34,7 +34,7 @@ export function RevokeKeyDialog({ application, apiKey, requests, onClose }: Revo
           <span>
             Every request using this key will be refused right away.
             {requests !== undefined &&
-              ` ${application.name} made ${count(requests)} requests with it in the last 24 hours.`}
+              ` ${application.name} made ${requestCount(requests)} with it in the last 24 hours.`}
           </span>
         </div>
         <div className="flex flex-col gap-1.5 text-[13px] leading-[1.55] text-secondary">

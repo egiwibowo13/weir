@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, Dialog, Field, FieldShell, Select, type PrivacyMode } from '../../../shared/components'
 import { useDeleteApplication, useUpdateApplication, type Application, type ApplicationPatch } from '../api'
 import { count, formatTags, formErrors, limitError, parseLimit, parseTags } from '../format'
@@ -104,7 +104,15 @@ export function EditApplicationDialog({ application, onClose, onDeleted }: EditA
 
 function DeleteApplication({ application, onDeleted }: { application: Application; onDeleted: () => void }) {
   const remove = useDeleteApplication(application.id)
-  const [confirming, setConfirming] = useState(false)
+  // Undefined until the first click, so that opening the dialog keeps its focus.
+  const [confirming, setConfirming] = useState<boolean>()
+  const deleteButton = useRef<HTMLButtonElement>(null)
+  const keepButton = useRef<HTMLButtonElement>(null)
+
+  // The clicked button is gone. Focus moves to the safe choice, and back.
+  useEffect(() => {
+    if (confirming !== undefined) (confirming ? keepButton : deleteButton).current?.focus()
+  }, [confirming])
   const keys = application.key_count
   const effect = keys === 1 ? 'Revokes 1 key.' : `Revokes all ${keys} keys.`
   const message = formErrors(remove.error).message
@@ -120,7 +128,7 @@ function DeleteApplication({ application, onDeleted }: { application: Applicatio
         </div>
         {confirming ? (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => setConfirming(false)}>
+            <Button ref={keepButton} size="sm" onClick={() => setConfirming(false)}>
               Keep application
             </Button>
             <Button size="sm" variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(undefined, { onSuccess: onDeleted })}>
@@ -129,6 +137,7 @@ function DeleteApplication({ application, onDeleted }: { application: Applicatio
           </div>
         ) : (
           <button
+            ref={deleteButton}
             type="button"
             onClick={() => setConfirming(true)}
             className="h-10 rounded-lg border border-[#f1c7c2] bg-surface px-3.5 text-[13px] text-danger"

@@ -14,6 +14,11 @@ interface ApplicationsTableProps {
   usagePending: boolean
 }
 
+function protectedText(share: number | null, mode: Application['mode']) {
+  if (share === null) return 'No data'
+  return `${share}%${mode === 'monitor' ? ' (logging only)' : ''}`
+}
+
 export function ApplicationsTable({ applications, selectedId, usage, usagePending }: ApplicationsTableProps) {
   const unknown = usagePending ? '…' : 'Not available'
   return (
@@ -49,9 +54,7 @@ export function ApplicationsTable({ applications, selectedId, usage, usagePendin
                 </td>
                 <td>{count(application.key_count)}</td>
                 <td className="font-mono">{row ? count(row.requests) : unknown}</td>
-                <td>
-                  {row ? `${row.protected}%${application.mode === 'monitor' ? ' (logging only)' : ''}` : unknown}
-                </td>
+                <td>{row ? protectedText(row.protected, application.mode) : unknown}</td>
                 <td>{rateLimit(application.rpm_limit)}</td>
               </tr>
             )

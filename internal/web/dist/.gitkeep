@@ -1,0 +1,1 @@
+# Vite copies this into internal/web/dist, which keeps go:embed working there.

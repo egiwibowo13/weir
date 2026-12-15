@@ -5,13 +5,47 @@
   "packageManager": "pnpm@10.17.0",
   "scripts": {
     "openapi": "redocly bundle ../api/openapi.yaml -o .openapi.bundle.yaml && openapi-typescript .openapi.bundle.yaml -o src/api/schema.d.ts",
-    "lint": "redocly lint ../api/openapi.yaml",
-    "test": "redocly bundle ../api/openapi.yaml -o .openapi.bundle.yaml && openapi-typescript .openapi.bundle.yaml -o src/api/schema.d.ts --check",
-    "typecheck": "tsc --noEmit --strict --skipLibCheck src/api/schema.d.ts"
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "redocly lint ../api/openapi.yaml && eslint .",
+    "lint:copy": "node scripts/lint-copy.mjs",
+    "test": "redocly bundle ../api/openapi.yaml -o .openapi.bundle.yaml && openapi-typescript .openapi.bundle.yaml -o src/api/schema.d.ts --check && vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22.22.2"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@redocly/cli": "2.91.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.17.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-import-x": "^4.20.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "jsdom": "^31.3.0",
     "openapi-typescript": "7.13.0",
-    "typescript": "^5.9.0"
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@tanstack/react-query": "^5.108.7",
+    "openapi-fetch": "^0.17.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.4"
   }
 }

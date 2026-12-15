@@ -134,6 +134,25 @@ routes: { chat: { primary: big } }
 	if !strings.Contains(export, "'=Claims") {
 		t.Errorf("formula not neutralized: %s", export)
 	}
+	// The route moves to another model and the old model and its provider are
+	// switched off. History keeps their names.
+	for _, statement := range []string{
+		`insert into providers (id, slug, kind) values (gen_random_uuid(), 'other', 'ollama')`,
+		`insert into models (id, slug, provider_id, provider_model, display_name)
+		 select gen_random_uuid(), 'new', id, 'n', 'New Model' from providers where slug = 'other'`,
+		`update routes set primary_model_id = (select id from models where slug = 'new') where name = 'chat'`,
+		`update models set enabled = false where slug = 'big'`,
+		`update providers set enabled = false where slug = 'cloud'`,
+	} {
+		if _, err := database.Pool.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	later := object(http.MethodGet, "/events/"+ev["id"].(string), "")
+	if later["model"] != "Big Model" || later["provider"] != "cloud" {
+		t.Errorf("names after the route moved: %v", later)
+	}
+
 	everything, err := json.Marshal([]any{list, detail, admins, export})
 	if err != nil {
 		t.Fatal(err)

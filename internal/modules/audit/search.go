@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/oklog/ulid/v2"
 
 	"github.com/weirhq/weir/internal/modules/audit/dbgen"
 )
@@ -69,11 +70,7 @@ func (m *Module) search(ctx context.Context, f filter, after position, limit int
 	if m.deps.DB == nil {
 		return nil, nil, errors.New("audit: no database")
 	}
-	rows, err := dbgen.New(m.deps.DB.Pool).SearchAuditEvents(ctx, dbgen.SearchAuditEventsParams{
-		FromTs: f.from, ToTs: f.to, BeforeTs: after.ts, BeforeSeq: after.seq,
-		ApplicationID: f.applicationID, DataClass: f.dataClass, Decision: f.decision, Search: f.search,
-		MaxRows: int32(limit) + 1,
-	})
+	rows, err := matching(ctx, dbgen.New(m.deps.DB.Pool), f, after, int32(limit)+1)
 	if err != nil {
 		return nil, nil, fmt.Errorf("audit: search events: %w", err)
 	}
@@ -82,6 +79,24 @@ func (m *Module) search(ctx context.Context, f filter, after position, limit int
 	}
 	last := rows[limit-1]
 	return rows[:limit], &position{ts: last.Ts, seq: last.Seq}, nil
+}
+
+// matching runs the query that fits the search. A whole event ID is looked up
+// by its index, anything shorter is compared with every event.
+func matching(ctx context.Context, q *dbgen.Queries, f filter, after position, maxRows int32) ([]dbgen.AuditEvent, error) {
+	if f.search != nil {
+		if id, err := ulid.ParseStrict(*f.search); err == nil {
+			return q.SearchAuditEventByID(ctx, dbgen.SearchAuditEventByIDParams{
+				ID: id.String(), FromTs: f.from, ToTs: f.to, BeforeTs: after.ts, BeforeSeq: after.seq,
+				ApplicationID: f.applicationID, DataClass: f.dataClass, Decision: f.decision,
+			})
+		}
+	}
+	return q.SearchAuditEvents(ctx, dbgen.SearchAuditEventsParams{
+		FromTs: f.from, ToTs: f.to, BeforeTs: after.ts, BeforeSeq: after.seq,
+		ApplicationID: f.applicationID, DataClass: f.dataClass, Decision: f.decision, Search: f.search,
+		MaxRows: maxRows,
+	})
 }
 
 func (m *Module) event(ctx context.Context, id string) (dbgen.AuditEvent, error) {
@@ -200,14 +215,8 @@ func refsOf(rows []dbgen.AuditEvent) Refs {
 		add(&refs.Applications, row.ApplicationID)
 		add(&refs.APIKeys, row.ApiKeyID)
 		add(&refs.Admins, row.AdminID)
-		if id := row.RoutedModelID; id != nil && !seen[*id] {
-			seen[*id] = true
-			ref := ModelRef{ModelID: *id}
-			if row.RouteName != nil {
-				ref.RouteName = *row.RouteName
-			}
-			refs.Models = append(refs.Models, ref)
-		}
+		add(&refs.Models, row.RoutedModelID)
+		add(&refs.Providers, row.ProviderID)
 	}
 	return refs
 }

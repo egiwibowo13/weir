@@ -101,12 +101,15 @@ func TestActivity(t *testing.T) {
 
 	id := all.Data[2]["id"].(string)
 	for query, want := range map[string][]string{
-		"application_id=" + other.String(): {"=HYPERLINK(1)"},
-		"data_class=restricted":            {"restricted_stays_local"},
-		"decision=blocked":                 {"block_secrets"},
-		"q=SECRET":                         {"block_secrets"},
-		"q=" + strings.ToLower(id):         {"restricted_stays_local"},
-		"q=%25":                            nil,
+		"application_id=" + other.String():    {"=HYPERLINK(1)"},
+		"data_class=restricted":               {"restricted_stays_local"},
+		"decision=blocked":                    {"block_secrets"},
+		"q=SECRET":                            {"block_secrets"},
+		"q=" + strings.ToLower(id):            {"restricted_stays_local"},
+		"q=" + id:                             {"restricted_stays_local"},
+		"q=" + id[:12] + "&data_class=public": nil,
+		"q=" + id + "&decision=blocked":       nil,
+		"q=%25":                               nil,
 		"from=2000-01-01T00:00:00Z&to=2001-01-01T00:00:00Z": nil,
 	} {
 		if got := rules(listEventsPage(t, m, query)); !slices.Equal(got, want) {
@@ -163,6 +166,40 @@ func TestExportAllPages(t *testing.T) {
 	rec := get(m, "/events/export.csv")
 	if n := strings.Count(rec.Body.String(), "\n"); n != len(events)+1 {
 		t.Errorf("%d lines", n)
+	}
+}
+
+// deadlines records what the handler asks of the connection.
+type deadlines struct {
+	*httptest.ResponseRecorder
+	set []time.Time
+}
+
+func (d *deadlines) SetWriteDeadline(t time.Time) error {
+	d.set = append(d.set, t)
+	return nil
+}
+
+func TestExportLimitsEachWrite(t *testing.T) {
+	m := New(Deps{DB: migrated(t)})
+	events := make([]Event, exportPage+1)
+	for i := range events {
+		events[i] = admin(i)
+	}
+	write(t, m, events...)
+	r := chi.NewRouter()
+	m.Routes(r)
+	rec := &deadlines{ResponseRecorder: httptest.NewRecorder()}
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/events/export.csv", nil))
+
+	// One for the header, one for each of the two batches, then none.
+	if len(rec.set) != 4 || !rec.set[3].IsZero() {
+		t.Fatalf("deadlines: %v", rec.set)
+	}
+	for i, at := range rec.set[:3] {
+		if left := time.Until(at); left <= 0 || left > exportWriteTimeout {
+			t.Errorf("deadline %d is %v away", i, left)
+		}
 	}
 }
 

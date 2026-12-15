@@ -242,6 +242,91 @@ func (q *Queries) LockAuditChain(ctx context.Context) error {
 	return err
 }
 
+const searchAuditEventByID = `-- name: SearchAuditEventByID :many
+select seq, id, ts, kind, application_id, api_key_id, end_user_hash, route_name, routed_model_id, provider_id, mode, data_class, detections, output_detections, decision, matched_rules, policy_version, tokens_in, tokens_out, cost_usd, latency_weir_ms, latency_model_ms, status_code, error_code, warnings, admin_id, action, target_type, target_id, details, prev_hash, hash from audit_events
+where id = $1
+  and ts >= $2 and ts <= $3
+  and ts <= $4 and (ts < $4 or seq < $5)
+  and ($6::uuid is null or application_id = $6::uuid)
+  and ($7::data_class is null or data_class = $7::data_class)
+  and ($8::decision is null or decision = $8::decision)
+limit 1
+`
+
+type SearchAuditEventByIDParams struct {
+	ID            string
+	FromTs        time.Time
+	ToTs          time.Time
+	BeforeTs      time.Time
+	BeforeSeq     int64
+	ApplicationID *uuid.UUID
+	DataClass     *DataClass
+	Decision      *Decision
+}
+
+// A search for a whole event ID, through the (id, ts) index of each partition.
+func (q *Queries) SearchAuditEventByID(ctx context.Context, arg SearchAuditEventByIDParams) ([]AuditEvent, error) {
+	rows, err := q.db.Query(ctx, searchAuditEventByID,
+		arg.ID,
+		arg.FromTs,
+		arg.ToTs,
+		arg.BeforeTs,
+		arg.BeforeSeq,
+		arg.ApplicationID,
+		arg.DataClass,
+		arg.Decision,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditEvent
+	for rows.Next() {
+		var i AuditEvent
+		if err := rows.Scan(
+			&i.Seq,
+			&i.ID,
+			&i.Ts,
+			&i.Kind,
+			&i.ApplicationID,
+			&i.ApiKeyID,
+			&i.EndUserHash,
+			&i.RouteName,
+			&i.RoutedModelID,
+			&i.ProviderID,
+			&i.Mode,
+			&i.DataClass,
+			&i.Detections,
+			&i.OutputDetections,
+			&i.Decision,
+			&i.MatchedRules,
+			&i.PolicyVersion,
+			&i.TokensIn,
+			&i.TokensOut,
+			&i.CostUsd,
+			&i.LatencyWeirMs,
+			&i.LatencyModelMs,
+			&i.StatusCode,
+			&i.ErrorCode,
+			&i.Warnings,
+			&i.AdminID,
+			&i.Action,
+			&i.TargetType,
+			&i.TargetID,
+			&i.Details,
+			&i.PrevHash,
+			&i.Hash,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchAuditEvents = `-- name: SearchAuditEvents :many
 select seq, id, ts, kind, application_id, api_key_id, end_user_hash, route_name, routed_model_id, provider_id, mode, data_class, detections, output_detections, decision, matched_rules, policy_version, tokens_in, tokens_out, cost_usd, latency_weir_ms, latency_model_ms, status_code, error_code, warnings, admin_id, action, target_type, target_id, details, prev_hash, hash from audit_events
 where ts >= $1 and ts <= $2

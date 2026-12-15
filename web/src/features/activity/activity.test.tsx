@@ -136,6 +136,16 @@ describe('ActivityPage', () => {
     await waitFor(() => expect(disabled('Previous')).toBe(true))
   })
 
+  it('waits for the search before paging', async () => {
+    const { user, queries } = start({ events: () => json({ data: [event], next_cursor: 'c2' }) })
+    await screen.findByRole('table')
+    expect(disabled('Next')).toBe(false)
+    await user.type(screen.getByLabelText('Search'), 'secrets')
+    expect(disabled('Next')).toBe(true)
+    await waitFor(() => expect(disabled('Next')).toBe(false))
+    expect(queries.at(-1)?.get('q')).toBe('secrets')
+  })
+
   it('shows the empty and filtered empty states', async () => {
     const { user } = start({ events: () => json({ data: [], next_cursor: null }) })
     expect(await screen.findByText('No events yet')).toBeTruthy()

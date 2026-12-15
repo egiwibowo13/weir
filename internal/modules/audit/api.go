@@ -118,13 +118,8 @@ type Refs struct {
 	Applications []uuid.UUID
 	APIKeys      []uuid.UUID
 	Admins       []uuid.UUID
-	Models       []ModelRef
-}
-
-// ModelRef is a model and the route or model slug a request reached it by.
-type ModelRef struct {
-	ModelID   uuid.UUID
-	RouteName string
+	Models       []uuid.UUID
+	Providers    []uuid.UUID
 }
 
 // Names holds display names by ID.

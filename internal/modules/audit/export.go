@@ -15,6 +15,9 @@ const (
 	// exportPageTimeout replaces the request deadline, which a large export
 	// would outlive.
 	exportPageTimeout = 30 * time.Second
+	// exportWriteTimeout is how long a client may take to accept one batch. The
+	// server has no write timeout of its own.
+	exportWriteTimeout = 30 * time.Second
 )
 
 var exportColumns = []string{
@@ -50,6 +53,16 @@ func (m *Module) exportEvents(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, "audit events could not be exported", err)
 		return
 	}
+	// A writer without deadlines, as in some tests, is written to without one.
+	conn := http.NewResponseController(w)
+	extend := func() { _ = conn.SetWriteDeadline(time.Now().Add(exportWriteTimeout)) }
+	// The end of the answer is sent within the deadline, which is then lifted so
+	// that the next request on the connection does not inherit it.
+	defer func() {
+		_ = conn.Flush()
+		_ = conn.SetWriteDeadline(time.Time{})
+	}()
+	extend()
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="weir_activity.csv"`)
 	w.Header().Set("Cache-Control", "no-store")
@@ -62,6 +75,7 @@ func (m *Module) exportEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for {
+		extend()
 		for _, ev := range events {
 			if err := out.Write(csvRecord(ev)); err != nil {
 				return

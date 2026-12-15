@@ -27,6 +27,8 @@ export function ActivityPage() {
   const page = events.data
   const filtered = Object.values(applied).some((value) => value.trim() !== '')
   const next = page?.next_cursor
+  // The page shown is not the one of the search typed, so its cursors are not either.
+  const stale = events.isPlaceholderData || search !== filters.search
 
   return (
     <>
@@ -69,12 +71,12 @@ export function ActivityPage() {
           <div className="flex gap-2">
             <Button
               size="sm"
-              disabled={cursors.length === 0 || events.isPlaceholderData}
+              disabled={cursors.length === 0 || stale}
               onClick={() => setCursors(cursors.slice(0, -1))}
             >
               Previous
             </Button>
-            <Button size="sm" disabled={!next || events.isPlaceholderData} onClick={() => next && setCursors([...cursors, next])}>
+            <Button size="sm" disabled={!next || stale} onClick={() => next && setCursors([...cursors, next])}>
               Next
             </Button>
           </div>

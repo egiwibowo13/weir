@@ -39,6 +39,7 @@
       in: query
       schema:
         type: string
+        maxLength: 200
     - name: from
       in: query
       schema:
@@ -150,6 +151,7 @@
       in: query
       schema:
         type: string
+        maxLength: 200
     - name: from
       in: query
       schema:

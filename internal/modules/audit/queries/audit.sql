@@ -49,5 +49,16 @@ where ts >= sqlc.arg(from_ts) and ts <= sqlc.arg(to_ts)
 order by ts desc, seq desc
 limit sqlc.arg(max_rows);
 
+-- name: SearchAuditEventByID :many
+-- A search for a whole event ID, through the (id, ts) index of each partition.
+select * from audit_events
+where id = sqlc.arg(id)
+  and ts >= sqlc.arg(from_ts) and ts <= sqlc.arg(to_ts)
+  and ts <= sqlc.arg(before_ts) and (ts < sqlc.arg(before_ts) or seq < sqlc.arg(before_seq))
+  and (sqlc.narg(application_id)::uuid is null or application_id = sqlc.narg(application_id)::uuid)
+  and (sqlc.narg(data_class)::data_class is null or data_class = sqlc.narg(data_class)::data_class)
+  and (sqlc.narg(decision)::decision is null or decision = sqlc.narg(decision)::decision)
+limit 1;
+
 -- name: GetAuditEvent :one
 select * from audit_events where id = sqlc.arg(id) limit 1;

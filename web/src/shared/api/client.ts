@@ -19,6 +19,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Text of a failed call, for people. */
+export function errorMessage(error: unknown): string {
+  // Other errors are network or code errors, whose text is not written for people.
+  return error instanceof ApiError ? error.message : 'Weir could not be reached. Check your connection'
+}
+
 interface SessionHandlers {
   /** The session is missing or expired. */
   onUnauthorized: () => void

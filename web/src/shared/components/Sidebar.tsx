@@ -26,9 +26,12 @@ interface SidebarProps {
   status: GatewayHealth
   /** Name of the current project. Left out until known. */
   project?: string
+  onSignOut: () => void
+  signingOut?: boolean
+  signOutError?: string
 }
 
-export function Sidebar({ status, project }: SidebarProps) {
+export function Sidebar({ status, project, onSignOut, signingOut, signOutError }: SidebarProps) {
   const state = health[status]
   return (
     <nav aria-label="Main" className="on-dark box-border flex h-full w-full flex-col gap-7 bg-ink px-4 py-6 text-nav-text">
@@ -72,17 +75,32 @@ export function Sidebar({ status, project }: SidebarProps) {
         </ul>
       </div>
 
-      <div className="mt-auto flex flex-col gap-3 rounded-[10px] bg-nav-panel px-3 py-3.5">
-        {project && (
-          <>
-            <span className="text-xs text-nav-muted">Project</span>
-            <span className="text-sm font-medium text-white">{project}</span>
-          </>
+      <div className="mt-auto flex flex-col gap-2">
+        <div className="flex flex-col gap-3 rounded-[10px] bg-nav-panel px-3 py-3.5">
+          {project && (
+            <>
+              <span className="text-xs text-nav-muted">Project</span>
+              <span className="text-sm font-medium text-white">{project}</span>
+            </>
+          )}
+          <span role="status" className={cn('inline-flex items-center gap-1.5 text-xs', state.text)}>
+            <span aria-hidden="true" className={cn('size-2 rounded-full', state.dot)} />
+            {state.label}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onSignOut}
+          disabled={signingOut}
+          className="min-h-10 rounded-lg border-0 bg-transparent px-3 text-left font-[inherit] text-sm text-nav-text hover:bg-nav-panel hover:text-white disabled:opacity-60"
+        >
+          Sign out
+        </button>
+        {signOutError && (
+          <span role="alert" className="px-3 text-xs text-[#FFB4AB]">
+            {signOutError}
+          </span>
         )}
-        <span role="status" className={cn('inline-flex items-center gap-1.5 text-xs', state.text)}>
-          <span aria-hidden="true" className={cn('size-2 rounded-full', state.dot)} />
-          {state.label}
-        </span>
       </div>
     </nav>
   )

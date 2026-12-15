@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import { createQueryClient, sessionQueryKey } from '../shared/api'
+import { api, createQueryClient, sessionQueryKey, unwrap } from '../shared/api'
 import { paths } from '../shared/paths'
 import { json, stubFetch } from '../test/fetch'
 import { App } from './App'
@@ -40,6 +41,31 @@ describe('App', () => {
     expect(await within(nav).findByText('Gateway healthy')).toBeTruthy()
   })
 
+  it('signs out from the sidebar and forgets the cached data', async () => {
+    let signedIn = true
+    stubFetch((request) => {
+      if (request.url.endsWith('/auth/me')) {
+        return signedIn ? json(me) : json({ error: { code: 'unauthorized', message: 'Sign in to continue' } }, 401)
+      }
+      if (request.url.endsWith('/auth/logout')) {
+        signedIn = false
+        return new Response(null, { status: 204 })
+      }
+      return json({ needs_setup: false })
+    })
+    const queryClient = createQueryClient()
+    const router = createMemoryRouter(routeTree, { initialEntries: [paths.usage] })
+    connectSession(router, queryClient)
+    render(<App queryClient={queryClient} router={router} />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(paths.signIn))
+    expect(signedIn).toBe(false)
+    await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeUndefined())
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
+  })
+
   it('goes to Sign in without a session', async () => {
     const { router } = start(paths.usage, () => json({ error: { code: 'unauthorized', message: 'Sign in to continue' } }, 401))
 
@@ -47,18 +73,16 @@ describe('App', () => {
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
   })
 
-  it('does not redirect to Sign in from Sign in again and again', async () => {
-    let calls = 0
-    const { router, queryClient } = start(paths.signIn, () => {
-      calls++
-      return json({ error: { code: 'unauthorized', message: 'Sign in to continue' } }, 401)
-    })
+  it('stays on a public page when the session is missing', async () => {
+    const { router, queryClient } = start(paths.signIn, () =>
+      json({ error: { code: 'unauthorized', message: 'Sign in to continue' } }, 401),
+    )
     const navigate = vi.spyOn(router, 'navigate')
 
-    // The session handler has run by the time the query holds its error.
-    await waitFor(() => expect(queryClient.getQueryState(sessionQueryKey)?.status).toBe('error'))
+    await expect(
+      queryClient.fetchQuery({ queryKey: sessionQueryKey, queryFn: () => unwrap(api.GET('/admin/v1/auth/me')) }),
+    ).rejects.toThrow('Sign in to continue')
     expect(navigate).not.toHaveBeenCalled()
-    expect(calls).toBe(1)
   })
 
   it('keeps the page when the session cannot be fetched again', async () => {

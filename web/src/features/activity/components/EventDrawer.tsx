@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button, Drawer, ErrorState, Loading, buttonClass } from '../../../shared/components'
 import { paths } from '../../../shared/paths'
-import { useEvent, type EventDetail } from '../api'
+import { useEvent, useVerify, type EventDetail } from '../api'
 import {
   actionText,
   dataClassNames,
@@ -157,14 +157,33 @@ function AdminDetails({ event }: { event: EventDetail }) {
   )
 }
 
+function integrityState(event: EventDetail, verify: ReturnType<typeof useVerify>) {
+  const result = verify.data
+  if (!result) return verify.isError ? { text: 'Could not check', tone: 'text-muted' } : { text: 'Checking', tone: 'text-muted' }
+  if (result.ok) return { text: 'Verified', tone: 'text-primary' }
+  if (result.first_bad_seq !== null && event.seq >= result.first_bad_seq) {
+    return { text: 'Chain broken here or before', tone: 'text-danger' }
+  }
+  return { text: 'Verified', tone: 'text-primary' }
+}
+
 function Integrity({ event }: { event: EventDetail }) {
+  const state = integrityState(event, useVerify())
+  const broken = state.tone === 'text-danger'
   return (
-    <section aria-labelledby="integrity" className="flex flex-col gap-2.5 rounded-xl border border-line p-3.5">
+    <section
+      aria-labelledby="integrity"
+      className={`flex flex-col gap-2.5 rounded-xl border p-3.5 ${
+        broken ? 'border-danger bg-danger-soft' : state.tone === 'text-primary' ? 'border-primary-line bg-primary-tint' : 'border-line'
+      }`}
+    >
       <div className="flex items-center justify-between gap-2">
         <h3 id="integrity" className="m-0 text-sm font-semibold">
           Integrity
         </h3>
-        <span className="text-xs font-medium text-muted">Not checked yet</span>
+        <span role="status" className={`text-xs font-medium ${state.tone}`}>
+          {state.text}
+        </span>
       </div>
       <dl className="m-0 flex flex-col gap-1.5 text-xs">
         {[

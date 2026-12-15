@@ -5,7 +5,6 @@
     summary: Built in and custom detectors
     tags:
     - privacy
-    x-weir-task: T34
     security:
     - session: []
     responses:
@@ -29,7 +28,6 @@
     summary: Enable or reclassify
     tags:
     - privacy
-    x-weir-task: T34
     security:
     - session: []
       csrf: []
@@ -54,7 +52,6 @@
     summary: Add a custom detector
     tags:
     - privacy
-    x-weir-task: T39
     security:
     - session: []
       csrf: []
@@ -79,7 +76,6 @@
     summary: Test a pattern
     tags:
     - privacy
-    x-weir-task: T39
     security:
     - session: []
       csrf: []
@@ -111,7 +107,6 @@
     summary: Delete a custom detector
     tags:
     - privacy
-    x-weir-task: T39
     security:
     - session: []
       csrf: []

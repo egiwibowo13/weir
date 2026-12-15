@@ -54,6 +54,17 @@ func (q *Queries) CreateCustomDetector(ctx context.Context, arg CreateCustomDete
 	return i, err
 }
 
+const deleteCustomDetector = `-- name: DeleteCustomDetector :one
+delete from custom_detectors where id = $1 returning detector_id
+`
+
+func (q *Queries) DeleteCustomDetector(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, deleteCustomDetector, id)
+	var detector_id string
+	err := row.Scan(&detector_id)
+	return detector_id, err
+}
+
 const listCustomDetectors = `-- name: ListCustomDetectors :many
 select id, detector_id, name, kind, pattern, words, data_class, enabled, created_at from custom_detectors order by detector_id
 `
@@ -110,6 +121,80 @@ func (q *Queries) ListDetectorOverrides(ctx context.Context) ([]DetectorOverride
 		return nil, err
 	}
 	return items, nil
+}
+
+const patchCustomDetector = `-- name: PatchCustomDetector :one
+update custom_detectors set
+  enabled = case when $1::boolean then $2::boolean else enabled end,
+  data_class = case when $3::boolean then $4::data_class else data_class end
+where detector_id = $5
+returning id, detector_id, name, kind, pattern, words, data_class, enabled, created_at
+`
+
+type PatchCustomDetectorParams struct {
+	SetEnabled bool
+	Enabled    bool
+	SetClass   bool
+	DataClass  *DataClass
+	DetectorID string
+}
+
+func (q *Queries) PatchCustomDetector(ctx context.Context, arg PatchCustomDetectorParams) (CustomDetector, error) {
+	row := q.db.QueryRow(ctx, patchCustomDetector,
+		arg.SetEnabled,
+		arg.Enabled,
+		arg.SetClass,
+		arg.DataClass,
+		arg.DetectorID,
+	)
+	var i CustomDetector
+	err := row.Scan(
+		&i.ID,
+		&i.DetectorID,
+		&i.Name,
+		&i.Kind,
+		&i.Pattern,
+		&i.Words,
+		&i.DataClass,
+		&i.Enabled,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const patchDetectorOverride = `-- name: PatchDetectorOverride :one
+insert into detector_overrides (detector_id, enabled, data_class)
+values (
+  $1,
+  case when $2::boolean then $3::boolean else true end,
+  case when $4::boolean then $5::data_class else null end
+)
+on conflict (detector_id) do update set
+  enabled = case when $2::boolean then excluded.enabled else detector_overrides.enabled end,
+  data_class = case when $4::boolean then excluded.data_class else detector_overrides.data_class end
+returning detector_id, enabled, data_class
+`
+
+type PatchDetectorOverrideParams struct {
+	DetectorID string
+	SetEnabled bool
+	Enabled    bool
+	SetClass   bool
+	DataClass  *DataClass
+}
+
+// Changes only the fields that are asked for and keeps the others.
+func (q *Queries) PatchDetectorOverride(ctx context.Context, arg PatchDetectorOverrideParams) (DetectorOverride, error) {
+	row := q.db.QueryRow(ctx, patchDetectorOverride,
+		arg.DetectorID,
+		arg.SetEnabled,
+		arg.Enabled,
+		arg.SetClass,
+		arg.DataClass,
+	)
+	var i DetectorOverride
+	err := row.Scan(&i.DetectorID, &i.Enabled, &i.DataClass)
+	return i, err
 }
 
 const upsertDetectorOverride = `-- name: UpsertDetectorOverride :exec

@@ -98,16 +98,32 @@ type classifier struct {
 	clock clock.Clock
 
 	mu      sync.Mutex
-	classes map[string]DataClass // never changed once set
+	current *snapshot // never changed once set
 	expires time.Time
+}
+
+// snapshot is what an admin has set, read at one moment.
+type snapshot struct {
+	classes map[string]DataClass // every known type
+	off     map[string]bool      // built in types that are turned off
+	custom  []Detector           // enabled custom detectors
+}
+
+// invalidate makes the next read of the admin settings go to the database. A
+// change made here is then seen at once, and by other servers within classTTL.
+func (c *classifier) invalidate() {
+	c.mu.Lock()
+	c.expires = time.Time{}
+	c.mu.Unlock()
 }
 
 // Classify implements Classifier.
 func (c *classifier) Classify(ctx context.Context, result ScanResult, floor DataClass) (Classification, error) {
-	classes, err := c.load(ctx)
+	snap, err := c.load(ctx)
 	if err != nil {
 		return Classification{}, err
 	}
+	classes := snap.classes
 
 	found := map[string]bool{}
 	for _, group := range [][][]Span{result.Texts, result.Nested} {
@@ -142,24 +158,24 @@ func (c *classifier) Classify(ctx context.Context, result ScanResult, floor Data
 
 // Types implements Classifier.
 func (c *classifier) Types(ctx context.Context) ([]string, error) {
-	classes, err := c.load(ctx)
+	snap, err := c.load(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return slices.Sorted(maps.Keys(classes)), nil
+	return slices.Sorted(maps.Keys(snap.classes)), nil
 }
 
-// load returns the class of every known type. Once classes are read, one
-// request at a time refreshes them while the others go on with what is there,
-// and they stay in use when the database cannot be read.
-func (c *classifier) load(ctx context.Context) (map[string]DataClass, error) {
+// load returns the settings of the admin. Once they are read, one request at a
+// time refreshes them while the others go on with what is there, and they stay
+// in use when the database cannot be read.
+func (c *classifier) load(ctx context.Context) (*snapshot, error) {
 	now := c.clock.Now()
 	c.mu.Lock()
-	classes := c.classes
-	if classes != nil {
+	current := c.current
+	if current != nil {
 		if now.Before(c.expires) {
 			c.mu.Unlock()
-			return classes, nil
+			return current, nil
 		}
 		c.expires = now.Add(classTTL) // claims the refresh, also if it fails
 	}
@@ -168,25 +184,25 @@ func (c *classifier) load(ctx context.Context) (map[string]DataClass, error) {
 	// A refresh serves all requests, so it does not end with the one that
 	// happens to run it.
 	readCtx := ctx
-	if classes != nil {
+	if current != nil {
 		readCtx = context.WithoutCancel(ctx)
 	}
 	readCtx, cancel := context.WithTimeout(readCtx, readTimeout)
 	defer cancel()
 	fresh, err := c.read(readCtx)
 	if err != nil {
-		if classes != nil {
-			return classes, nil
+		if current != nil {
+			return current, nil
 		}
 		return nil, err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.classes, c.expires = fresh, now.Add(classTTL)
+	c.current, c.expires = fresh, now.Add(classTTL)
 	return fresh, nil
 }
 
-func (c *classifier) read(ctx context.Context) (map[string]DataClass, error) {
+func (c *classifier) read(ctx context.Context) (*snapshot, error) {
 	overrides, err := c.store.ListDetectorOverrides(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("privacy: list detector overrides: %w", err)
@@ -195,14 +211,24 @@ func (c *classifier) read(ctx context.Context) (map[string]DataClass, error) {
 	if err != nil {
 		return nil, fmt.Errorf("privacy: list custom detectors: %w", err)
 	}
-	classes := maps.Clone(builtinClasses)
+	snap := &snapshot{classes: maps.Clone(builtinClasses), off: map[string]bool{}}
 	for _, d := range custom {
-		classes[d.DetectorID] = DataClass(d.DataClass)
+		snap.classes[d.DetectorID] = DataClass(d.DataClass)
+		if !d.Enabled {
+			continue
+		}
+		if detector, err := customDetector(d); err == nil {
+			snap.custom = append(snap.custom, detector)
+		}
+		// A stored detector that cannot be built is left out. Saving checks it.
 	}
 	for _, o := range overrides {
 		if o.DataClass != nil {
-			classes[o.DetectorID] = DataClass(*o.DataClass)
+			snap.classes[o.DetectorID] = DataClass(*o.DataClass)
+		}
+		if !o.Enabled && !alwaysOn(o.DetectorID) {
+			snap.off[o.DetectorID] = true
 		}
 	}
-	return classes, nil
+	return snap, nil
 }

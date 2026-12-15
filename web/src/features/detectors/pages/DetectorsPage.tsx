@@ -1,5 +1,7 @@
-import { EmptyState, ErrorState, Loading, PageHeader } from '../../../shared/components'
+import { useRef } from 'react'
+import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../shared/components'
 import { useDetectors } from '../api'
+import { AddCustomPattern } from '../components/AddCustomPattern'
 import { DataClassesPanel } from '../components/DataClassesPanel'
 import { DetectorsTable } from '../components/DetectorsTable'
 import { PackCards } from '../components/PackCards'
@@ -7,10 +9,24 @@ import { PackCards } from '../components/PackCards'
 export function DetectorsPage() {
   const detectors = useDetectors()
   const list = detectors.data
+  const nameInput = useRef<HTMLInputElement>(null)
 
   return (
     <>
-      <PageHeader title="Detectors" subtitle="What Weir looks for, and how sensitive each finding is" />
+      <PageHeader title="Detectors" 
+        subtitle="What Weir looks for, and how sensitive each finding is"
+        actions={
+          <Button
+            variant="primary"
+            onClick={() => {
+              nameInput.current?.scrollIntoView?.({ block: 'center' })
+              nameInput.current?.focus()
+            }}
+          >
+            Add custom pattern
+          </Button>
+        }
+      />
       {detectors.isPending ? (
         <Loading />
       ) : !list ? (
@@ -26,6 +42,7 @@ export function DetectorsPage() {
             <DetectorsTable detectors={list} />
             <DataClassesPanel />
           </div>
+          <AddCustomPattern nameRef={nameInput} />
         </>
       )}
     </>

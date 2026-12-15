@@ -14,3 +14,11 @@ where kind = 'request' and ts >= @since and ts <= @until
   and routed_model_id is not null and latency_model_ms is not null
   and decision is distinct from 'rate_limited'
 group by routed_model_id;
+
+-- name: DetectionHits24h :many
+-- Values found per detector type since @since. Counts only, as the events hold.
+select (d.value ->> 'type')::text as type, sum((d.value ->> 'count')::bigint)::bigint as total
+from audit_events e
+cross join lateral jsonb_array_elements(e.detections) as d
+where e.kind = 'request' and e.ts >= @since and e.ts <= @until
+group by 1;

@@ -83,6 +83,7 @@ func Wire(d Deps) App {
 	usageMod := usage.New(usage.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Apps: appsMod.Service(), Logger: d.Logger})
 	reportingMod := reporting.New(reporting.Deps{DB: d.DB, Clock: d.Clock, Classifier: privacyMod.Service(), Logger: d.Logger})
 	catalogMod.UseTraffic(reportingMod.Service())
+	privacyMod.UseHits(reportingMod.Service())
 	auditMod.UseDirectory(directory{apps: appsMod.Service(), identity: identityMod.Service(), catalog: catalogMod.Service()})
 
 	r := chi.NewRouter()

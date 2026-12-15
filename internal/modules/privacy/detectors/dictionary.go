@@ -33,15 +33,24 @@ func newDictionary(lists ...string) dictionary {
 			if line = strings.TrimSpace(line); line == "" || strings.HasPrefix(line, "#") {
 				continue
 			}
-			var words []string
-			for _, w := range splitWords(line) {
-				words = append(words, strings.ToLower(line[w.start:w.end]))
-			}
-			d.terms[strings.Join(words, " ")] = true
-			d.maxWords = max(d.maxWords, len(words))
+			d.add(line)
 		}
 	}
 	return d
+}
+
+// add lists one term. A term without a letter or a digit is not listed.
+func (d *dictionary) add(term string) bool {
+	var words []string
+	for _, w := range splitWords(term) {
+		words = append(words, strings.ToLower(term[w.start:w.end]))
+	}
+	if len(words) == 0 {
+		return false
+	}
+	d.terms[strings.Join(words, " ")] = true
+	d.maxWords = max(d.maxWords, len(words))
+	return true
 }
 
 // splitWords returns the runs of letters and digits. An apostrophe inside a

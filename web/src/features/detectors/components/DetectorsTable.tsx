@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { errorMessage } from '../../../shared/api'
-import { Card, EmptyState, Field, Table, Toggle } from '../../../shared/components'
-import { useUpdateDetector, type Detector } from '../api'
+import { Button, Card, EmptyState, Field, Table, Toggle } from '../../../shared/components'
+import { useDeleteCustomDetector, useUpdateDetector, type Detector } from '../api'
 
 const packNames: Record<Detector['pack'], string> = {
   global: 'Global',
@@ -23,6 +23,7 @@ const hits = new Intl.NumberFormat('en-US')
 export function DetectorsTable({ detectors }: { detectors: Detector[] }) {
   const [search, setSearch] = useState('')
   const update = useUpdateDetector()
+  const remove = useDeleteCustomDetector()
   const term = search.trim().toLowerCase()
   const shown = term ? detectors.filter((item) => item.name.toLowerCase().includes(term)) : detectors
   const pendingId = update.isPending ? update.variables.id : undefined
@@ -37,9 +38,9 @@ export function DetectorsTable({ detectors }: { detectors: Detector[] }) {
         onChange={(event) => setSearch(event.target.value)}
         className="max-w-[260px]"
       />
-      {update.isError && (
+      {(update.isError || remove.isError) && (
         <p role="alert" className="m-0 text-[13px] text-danger">
-          {errorMessage(update.error)}
+          {errorMessage(update.error ?? remove.error)}
         </p>
       )}
       {shown.length === 0 ? (
@@ -51,12 +52,15 @@ export function DetectorsTable({ detectors }: { detectors: Detector[] }) {
         <Table label="Detectors" minWidth={760} bordered>
           <thead>
             <tr>
-              <th scope="col" className="w-[24%]">Detector</th>
-              <th scope="col" className="w-[14%]">Pack</th>
-              <th scope="col" className="w-[20%]">How it checks</th>
+              <th scope="col" className="w-[22%]">Detector</th>
+              <th scope="col" className="w-[12%]">Pack</th>
+              <th scope="col" className="w-[18%]">How it checks</th>
               <th scope="col" className="w-[16%]">Data class</th>
-              <th scope="col" className="w-[14%]">Enabled</th>
-              <th scope="col" className="w-[12%]">Hits (24h)</th>
+              <th scope="col" className="w-[12%]">Enabled</th>
+              <th scope="col" className="w-[10%]">Hits (24h)</th>
+              <th scope="col" className="w-[10%]">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -101,6 +105,18 @@ export function DetectorsTable({ detectors }: { detectors: Detector[] }) {
                     )}
                   </td>
                   <td className="font-mono">{hits.format(item.hits_24h)}</td>
+                  <td>
+                    {item.custom_id && (
+                      <Button
+                        size="sm"
+                        aria-label={`Remove ${item.name}`}
+                        disabled={remove.isPending}
+                        onClick={() => remove.mutate(item.custom_id as string)}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               )
             })}

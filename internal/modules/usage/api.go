@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 
 	"github.com/weirhq/weir/internal/modules/apps"
 )
@@ -31,6 +32,35 @@ type Limiter interface {
 	// minute of an application.
 	TakeTokens(ctx context.Context, applicationID uuid.UUID, tokens, limitPerMin int) TokenVerdict
 }
+
+// Recorder counts requests into the usage of each day, key and model.
+type Recorder interface {
+	// Record counts one request. It does not wait for the database.
+	Record(r Record)
+}
+
+// Record is what one request used. It holds identifiers and counts only.
+type Record struct {
+	APIKeyID      uuid.UUID
+	ApplicationID uuid.UUID
+	ModelID       uuid.UUID
+	TokensIn      int
+	TokensOut     int
+	CostUSD       decimal.Decimal // zero when not known
+	// Decision is the one of the audit event. Only those below have a counter.
+	Decision string
+	// CheckFailed means that the request went on although a privacy check was
+	// unavailable (plan 8.4, Balanced mode). It opens an alert.
+	CheckFailed bool
+}
+
+// Decisions that usage counts.
+const (
+	DecisionMasked      = "masked"
+	DecisionKeptLocal   = "kept_local"
+	DecisionBlocked     = "blocked"
+	DecisionRateLimited = "rate_limited"
+)
 
 // Verdict is the answer of the limiter.
 type Verdict struct {

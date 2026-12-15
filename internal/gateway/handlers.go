@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -113,7 +114,8 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 	defer ex.timed(time.Now())
 	// Errors up to the first chunk still get a normal status code.
 	ex.sent = true
-	stream, err := ex.target.ChatStream(r.Context(), *ex.chat)
+	asked := ex.chat.StreamOptions != nil && ex.chat.StreamOptions.IncludeUsage
+	stream, err := openStream(r.Context(), ex, asked)
 	if err != nil {
 		g.fail(w, ex, err)
 		return
@@ -172,6 +174,13 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 			return
 		}
 		ex.used(chunk.Usage)
+		if !asked && chunk.Usage != nil {
+			// The caller gets the stream it asked for, without the counts.
+			chunk.Usage = nil
+			if len(chunk.Choices) == 0 {
+				continue
+			}
+		}
 		for _, choice := range chunk.Choices {
 			ex.sawDelta(choice.Delta)
 		}
@@ -187,6 +196,29 @@ func (g *Gateway) streamChat(w http.ResponseWriter, r *http.Request, ex *exchang
 			return // the client is gone
 		}
 	}
+}
+
+// openStream asks the provider to count the tokens of the stream, which it only
+// does on request. A server that does not know the option refuses it, and is
+// then asked again for what the caller sent.
+func openStream(ctx context.Context, ex *exchange, asked bool) (providers.ChatStream, error) {
+	if asked {
+		return ex.target.ChatStream(ctx, *ex.chat) //nolint:wrapcheck // the caller maps provider errors
+	}
+	req := *ex.chat
+	var options providers.StreamOptions
+	if req.StreamOptions != nil {
+		options = *req.StreamOptions
+	}
+	options.IncludeUsage = true
+	req.StreamOptions = &options
+
+	stream, err := ex.target.ChatStream(ctx, req)
+	var upstream *providers.UpstreamError
+	if errors.As(err, &upstream) && (upstream.Status == http.StatusBadRequest || upstream.Status == http.StatusUnprocessableEntity) {
+		return ex.target.ChatStream(ctx, *ex.chat) //nolint:wrapcheck // the caller maps provider errors
+	}
+	return stream, err //nolint:wrapcheck // the caller maps provider errors
 }
 
 func (g *Gateway) embeddings(w http.ResponseWriter, r *http.Request) {

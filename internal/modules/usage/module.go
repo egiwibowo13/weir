@@ -1,6 +1,7 @@
 package usage
 
 import (
+	"context"
 	"log/slog"
 
 	"github.com/go-chi/chi/v5"
@@ -24,8 +25,9 @@ type Deps struct {
 
 // Module is the usage module.
 type Module struct {
-	deps    Deps
-	limiter *limiter
+	deps     Deps
+	limiter  *limiter
+	recorder *recorder
 }
 
 // New builds the module.
@@ -36,12 +38,24 @@ func New(deps Deps) *Module {
 	if deps.Clock == nil {
 		deps.Clock = clock.System{}
 	}
-	return &Module{deps: deps, limiter: newLimiter(deps)}
+	return &Module{deps: deps, limiter: newLimiter(deps), recorder: newRecorder(deps)}
 }
 
 // Limiter returns the rate limiter.
 func (m *Module) Limiter() Limiter {
 	return m.limiter
+}
+
+// Recorder returns the usage recorder. What it is given is kept in memory until
+// Run writes it.
+func (m *Module) Recorder() Recorder {
+	return m.recorder
+}
+
+// Run writes the usage every 10 seconds until ctx ends, and what is left before
+// it returns.
+func (m *Module) Run(ctx context.Context) {
+	m.recorder.run(ctx)
 }
 
 // Service returns the module service.

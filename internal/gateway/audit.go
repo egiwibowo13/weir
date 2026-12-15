@@ -15,10 +15,11 @@ import (
 	"github.com/weirhq/weir/internal/modules/catalog/providers"
 	"github.com/weirhq/weir/internal/modules/policy"
 	"github.com/weirhq/weir/internal/modules/privacy"
+	"github.com/weirhq/weir/internal/modules/usage"
 	"github.com/weirhq/weir/internal/platform/apierror"
 )
 
-// Step 9 of the pipeline (plan 8.6). The event holds identifiers, types and
+// Step 9 of the pipeline (plan 8.6). Events and usage hold identifiers, types and
 // counts, never content or values.
 
 const (
@@ -32,19 +33,19 @@ const (
 
 // begin takes a place in the audit trail before anything is done for a request.
 // Strict mode refuses the request when there is none. done must be called once
-// the request is over.
+// the request is over: it writes the audit event and counts the usage.
 func (g *Gateway) begin(w http.ResponseWriter, ex *exchange) (done func(), ok bool) {
-	if g.deps.Audit == nil {
-		return func() {}, true
-	}
-	strict := ex.principal.Mode != policy.ModeMonitor && ex.principal.Mode != policy.ModeBalanced
-	slot, err := g.deps.Audit.Reserve(ex.req.Context(), strict)
-	if err != nil {
-		g.fail(w, ex, &apierror.Error{
-			Status: http.StatusServiceUnavailable, Code: codeAuditUnavailable, Type: typeInternal,
-			Message: "The request cannot be recorded and is refused in strict mode",
-		})
-		return nil, false
+	var slot audit.Slot
+	if g.deps.Audit != nil {
+		strict := ex.principal.Mode != policy.ModeMonitor && ex.principal.Mode != policy.ModeBalanced
+		var err error
+		if slot, err = g.deps.Audit.Reserve(ex.req.Context(), strict); err != nil {
+			g.fail(w, ex, &apierror.Error{
+				Status: http.StatusServiceUnavailable, Code: codeAuditUnavailable, Type: typeInternal,
+				Message: "The request cannot be recorded and is refused in strict mode",
+			})
+			return nil, false
+		}
 	}
 	started := time.Now()
 	return func() {
@@ -53,7 +54,13 @@ func (g *Gateway) begin(w http.ResponseWriter, ex *exchange) (done func(), ok bo
 		if p != nil {
 			ex.errorCode = "internal_error"
 		}
-		slot.Write(ex.event(time.Since(started)))
+		ev := ex.event(time.Since(started))
+		// Usage comes first: at shutdown it is written once the audit trail has
+		// every event, which then means every request is counted.
+		g.count(ex, ev)
+		if slot != nil {
+			slot.Write(ev)
+		}
 		if p != nil {
 			panic(p)
 		}
@@ -86,14 +93,14 @@ func (ex *exchange) event(total time.Duration) audit.Event {
 		ev.TokensIn, ev.TokensOut = &ex.usage.PromptTokens, &ex.usage.CompletionTokens
 	}
 	if ex.retryAfter > 0 { // over a limit of Weir, not of the provider
-		ev.Decision = "rate_limited"
+		ev.Decision = usage.DecisionRateLimited
 		return ev
 	}
 	switch ev.ErrorCode {
 	case "":
 		ev.Decision = ex.decision
 	case policy.CodeBlocked, policy.CodeModelNotAllowed, policy.CodeCheckUnavailable:
-		ev.Decision = "blocked"
+		ev.Decision = usage.DecisionBlocked
 	default:
 		ev.Decision = "error"
 		// Hidden or moved data has reached a provider, whatever came of it.
@@ -148,6 +155,22 @@ func counts(state privacyState) []audit.Detection {
 		out = append(out, audit.Detection{Type: name, Count: byType[name]})
 	}
 	return out
+}
+
+// count adds the request to the usage of its key and model. A request that was
+// refused before its model was known has none to count it against.
+func (g *Gateway) count(ex *exchange, ev audit.Event) {
+	if g.deps.Usage == nil || ex.target == nil {
+		return
+	}
+	in, out := ex.tokens()
+	g.deps.Usage.Record(usage.Record{
+		APIKeyID: ex.principal.APIKeyID, ApplicationID: ex.principal.ApplicationID,
+		ModelID: ex.target.Primary.ModelID, TokensIn: in, TokensOut: out, Decision: ev.Decision,
+		// Monitor mode only warns, and Strict mode refuses (plan 8.4).
+		CheckFailed: ex.principal.Mode == policy.ModeBalanced && ev.Decision != usage.DecisionBlocked &&
+			slices.Contains(ex.privacy.verdict.Warnings, policy.WarningCheckFailed),
+	})
 }
 
 // used keeps the token counts a provider reports.

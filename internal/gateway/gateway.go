@@ -22,8 +22,9 @@ type Deps struct {
 	Catalog catalog.Service
 	Privacy privacy.Service
 	Policy  policy.Evaluator
-	Audit   audit.Trail   // nil records nothing
-	Limiter usage.Limiter // nil limits nothing
+	Audit   audit.Trail    // nil records nothing
+	Limiter usage.Limiter  // nil limits nothing
+	Usage   usage.Recorder // nil counts nothing
 	Logger  *slog.Logger
 }
 

@@ -21,21 +21,61 @@ export function useCreateAdmin(onCreated: () => void) {
 export interface ProviderInput {
   /** Set when the wizard already created this provider. */
   id?: string
+  /** That provider, when nothing about it changed. */
+  existing?: Schemas['Provider']
   kind: ProviderKind
   apiKey?: string
   baseUrl?: string
+  /** The model name the user typed. */
+  modelName: string
+}
+
+/** The route that the sample request and new applications use. */
+export const defaultRoute = 'chat_default'
+
+/**
+ * Makes sure the model and the default route exist. A model with the same slug
+ * and a route with the default name are used as they are, never overwritten.
+ */
+async function ensureModel(providerId: string, modelName: string) {
+  const slug = modelName.toLowerCase()
+  const models = await unwrap(api.GET('/admin/v1/models', { params: { query: { limit: 200 } } }))
+  const model =
+    models.data.find((item) => item.slug === slug) ??
+    (await unwrap(
+      api.POST('/admin/v1/models', {
+        body: {
+          slug,
+          provider_id: providerId,
+          provider_model: modelName,
+          display_name: modelName,
+          max_class: 'internal',
+        },
+      }),
+    ))
+  const routes = await unwrap(api.GET('/admin/v1/routes', { params: { query: { limit: 200 } } }))
+  if (routes.data.some((item) => item.name === defaultRoute)) return
+  await unwrap(api.POST('/admin/v1/routes', { body: { name: defaultRoute, primary_model_id: model.id } }))
 }
 
 export function useConnectProvider(onConnected: (provider: Schemas['Provider']) => void) {
   return useMutation({
-    mutationFn({ id, kind, apiKey, baseUrl }: ProviderInput) {
+    async mutationFn({ id, existing, kind, apiKey, baseUrl, modelName }: ProviderInput) {
       const credentials = { ...(apiKey && { api_key: apiKey }), ...(baseUrl && { base_url: baseUrl }) }
-      return id
-        ? unwrap(api.PATCH('/admin/v1/providers/{id}', { params: { path: { id } }, body: credentials }))
-        : unwrap(api.POST('/admin/v1/providers', { body: { slug: kind, kind, ...credentials } }))
+      let provider: Schemas['Provider']
+      if (existing && !apiKey && !baseUrl) {
+        provider = existing
+      } else if (id) {
+        provider = await unwrap(api.PATCH('/admin/v1/providers/{id}', { params: { path: { id } }, body: credentials }))
+      } else {
+        provider = await unwrap(api.POST('/admin/v1/providers', { body: { slug: kind, kind, ...credentials } }))
+      }
+      // Kept before the model, so that a retry does not create the provider twice.
+      onConnected(provider)
+      await ensureModel(provider.id, modelName)
+      return provider
     },
     gcTime: 0,
-    onSuccess: onConnected,
   })
 }
 
@@ -89,7 +129,8 @@ export function useSampleModel() {
     queryKey: ['setup', 'sample-model'],
     async queryFn() {
       const routes = await unwrap(api.GET('/admin/v1/routes'))
-      const route = routes.data.find((item) => item.enabled)
+      const route =
+        routes.data.find((item) => item.enabled && item.name === defaultRoute) ?? routes.data.find((item) => item.enabled)
       if (route) return route.name
       const models = await unwrap(api.GET('/admin/v1/models'))
       return models.data.find((item) => item.enabled)?.slug ?? null

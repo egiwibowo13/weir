@@ -24,13 +24,18 @@ function start(answers: Answers = {}) {
     'POST /admin/v1/applications': () => json(application, 201),
     'POST /admin/v1/applications/app1/keys': () => json({ key: 'wr_test_sample' }, 201),
     'PATCH /admin/v1/applications/app1': () => json(application),
+    'GET /admin/v1/models': () => json({ data: [], next_cursor: null }),
+    'POST /admin/v1/models': () => json({ id: 'm1', slug: 'sample-model' }, 201),
+    'POST /admin/v1/routes': () => json({ id: 'r1', name: 'chat_default' }, 201),
     'GET /admin/v1/routes': () => json({ data: [{ name: 'fast_route', enabled: true }], next_cursor: null }),
     'GET /admin/v1/events': () => json({ data: [], next_cursor: null }),
     ...answers,
   }
-  stubFetch((request) => {
+  const sent: Record<string, unknown> = {}
+  stubFetch(async (request) => {
     const call = `${request.method} ${new URL(request.url).pathname}`
     calls.push(call)
+    if (request.method === 'POST') sent[call] = await request.clone().json().catch(() => null)
     return all[call]?.() ?? failure('Not found', 404)
   })
   const router = createMemoryRouter([...routes, { path: paths.overview, element: <p>Overview page</p> }], {
@@ -41,7 +46,7 @@ function start(answers: Answers = {}) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  return { router, calls }
+  return { router, calls, sent }
 }
 
 async function click(name: string) {
@@ -58,6 +63,7 @@ async function createAccount() {
 
 async function connectProvider() {
   await userEvent.type(await screen.findByLabelText('Anthropic API key'), 'sample')
+  await userEvent.type(screen.getByLabelText('Model name'), 'Sample-Model')
   await click('Connect and continue')
 }
 
@@ -166,6 +172,37 @@ describe('SetupPage', () => {
     await screen.findByRole('region', { name: 'Sample request' })
     expect(calls.filter((call) => call === 'POST /admin/v1/applications')).toHaveLength(1)
     expect(calls.filter((call) => call === 'POST /admin/v1/applications/app1/keys')).toHaveLength(2)
+  })
+
+  it('creates the model and the default route after the provider', async () => {
+    const { sent } = start()
+
+    await createAccount()
+    await connectProvider()
+    await screen.findByRole('heading', { name: 'Create your first application' })
+
+    expect(sent['POST /admin/v1/models']).toEqual({
+      slug: 'sample-model',
+      provider_id: 'p1',
+      provider_model: 'Sample-Model',
+      display_name: 'Sample-Model',
+      max_class: 'internal',
+    })
+    expect(sent['POST /admin/v1/routes']).toEqual({ name: 'chat_default', primary_model_id: 'm1' })
+  })
+
+  it('keeps an existing model and default route', async () => {
+    const { calls } = start({
+      'GET /admin/v1/models': () => json({ data: [{ id: 'm9', slug: 'sample-model' }], next_cursor: null }),
+      'GET /admin/v1/routes': () => json({ data: [{ name: 'chat_default', enabled: true }], next_cursor: null }),
+    })
+
+    await createAccount()
+    await connectProvider()
+    await screen.findByRole('heading', { name: 'Create your first application' })
+
+    expect(calls).not.toContain('POST /admin/v1/models')
+    expect(calls).not.toContain('POST /admin/v1/routes')
   })
 
   it('leaves when Weir is already set up', async () => {

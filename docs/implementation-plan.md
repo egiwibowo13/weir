@@ -972,6 +972,11 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 - **Test:** setiap baris tabel 8.4, prioritas aksi, validasi error, benchmark evaluasi < 1 ms p95 untuk 50 policy.
 - Catatan implementasi: route "lokal" adalah route yang provider model primary nya berposture `local_only`, dipilih berurut nama. `Input` ditambah `MaxClass`, `DeclaredClass` (dari header, tidak turun oleh tokenisasi) dan `CheckFailed`; `Decision` ditambah `Code` dan `Warnings`. Tokenize/mask hanya menurunkan kelas ke `internal` bila ada deteksi. Aturan `max_class` berlaku juga di Monitor. Kondisi policy tanpa nilai ditolak. Untuk T37: route lokal dengan fallback cloud tidak boleh fallback ke cloud untuk request yang dipertahankan lokal. Untuk T43: publish harus gagal jelas bila satu policy set tidak bisa diparse, karena reload menahan semua set lama.
 
+**T23b · Terapkan detector packs** (P1, T23, T24) · modul `privacy` dan `settings`
+- Server menerapkan `detector_packs` (dari `weir.yaml` atau dashboard, aturan `managed_by_file` tetap berlaku) di gateway dan API privacy standalone.
+- Pack `secrets` selalu aktif (diputuskan pemilik produk). Daftar tanpa `secrets` tetap diterima, `secrets` tetap dijalankan, dan server mencatat warning saat start. Detector di pack `secrets` juga tidak bisa dimatikan satu per satu.
+- **Test:** pack yang tidak dipilih tidak mendeteksi; `secrets` tetap mendeteksi walau tidak ada di daftar atau detectornya coba dimatikan.
+
 **T24 · Integrasi privasi ke pipeline** (P0, T13, T20, T23)
 - Pasang langkah 4 sampai 8 di pipeline. Route switch untuk `kept_local`. Detokenisasi stream.
 - **Perlu diputuskan sebelum task ini:** field tak dikenal (`Extra`, misalnya `metadata`, `prediction`), `user`, deskripsi tool, argumen `tool_calls`, dan input embeddings berupa token ID bisa membawa teks yang tidak ikut di scan.
@@ -1028,12 +1033,14 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 
 **T34 · Detectors** (P0, T19, T28) · desain `Detectors.dc.html`
 - Pack, tabel detector dengan hit 24 jam, toggle enable dan ubah kelas, panel data class.
+- Pack `secrets` dan detectornya tidak punya toggle mati; tampilkan info "Secret detection is always on."
 
 **T35 · Activity dan Event detail** (P0, T25, T28) · desain `Activity.dc.html`, `EventDetail.dc.html`
 - Filter, paginasi cursor, export CSV, banner integritas (P1 isi, P0 tampilkan "Not checked yet").
 
 **T36 · Usage, Settings, Admins** (P0, T27, T28) · desain `Usage.dc.html`, `Settings.dc.html`, `Admins.dc.html`
 - Termasuk backend modul `identity` untuk `GET /admins`, undangan (buat, batal, terima), dan hapus admin (7.3). Kontraknya sudah ditulis di T09.
+- Di Settings, pilihan pack `secrets` terkunci aktif dengan info "Secret detection is always on."
 - Usage P0 tanpa kolom budget dan biaya (muncul setelah T40). Script `lint:copy` final.
 
 ### M5 · Lengkapi MVP (P1)
@@ -1087,7 +1094,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x] T09
 M1  [x] T10 [x] T11 [x] T12 [x] T13 [x] T14
 M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [x] T22 [x] T22b [ ] T22c
-M3  [x] T23 [x] T24 [x] T25 [x] T26 [x] T27
+M3  [x] T23 [ ] T23b [x] T24 [x] T25 [x] T26 [x] T27
 M4  [x] T28 [ ] T29 [ ] T30 [ ] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
 M5  [ ] T37 [ ] T38 [ ] T39 [ ] T40 [ ] T41 [ ] T42 [ ] T43 [ ] T44 [ ] T45
 M6  [ ] T46 [ ] T47 [ ] T48 [ ] T49
@@ -1107,7 +1114,7 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | W6 | T08, T09, T11, T12 |
 | W7 | T13, T14, T26, T28 (ui) |
 | W8 | T24, T29 (ui), T31 (ui), T32 (ui), T33 (ui), T34 (ui), T35 (ui) |
-| W9 | T22b, T27, T37, T38, T39, T41, T42, T43, T44 |
+| W9 | T22b, T23b, T27, T37, T38, T39, T41, T42, T43, T44 |
 | W10 | T22c, T30 (ui), T36 (ui), T40 |
 | W11 | T45 |
 | W12 | T46 |
@@ -1138,9 +1145,11 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | | | | | T48 | T46 |
 | | | | | T49 | semua |
 | T22c | T22b | | | | |
+| T23b | T23, T24 | | | | |
 
 **Jangan dijalankan bersamaan** (menyentuh file yang sama):
 - T13 dan T26 (keduanya middleware gateway)
+- T22c dan T23b (keduanya modul privacy)
 - T37 dan T38 (keduanya pipeline gateway)
 - T42 dan T43 (keduanya modul policy dan halaman Policies)
 - T24 dan task lain yang mengubah `internal/gateway` dalam gelombang yang sama

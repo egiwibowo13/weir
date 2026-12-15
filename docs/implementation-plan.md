@@ -494,7 +494,7 @@ create table usage_daily (
 
 create table alerts (
   id uuid primary key,
-  kind text not null,                    -- budget_threshold, budget_exhausted, provider_down, restore_failed
+  kind text not null,                    -- budget_threshold, budget_exhausted, provider_down, restore_failed, privacy_check_failed
   severity text not null check (severity in ('info','warning','critical')),
   message text not null,                 -- tanpa data sensitif
   ref_type text, ref_id uuid,
@@ -996,6 +996,7 @@ Format: **ID · Judul** (prioritas, dependensi). Setiap task wajib menyertakan t
 **T27 · Usage tracking** (P0, T24, T25) · modul `usage`
 - Agregator in memory, flush ke `usage_daily` (upsert penjumlahan) setiap 10 detik dan saat shutdown.
 - **Test:** angka usage sesuai jumlah request mock.
+- Catatan implementasi: Flush bersifat at least once: tulis yang gagal dicoba lagi, jadi jika commit berhasil tetapi balasannya hilang, angka bisa terhitung dua kali. Jika proses crash, hitungan yang belum di-flush (sampai 10 detik) hilang. `day` memakai tanggal UTC, bukan timezone organisasi (penting untuk reset budget di T40). `cost_usd` masih 0 sampai T40. Tanpa `usage` dari provider dipakai estimasi yang sama dengan TPM. Alert `privacy_check_failed` (Balanced fail open) tidak di-resolve otomatis. Stream selalu meminta `stream_options.include_usage` ke provider; client yang tidak memintanya tidak menerima usage, dan jika provider menolak opsi itu (400 atau 422), request dikirim sekali lagi tanpa opsi tersebut. Request yang ditolak limit per menit dihitung di `rate_limited` hanya jika `model` bisa dibaca dari body berukuran maksimal 64 KiB dan route atau modelnya dikenal; selain itu tidak dihitung (tetap ada di audit). API privacy standalone tidak masuk usage.
 
 ### M4 · Dashboard inti (P0)
 

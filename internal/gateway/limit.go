@@ -3,6 +3,8 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"math"
 	"net/http"
 	"strconv"
@@ -23,6 +25,10 @@ const (
 
 	// A token is about four characters. Output tokens are not known yet.
 	charsPerToken = 4
+
+	// maxRefusedBody is how much of a request over its limit is read to count
+	// it. Such requests must stay cheap.
+	maxRefusedBody = 64 << 10
 )
 
 // allowRequest applies the request limits of the key and the application,
@@ -36,10 +42,42 @@ func (g *Gateway) allowRequest(w http.ResponseWriter, ex *exchange) bool {
 		ex.warn(warnLimitUnavailable)
 	}
 	if !verdict.OK {
+		// The body is not read yet, and usage needs to know the model.
+		if g.deps.Usage != nil {
+			g.countAgainst(ex, modelOf(ex.req.Body))
+		}
 		g.fail(w, ex, ex.rateLimited(verdict.RetryAfter, "Request rate limit reached. Retry later"))
 		return false
 	}
 	return true
+}
+
+// modelOf reads the model that a refused request asked for, and nothing else.
+// It is empty when the body is larger than maxRefusedBody or cannot be read.
+func modelOf(body io.Reader) string {
+	// Not http.MaxBytesReader, which would change how the refusal is answered.
+	data, err := io.ReadAll(io.LimitReader(body, maxRefusedBody+1))
+	if err != nil || len(data) > maxRefusedBody {
+		return ""
+	}
+	// A map matches the exact key only, as the request types do.
+	var fields map[string]json.RawMessage
+	var model string
+	if json.Unmarshal(data, &fields) != nil || json.Unmarshal(fields["model"], &model) != nil {
+		return ""
+	}
+	return model
+}
+
+// countAgainst notes the model of a refused request, so that usage counts the
+// refusal. A name that does not resolve leaves it uncounted.
+func (g *Gateway) countAgainst(ex *exchange, model string) {
+	if g.deps.Usage == nil || model == "" {
+		return
+	}
+	if target, err := g.deps.Catalog.Resolve(ex.req.Context(), model); err == nil {
+		ex.target = target
+	}
 }
 
 // limit counts the estimated input tokens against the limit of the
@@ -59,12 +97,7 @@ func (g *Gateway) limit(ctx context.Context, ex *exchange) error {
 		if estimate > int(*limit) {
 			message = "The request is larger than the token limit per minute"
 		}
-		// Usage counts a refusal against the model that was asked for.
-		if g.deps.Usage != nil {
-			if target, err := g.deps.Catalog.Resolve(ctx, ex.model); err == nil {
-				ex.target = target
-			}
-		}
+		g.countAgainst(ex, ex.model)
 		return ex.rateLimited(verdict.RetryAfter, message)
 	}
 	ex.estimated, ex.settle = estimate, verdict.Settle

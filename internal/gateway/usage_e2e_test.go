@@ -112,7 +112,7 @@ func TestUsageIsCounted(t *testing.T) {
 
 	// A server that refuses stream_options still streams, and the tokens are
 	// estimated.
-	e.cloud.noStreamOptions = true
+	e.cloud.refuseStreamOptions()
 	e.cloud.received()
 	r = send("strict", streamed(chat("chat", "halo"), ""), 200)
 	if sent := e.cloud.received(); strings.Contains(sent, "stream_options") || !strings.Contains(r.body, "[DONE]") {
@@ -123,11 +123,12 @@ func TestUsageIsCounted(t *testing.T) {
 	}
 }
 
-// A refusal by the token limit is counted against the model asked for.
-func TestUsageCountsTokenLimitRefusals(t *testing.T) {
+// Refusals by the rate limits are counted against the model asked for.
+func TestUsageCountsRateLimitRefusals(t *testing.T) {
 	ctx := context.Background()
 	e := privacySetup(t, config.NER{})
 	limited(t, e, "tpm_limit", "balanced", 1)
+	limited(t, e, "rpm_limit", "monitor", 1)
 	module := usage.New(usage.Deps{DB: e.database, Clock: clock.System{}})
 	e.recorder = module.Recorder()
 	// Limits fail open without Redis, so this needs a real one.
@@ -145,13 +146,20 @@ func TestUsageCountsTokenLimitRefusals(t *testing.T) {
 	if got.status != 429 {
 		t.Fatalf("%d %s", got.status, got.body)
 	}
+	for _, status := range []int{200, 429} { // one request per minute
+		if got := e.post(t, "monitor", "/chat/completions", chat("chat", "halo"), ""); got.status != status {
+			t.Fatalf("%d %s, want %d", got.status, got.body, status)
+		}
+	}
 	stopped, cancel := context.WithCancel(ctx)
 	cancel()
 	module.Run(stopped)
 	var requests, rejected, tokens int
 	err = e.database.Pool.QueryRow(ctx, `select coalesce(sum(requests), 0), coalesce(sum(rate_limited), 0), coalesce(sum(tokens_in + tokens_out), 0) from usage_daily`).
 		Scan(&requests, &rejected, &tokens)
-	if err != nil || requests != 1 || rejected != 1 || tokens != 0 {
+	// Only the request that was served used tokens, estimated at 1 for "halo"
+	// and more for the answer.
+	if err != nil || requests != 3 || rejected != 2 || tokens == 0 {
 		t.Errorf("%d requests, %d rate limited, %d tokens, %v", requests, rejected, tokens, err)
 	}
 }

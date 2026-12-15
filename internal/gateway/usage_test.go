@@ -129,6 +129,63 @@ func TestStreamUsage(t *testing.T) {
 	}
 }
 
+type refusesAll struct{ usage.Limiter }
+
+func (refusesAll) AllowRequest(context.Context, apps.Principal) usage.Verdict {
+	return usage.Verdict{RetryAfter: 30 * time.Second}
+}
+
+// A request over the request limit is counted when its model can be read, and
+// is answered the same either way.
+func TestUsageCountsRequestLimitRefusals(t *testing.T) {
+	model := uuid.New()
+	catalogue := oneTarget{target: catalog.Target{Name: "chat", Primary: catalog.ModelTarget{ModelID: model}}}
+	refuse := func(recorder usage.Recorder, path, body string) *httptest.ResponseRecorder {
+		g := New(Deps{Catalog: catalogue, Limiter: refusesAll{}, Usage: recorder})
+		rec := httptest.NewRecorder()
+		handle := g.chat
+		if path == "/embeddings" {
+			handle = g.embeddings
+		}
+		handle(rec, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+		return rec
+	}
+	uncounted := refuse(nil, "/chat/completions", `{"model":"chat"}`)
+	padded := func(size int) string {
+		body := `{"model":"chat","x":""}`
+		return strings.Replace(body, `""`, `"`+strings.Repeat("a", size-len(body))+`"`, 1)
+	}
+
+	for name, tt := range map[string]struct {
+		path, body string
+		counted    bool
+	}{
+		"chat":              {"/chat/completions", `{"model":"chat","messages":[{"role":"user","content":"halo"}]}`, true},
+		"embeddings":        {"/embeddings", `{"model":"chat","input":"halo"}`, true},
+		"at the cap":        {"/chat/completions", padded(maxRefusedBody), true},
+		"over the cap":      {"/chat/completions", padded(maxRefusedBody + 1), false},
+		"not JSON":          {"/chat/completions", `{"model":"chat"`, false},
+		"not an object":     {"/chat/completions", `["chat"]`, false},
+		"no model":          {"/chat/completions", `{"messages":[]}`, false},
+		"key of wrong case": {"/chat/completions", `{"Model":"chat"}`, false},
+		"model not a name":  {"/chat/completions", `{"model":1}`, false},
+	} {
+		var got records
+		res := refuse(&got, tt.path, tt.body)
+		if res.Code != http.StatusTooManyRequests || res.Body.String() != uncounted.Body.String() ||
+			res.Header().Get("Retry-After") != "30" || len(res.Header()) != len(uncounted.Header()) {
+			t.Errorf("%s: %d %s %v", name, res.Code, res.Body, res.Header())
+		}
+		want := 0
+		if tt.counted {
+			want = 1
+		}
+		if len(got) != want || want == 1 && (got[0].ModelID != model || got[0].Decision != usage.DecisionRateLimited || got[0].TokensIn+got[0].TokensOut != 0) {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
 // Only Balanced mode goes on without a check and alerts (plan 8.4).
 func TestUsageMarksFailedChecks(t *testing.T) {
 	for _, tt := range []struct {

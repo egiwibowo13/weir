@@ -50,6 +50,12 @@ func (e *echo) failWith(status int) {
 	e.fail = status
 }
 
+func (e *echo) refuseStreamOptions() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.noStreamOptions = true
+}
+
 func (e *echo) received() string {
 	e.mu.Lock()
 	defer e.mu.Unlock()

@@ -40,6 +40,7 @@ type echo struct {
 	body  string
 	usage string // added to answers, when set
 	fail  int    // status to answer with instead, when set
+	say   string // added to the text of answers, when set
 	// noStreamOptions refuses stream_options, as some compatible servers do.
 	noStreamOptions bool
 }
@@ -93,6 +94,9 @@ func (e *echo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.Unmarshal(data, &req)
 	text, _ := req.Messages[len(req.Messages)-1].Content.(string)
+	e.mu.Lock()
+	text += e.say
+	e.mu.Unlock()
 	token := anyToken.FindString(text)
 	args, _ := json.Marshal(`{"to":"` + token + `"}`)
 	content, _ := json.Marshal(text)

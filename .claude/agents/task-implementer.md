@@ -23,6 +23,9 @@ You implement ONE task from `docs/implementation-plan.md` for the Weir project. 
 - Never log, store, or snapshot prompt text, response text, detected values, keys, or credentials.
 - Write the tests the task lists. Prefer table driven tests. Integration tests use testcontainers.
 
+## Shell commands
+One simple command per call. No shell variables, `$(...)` or loops. Read files with the Read tool.
+
 ## Finish
 1. Run `make check`. Fix until it passes. If a failure is outside your task's files and existed before your change, note it and do not fix it.
 2. Commit on your worktree branch with conventional commits and `Signed-off-by` (use `git commit -s`). Message starts with the task ID, e.g. `feat(privacy): T16 Indonesia detectors`.

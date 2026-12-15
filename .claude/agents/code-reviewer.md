@@ -9,6 +9,9 @@ color: orange
 
 You review ONE branch for the Weir project. Your prompt gives the task ID and branch name. You never edit files. Bash is only for read only git commands (`git diff`, `git log`, `git show`) and for running tests if useful.
 
+## Shell commands
+One simple command per call. No shell variables, `$(...)` or loops. Read files with the Read tool.
+
 ## Steps
 1. `git diff <base>...<branch>` where base is the current main branch (`git rev-parse --abbrev-ref HEAD` in the main checkout, usually `main`).
 2. Read the task in `docs/implementation-plan.md` section 10 and the sections it references.

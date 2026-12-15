@@ -25,6 +25,9 @@ You implement ONE frontend task from `docs/implementation-plan.md` for the Weir 
 - Accessibility: real buttons, links and inputs, labels on fields, aria-label on icon buttons, 4.5:1 contrast.
 - Do NOT edit plan section 12.
 
+## Shell commands
+One simple command per call. No shell variables, `$(...)` or loops. Read files with the Read tool.
+
 ## Finish
 1. Run `pnpm -C web lint`, `pnpm -C web typecheck`, `pnpm -C web test`, then `make check`.
 2. Commit with `git commit -s`, message starting with the task ID, e.g. `feat(web): T31 applications and keys`.

@@ -16,6 +16,20 @@ Source of truth: docs/implementation-plan.md (tasks, contracts) and docs/bluepri
 - Finish with `make check` passing. In sequential mode (`/task`) tick the task in section 12; in parallel
   mode only the `/wave` orchestrator ticks it after merging.
 
+## Autonomy
+Do without asking:
+- When the user asks to continue, run the next wave by following `.claude/skills/wave/SKILL.md`, subagents included
+  (at most 3 implementers in parallel).
+- Run tests and `make check`, commit, send review findings back to the implementer (max 2 fix rounds),
+  merge branches that pass review and `make check` into local `main`, and tick the tracker.
+- Settle small internal choices and report them at the end instead of stopping.
+
+Still ask first: `git push`, anything that changes a contract (DB schema, API shape, config format, privacy
+behavior), deleting data or work that is not your own, and any change to permission settings.
+
+Shell commands (main session and subagents): one simple command per call, no shell variables, `$(...)` or loops.
+Read files with the Read tool. This avoids permission prompts from the read block.
+
 ## Hard rules
 - Never write prompt text, response text, detected values, API keys, or credentials to logs, audit
   events, metrics, traces, error messages, or test snapshots. Record only types and counts.

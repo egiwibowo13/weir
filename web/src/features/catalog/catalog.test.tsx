@@ -124,6 +124,15 @@ describe('providers and models', () => {
     expect(writes[1]?.path).toBe('/providers/p1/test')
   })
 
+  it('marks a posture as verified', async () => {
+    const { user, writes } = start(paths.providers, { write: () => json(provider) })
+    await user.click(await screen.findByRole('button', { name: 'OpenAI' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark as verified' }))
+    await waitFor(() =>
+      expect(writes[0]).toEqual({ method: 'PATCH', path: '/providers/p1', body: { posture: { verified: true } } }),
+    )
+  })
+
   it('keeps providers from weir.yaml read only', async () => {
     const { user } = start(paths.providers, { providers: [{ ...provider, managed_by_file: true }] })
     await user.click(await screen.findByRole('button', { name: 'OpenAI' }))

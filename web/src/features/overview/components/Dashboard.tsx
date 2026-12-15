@@ -16,7 +16,7 @@ export function Dashboard({ overview, range }: { overview: Overview; range: Rang
           label="Protected"
           tone="primary"
           value={count(overview.protected.value)}
-          hint={share && `${share} had sensitive data masked`}
+          hint={share && `${share} were protected`}
         />
         <StatTile
           label="Kept local"

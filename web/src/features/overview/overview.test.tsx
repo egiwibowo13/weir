@@ -77,7 +77,7 @@ describe('Overview', () => {
     const numbers = await screen.findByRole('region', { name: 'Key numbers' })
     expect(within(numbers).getByText('1,120')).toBeTruthy()
     expect(within(numbers).getByText('12% more than yesterday')).toBeTruthy()
-    expect(within(numbers).getByText('15% had sensitive data masked')).toBeTruthy()
+    expect(within(numbers).getByText('15% were protected')).toBeTruthy()
     expect(within(numbers).queryByText('Estimated spend')).toBeNull()
     expect(screen.getByRole('img', { name: /850 allowed, 100 masked, 40 kept local, 10 blocked/ })).toBeTruthy()
     expect(screen.getByText('Email address')).toBeTruthy()
@@ -88,6 +88,45 @@ describe('Overview', () => {
     fireEvent.change(screen.getByLabelText('Range'), { target: { value: '7d' } })
     await screen.findByText('How your AI traffic was governed in the last 7 days')
     await expect.poll(() => asked).toContain('7d')
+  })
+
+  it('dims the old numbers while another range loads', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    stubFetch(async (request) => {
+      if (new URL(request.url).searchParams.get('range') === '7d') await held
+      return json(overview)
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/'] })} />
+      </QueryClientProvider>,
+    )
+    const stale = () => screen.getByRole('region', { name: 'Key numbers' }).parentElement?.getAttribute('aria-busy')
+
+    await screen.findByRole('region', { name: 'Key numbers' })
+    expect(stale()).toBe('false')
+    fireEvent.change(screen.getByLabelText('Range'), { target: { value: '7d' } })
+    await expect.poll(stale).toBe('true')
+    release()
+    await expect.poll(stale).toBe('false')
+  })
+
+  it('names a day after the date it ends on', async () => {
+    const now = new Date(2026, 11, 15, 12)
+    const day = 24 * 60 * 60 * 1000
+    const traffic = Array.from({ length: 7 }, (_, index) => ({
+      start: new Date(now.getTime() - (7 - index) * day).toISOString(),
+      allowed: index === 6 ? 5 : 0,
+      masked: 0,
+      kept_local: 0,
+      blocked: 0,
+    }))
+    start(() => json({ ...overview, traffic }))
+
+    const chart = await screen.findByRole('img', { name: /Busiest 24 hours: Dec 14, 12:00 to Dec 15, 12:00/ })
+    expect((chart.lastElementChild as HTMLElement).title).toContain('Dec 14, 12:00 to Dec 15, 12:00: 5 allowed')
+    expect(chart.nextElementSibling?.textContent).toBe('Dec 9Dec 10Dec 12Dec 14Now')
   })
 
   it('shows how to get started before the first request', async () => {

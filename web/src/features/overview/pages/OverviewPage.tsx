@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { cn } from '../../../shared/cn'
 import { ErrorState, Loading, PageHeader } from '../../../shared/components'
 import { useOverview, type Range } from '../api'
 import { Dashboard } from '../components/Dashboard'
@@ -39,7 +40,11 @@ export function OverviewPage() {
         }
       />
       {data ? (
-        <div className="flex flex-col gap-6" aria-busy={overview.isPlaceholderData}>
+        // Dimmed while these are still the numbers of the range chosen before.
+        <div
+          className={cn('flex flex-col gap-6 transition-opacity', overview.isPlaceholderData && 'opacity-50')}
+          aria-busy={overview.isPlaceholderData}
+        >
           <Dashboard overview={data} range={range} />
         </div>
       ) : overview.isError ? (

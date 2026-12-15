@@ -18,7 +18,13 @@ const total = (bucket: Bucket) => series.reduce((sum, s) => sum + bucket[s.key],
 export function TrafficChart({ traffic }: { traffic: Bucket[] }) {
   // A day is cut into hours, longer ranges into days.
   const hourly = traffic.length === 24
-  const when = (bucket: Bucket) => (hourly ? clockTime : shortDate)(new Date(bucket.start))
+  // The buckets are rolling windows that end now. A day is named after the date
+  // it ends on, so that the last one is today.
+  const length = (hourly ? 1 : 24) * 60 * 60 * 1000
+  const end = (bucket: Bucket) => new Date(Date.parse(bucket.start) + length)
+  const mark = (bucket: Bucket) => (hourly ? clockTime(new Date(bucket.start)) : shortDate(end(bucket)))
+  const moment = (date: Date) => (hourly ? clockTime(date) : `${shortDate(date)}, ${clockTime(date)}`)
+  const span = (bucket: Bucket) => `${moment(new Date(bucket.start))} to ${moment(end(bucket))}`
   const highest = Math.max(0, ...traffic.map(total))
   const busiest = traffic.find((bucket) => total(bucket) === highest)
   const quarters = new Set([0, 1, 2, 3].map((quarter) => Math.floor((quarter * traffic.length) / 4)))
@@ -44,13 +50,13 @@ export function TrafficChart({ traffic }: { traffic: Bucket[] }) {
         <>
           <div
             role="img"
-            aria-label={`Requests per ${hourly ? 'hour' : 'day'}: ${summary}. Busiest ${hourly ? 'hour starts at' : 'day starts on'} ${when(busiest)}`}
+            aria-label={`Requests per ${hourly ? 'hour' : 'day'}: ${summary}. Busiest ${hourly ? 'hour' : '24 hours'}: ${span(busiest)}`}
             className="flex h-[200px] items-end gap-1.5 border-b border-line pb-1"
           >
             {traffic.map((bucket) => (
               <div
                 key={bucket.start}
-                title={`${when(bucket)}: ${series
+                title={`${span(bucket)}: ${series
                   .toReversed()
                   .map((s) => `${count(bucket[s.key])} ${s.label.toLowerCase()}`)
                   .join(', ')}`}
@@ -70,7 +76,7 @@ export function TrafficChart({ traffic }: { traffic: Bucket[] }) {
           </div>
           <div aria-hidden="true" className="flex justify-between font-mono text-[11px] text-muted">
             {marks.map((bucket) => (
-              <span key={bucket.start}>{when(bucket)}</span>
+              <span key={bucket.start}>{mark(bucket)}</span>
             ))}
             <span>Now</span>
           </div>

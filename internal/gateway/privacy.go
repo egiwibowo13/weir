@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/weirhq/weir/internal/modules/catalog"
 	"github.com/weirhq/weir/internal/modules/policy"
 	"github.com/weirhq/weir/internal/modules/privacy"
 	"github.com/weirhq/weir/internal/platform/apierror"
@@ -40,6 +41,8 @@ type privacyState struct {
 	found     privacy.ScanResult // per leaf, offsets within its value
 	verdict   policy.Decision
 	class     privacy.DataClass
+	declared  privacy.DataClass
+	types     []string        // detected types of the classification
 	mapping   privacy.Mapping // tokens of this request
 	warnings  []string
 }
@@ -128,7 +131,7 @@ func (g *Gateway) decide(ctx context.Context, ex *exchange) error {
 	if classified.Class == "" {
 		classified.Class = privacy.ClassPublic
 	}
-	ex.privacy.class = classified.Class
+	ex.privacy.class, ex.privacy.declared, ex.privacy.types = classified.Class, declared, classified.Types
 
 	model := ex.target.Primary
 	verdict, err := g.deps.Policy.Evaluate(ctx, policy.Input{
@@ -212,7 +215,57 @@ func (g *Gateway) transform(ctx context.Context, ex *exchange) error {
 	default:
 		return fmt.Errorf("gateway: unknown action")
 	}
+	g.allowFallback(ctx, ex)
 	return ex.rebuild()
+}
+
+// sentClass is the class of what the provider receives. Tokenized and masked
+// data count as internal, and a declared class stays (as in the policy module).
+func (ex *exchange) sentClass() privacy.DataClass {
+	sent := ex.privacy.class
+	if ex.decision == decisionMasked && sent.Above(privacy.ClassInternal) {
+		sent = privacy.ClassInternal
+		if ex.privacy.declared.Above(sent) {
+			sent = ex.privacy.declared
+		}
+	}
+	return sent
+}
+
+// allowFallback lets the route fall back to its second model only when that
+// model may see the data as it is sent. Data that is kept local or restricted
+// never goes to a model that is not local, and the policies must treat the
+// fallback no stricter than the model that was chosen.
+func (g *Gateway) allowFallback(ctx context.Context, ex *exchange) {
+	fallback := ex.target.Fallback
+	if fallback == nil || ex.embeddings != nil || ex.privacy.verdict.Action == policy.ActionBlock {
+		return
+	}
+	sent := ex.sentClass()
+	cloud := fallback.ZeroRetention != zeroRetentionLocal
+	if sent.Above(privacy.DataClass(fallback.MaxClass)) ||
+		(cloud && (sent == privacy.ClassRestricted || ex.decision == decisionKeptLocal)) {
+		return
+	}
+	// A move to a local route is done, and what it sends is not hidden.
+	action := ex.privacy.verdict.Action
+	if action == policy.ActionRoute {
+		action = policy.ActionAllow
+	}
+	verdict, err := g.deps.Policy.Evaluate(ctx, policy.Input{
+		Direction: policy.DirectionInput, DataClass: string(sent), DeclaredClass: string(ex.privacy.declared),
+		ProviderKind: fallback.ProviderKind, Provider: fallback.ProviderSlug, MaxClass: fallback.MaxClass,
+		Application: ex.principal.Application, Mode: ex.principal.Mode, Detections: ex.privacy.types,
+		Posture: policy.Posture{ZeroRetention: fallback.ZeroRetention, TrainingUse: fallback.TrainingUse},
+	})
+	if err != nil {
+		g.logFailure(ex.req, err)
+		return
+	}
+	if verdict.Action != policy.ActionAllow && verdict.Action != policy.ActionLoggedOnly && verdict.Action != action {
+		return
+	}
+	ex.target.FallbackAllowed = func(m catalog.ModelTarget) bool { return m.ModelID == fallback.ModelID }
 }
 
 // hide swaps the detected values for tokens or their type.

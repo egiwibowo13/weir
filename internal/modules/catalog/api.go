@@ -54,6 +54,15 @@ type Applications interface {
 	ReleaseDefaultRoute(ctx context.Context, routeID uuid.UUID) error
 }
 
+// Traffic reads what the last 24 hours of requests say about routes and models.
+// The reporting module implements it.
+type Traffic interface {
+	// RouteRequests counts the requests by route name.
+	RouteRequests(ctx context.Context) (map[string]int64, error)
+	// ModelLatencyP95 gives the p95 model latency in milliseconds by model.
+	ModelLatencyP95(ctx context.Context) (map[uuid.UUID]int32, error)
+}
+
 // FileCatalog is the catalog declared in weir.yaml, already validated.
 type FileCatalog struct {
 	Providers map[string]config.Provider

@@ -157,7 +157,7 @@ type routeView struct {
 	TimeoutMS       int32      `json:"timeout_ms"`
 	MaxRetries      int32      `json:"max_retries"`
 	UsedBy          []string   `json:"used_by"`
-	Requests24h     int        `json:"requests_24h"` // 0 until traffic per route can be read
+	Requests24h     int        `json:"requests_24h"` // requests of the last 24 hours
 	Enabled         bool       `json:"enabled"`
 	ManagedByFile   bool       `json:"managed_by_file"`
 }
@@ -590,11 +590,47 @@ func (s *service) listModels(ctx context.Context, page httpx.PageRequest) ([]mod
 	if err != nil {
 		return nil, fmt.Errorf("catalog: list models: %w", err)
 	}
+	latency := s.modelLatency(ctx)
 	out := make([]modelView, len(rows))
 	for i, row := range rows {
 		out[i] = toModel(row)
+		out[i].LatencyP95MS = latency(row.ID)
 	}
 	return out, nil
+}
+
+// modelLatency reads the p95 latency per model. A failure is logged and leaves
+// every figure empty.
+func (s *service) modelLatency(ctx context.Context) func(uuid.UUID) *int {
+	var byModel map[uuid.UUID]int32
+	if s.traffic != nil {
+		var err error
+		if byModel, err = s.traffic.ModelLatencyP95(ctx); err != nil {
+			s.deps.Logger.WarnContext(ctx, "read model latency", slog.Any("error", err))
+		}
+	}
+	return func(id uuid.UUID) *int {
+		ms, ok := byModel[id]
+		if !ok {
+			return nil
+		}
+		v := int(ms)
+		return &v
+	}
+}
+
+// routeRequests reads the requests per route name. A failure is logged and
+// leaves every count at zero.
+func (s *service) routeRequests(ctx context.Context) map[string]int64 {
+	if s.traffic == nil {
+		return nil
+	}
+	counts, err := s.traffic.RouteRequests(ctx)
+	if err != nil {
+		s.deps.Logger.WarnContext(ctx, "read route requests", slog.Any("error", err))
+		return nil
+	}
+	return counts
 }
 
 func (s *service) createModel(ctx context.Context, in newModel) (modelView, error) {
@@ -682,7 +718,9 @@ func (s *service) updateModel(ctx context.Context, id uuid.UUID, patch modelPatc
 		return modelView{}, err
 	}
 	s.record(ctx, "model_updated", "model", id)
-	return toModel(row), nil
+	view := toModel(row)
+	view.LatencyP95MS = s.modelLatency(ctx)(id)
+	return view, nil
 }
 
 func (s *service) deleteModel(ctx context.Context, id uuid.UUID) error {
@@ -744,9 +782,11 @@ func (s *service) listRoutes(ctx context.Context, page httpx.PageRequest) ([]rou
 	if err != nil {
 		return nil, err
 	}
+	counts := s.routeRequests(ctx)
 	out := make([]routeView, len(rows))
 	for i, row := range rows {
 		out[i] = toRoute(row, users)
+		out[i].Requests24h = int(counts[row.Name])
 	}
 	return out, nil
 }
@@ -870,7 +910,9 @@ func (s *service) updateRoute(ctx context.Context, id uuid.UUID, patch routePatc
 	if err != nil {
 		return routeView{}, err
 	}
-	return toRoute(row, users), nil
+	view := toRoute(row, users)
+	view.Requests24h = int(s.routeRequests(ctx)[row.Name])
+	return view, nil
 }
 
 func (s *service) deleteRoute(ctx context.Context, id uuid.UUID) error {

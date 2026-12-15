@@ -219,7 +219,11 @@ function ModelsCard({ models, providers, onAdd, onOpen }: ModelsCardProps) {
                   <td>{provider ? providerName(provider) : 'Unknown'}</td>
                   <td>{classLabel(model.max_class)}</td>
                   <td className="font-mono">
-                    {model.latency_p95_ms === null ? 'No data' : `${(model.latency_p95_ms / 1000).toFixed(1)} s`}
+                    {model.latency_p95_ms === null
+                      ? 'No data'
+                      : model.latency_p95_ms < 1000
+                        ? `${model.latency_p95_ms} ms`
+                        : `${(model.latency_p95_ms / 1000).toFixed(1)} s`}
                   </td>
                   <td className="font-mono">{price(model)}</td>
                   <td>

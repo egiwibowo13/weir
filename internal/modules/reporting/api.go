@@ -14,6 +14,12 @@ type Service interface {
 	// Overview sums up the requests of the last range: "24h", "7d" or "30d".
 	// It returns ErrUnknownRange for anything else.
 	Overview(ctx context.Context, rangeName string) (Overview, error)
+	// RouteRequests counts the requests of the last 24 hours by route name.
+	// Rate limited requests do not count.
+	RouteRequests(ctx context.Context) (map[string]int64, error)
+	// ModelLatencyP95 gives the p95 of the model latency of the last 24 hours in
+	// milliseconds, for each model that answered.
+	ModelLatencyP95(ctx context.Context) (map[uuid.UUID]int32, error)
 }
 
 // ErrUnknownRange is returned for a range that does not exist.

@@ -15,4 +15,8 @@ type Service interface {
 	Sync(ctx context.Context, cfg *config.Config) error
 	// DefaultProjectID returns the project that Sync creates.
 	DefaultProjectID(ctx context.Context) (uuid.UUID, error)
+	// DetectorPacks returns the detector packs in effect: those of weir.yaml
+	// when it sets them, otherwise what is stored for the dashboard. Nil means
+	// none are stored.
+	DetectorPacks(ctx context.Context) ([]string, error)
 }

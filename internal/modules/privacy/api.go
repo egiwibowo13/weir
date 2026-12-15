@@ -39,6 +39,14 @@ type Engine interface {
 	Scan(ctx context.Context, texts []string) (ScanResult, error)
 }
 
+// PackSource tells which detector packs are chosen. The settings module
+// implements it.
+type PackSource interface {
+	// DetectorPacks returns nil when no choice was made, which runs every pack.
+	// An empty list leaves only what cannot be turned off.
+	DetectorPacks(ctx context.Context) ([]string, error)
+}
+
 // DataClass is how sensitive data is, from public up to restricted.
 type DataClass string
 

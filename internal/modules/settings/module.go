@@ -1,6 +1,8 @@
 package settings
 
 import (
+	"log/slog"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weirhq/weir/internal/modules/audit"
@@ -17,6 +19,7 @@ type Deps struct {
 	Audit   audit.Writer
 	Catalog catalog.Service
 	Policy  policy.Service
+	Logger  *slog.Logger // optional
 }
 
 // Module is the settings module.
@@ -26,6 +29,9 @@ type Module struct {
 
 // New builds the module.
 func New(deps Deps) *Module {
+	if deps.Logger == nil {
+		deps.Logger = slog.New(slog.DiscardHandler)
+	}
 	return &Module{deps: deps}
 }
 

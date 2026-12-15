@@ -25,8 +25,9 @@ type Deps struct {
 
 // Module is the privacy module.
 type Module struct {
-	deps Deps
-	svc  service
+	deps  Deps
+	svc   service
+	packs *packed
 }
 
 // New builds the module.
@@ -40,7 +41,15 @@ func New(deps Deps) *Module {
 		deps.Logger = slog.New(slog.DiscardHandler)
 	}
 	classes := &classifier{store: dbStore{deps.DB}, clock: deps.Clock}
-	return &Module{deps: deps, svc: service{Engine: limit(NewEngine(active, defaultTimeout)), classifier: classes}}
+	packs := &packed{all: active, timeout: defaultTimeout, clock: deps.Clock, logger: deps.Logger}
+	return &Module{deps: deps, svc: service{Engine: limit(packs), classifier: classes}, packs: packs}
+}
+
+// UsePacks limits every scan to the detector packs of source. It is not part of
+// Deps because the module that has them is built later. Call it before serving;
+// without it every detector runs.
+func (m *Module) UsePacks(source PackSource) {
+	m.packs.source = source
 }
 
 // builtin lists the detectors that ship with Weir.

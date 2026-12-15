@@ -1013,6 +1013,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 
 **T29 · Sign in dan Setup** (P0, T07, T28) · desain `Login.dc.html`, `Setup.dc.html`
 - Setup wizard 4 langkah: setup token + akun admin (tambahan dari desain, gunakan gaya yang sama), provider, aplikasi, request pertama (status berubah saat event pertama masuk, polling 3 detik).
+- Tombol Sign out ada di bagian bawah sidebar (diputuskan pemilik produk, tidak ada di desain).
 
 **T30 · Overview dan Overview kosong** (P0, T27, T28) · backend modul `reporting`, frontend `features/overview` · desain `Main.dc.html`, `EmptyOverview.dc.html`
 - Overview kosong tampil jika belum ada event request.

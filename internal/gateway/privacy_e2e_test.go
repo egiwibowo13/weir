@@ -126,6 +126,7 @@ type privacyEnv struct {
 	url          string
 	keys         map[string]string // by mode
 	cloud, local *echo
+	spare        *echo // a second cloud provider, used as fallback
 	logs         *strings.Builder
 	registry     *prometheus.Registry
 	database     *db.DB
@@ -156,9 +157,10 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &privacyEnv{keys: map[string]string{}, cloud: &echo{}, local: &echo{}, logs: &strings.Builder{}, registry: prometheus.NewRegistry()}
-	cloud, local := httptest.NewServer(e.cloud), httptest.NewServer(e.local)
+	e := &privacyEnv{keys: map[string]string{}, cloud: &echo{}, local: &echo{}, spare: &echo{}, logs: &strings.Builder{}, registry: prometheus.NewRegistry()}
+	cloud, local, spare := httptest.NewServer(e.cloud), httptest.NewServer(e.local), httptest.NewServer(e.spare)
 	t.Cleanup(cloud.Close)
+	t.Cleanup(spare.Close)
 	t.Cleanup(local.Close)
 
 	catalogModule := catalog.New(catalog.Deps{DB: database, Crypto: cipher})
@@ -167,14 +169,20 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 		Providers: map[string]config.Provider{
 			"cloud": {Kind: "openai_compatible", BaseURL: cloud.URL, Posture: config.Posture{ZeroRetention: "not_set", TrainingUse: "unknown"}},
 			"home":  {Kind: "openai_compatible", BaseURL: local.URL, Posture: config.Posture{ZeroRetention: "local_only", TrainingUse: "no"}},
+			"spare": {Kind: "openai_compatible", BaseURL: spare.URL, Posture: config.Posture{ZeroRetention: "not_set", TrainingUse: "unknown"}},
 		},
 		Models: map[string]config.Model{
-			"big":   {Provider: "cloud", Model: "v", DisplayName: "Big", MaxClass: "confidential"},
-			"llama": {Provider: "home", Model: "v", DisplayName: "Llama", MaxClass: "restricted"},
+			"big":    {Provider: "cloud", Model: "v", DisplayName: "Big", MaxClass: "confidential"},
+			"llama":  {Provider: "home", Model: "v", DisplayName: "Llama", MaxClass: "restricted"},
+			"backup": {Provider: "spare", Model: "v", DisplayName: "Backup", MaxClass: "confidential"},
+			"tiny":   {Provider: "spare", Model: "v", DisplayName: "Tiny", MaxClass: "public"},
 		},
 		Routes: map[string]config.Route{
-			"chat":    {Primary: "big", TimeoutMS: &timeout, MaxRetries: &retries},
-			"private": {Primary: "llama", TimeoutMS: &timeout, MaxRetries: &retries},
+			"chat":       {Primary: "big", TimeoutMS: &timeout, MaxRetries: &retries},
+			"private":    {Primary: "llama", TimeoutMS: &timeout, MaxRetries: &retries},
+			"chat_fb":    {Primary: "big", Fallback: "backup", TimeoutMS: &timeout, MaxRetries: &retries},
+			"tight_fb":   {Primary: "big", Fallback: "tiny", TimeoutMS: &timeout, MaxRetries: &retries},
+			"private_fb": {Primary: "llama", Fallback: "backup", TimeoutMS: &timeout, MaxRetries: &retries},
 		},
 	})
 	if err != nil {

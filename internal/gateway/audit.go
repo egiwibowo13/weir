@@ -86,7 +86,7 @@ func (ex *exchange) event(total time.Duration) audit.Event {
 		ev.LatencyModel = &ex.modelTime
 	}
 	if ex.target != nil {
-		model := ex.target.Primary
+		model := ex.target.Used()
 		ev.RouteName, ev.ModelID, ev.ProviderID = ex.target.Name, &model.ModelID, &model.ProviderID
 	}
 	if ex.usage != nil {
@@ -166,7 +166,7 @@ func (g *Gateway) count(ex *exchange, ev audit.Event) {
 	in, out := ex.tokens()
 	g.deps.Usage.Record(usage.Record{
 		APIKeyID: ex.principal.APIKeyID, ApplicationID: ex.principal.ApplicationID,
-		ModelID: ex.target.Primary.ModelID, TokensIn: in, TokensOut: out, Decision: ev.Decision,
+		ModelID: ex.target.Used().ModelID, TokensIn: in, TokensOut: out, Decision: ev.Decision,
 		// Monitor mode only warns, and Strict mode refuses (plan 8.4).
 		CheckFailed: ex.principal.Mode == policy.ModeBalanced && ev.Decision != usage.DecisionBlocked &&
 			slices.Contains(ex.privacy.verdict.Warnings, policy.WarningCheckFailed),

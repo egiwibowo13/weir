@@ -94,7 +94,8 @@ func (s *service) build(m dbgen.Model, p dbgen.Provider) (*ModelTarget, error) {
 		ModelID: m.ID, Slug: m.Slug, ProviderModel: m.ProviderModel, DisplayName: m.DisplayName,
 		MaxClass: string(m.MaxClass), PriceIn: m.PriceInPerMtok, PriceOut: m.PriceOutPerMtok,
 		ProviderID: p.ID, ProviderSlug: p.Slug, ProviderKind: string(p.Kind), Location: p.Location,
-		ZeroRetention: string(p.ZeroRetention), TrainingUse: string(p.TrainingUse), Adapter: adapter,
+		ZeroRetention: string(p.ZeroRetention), TrainingUse: string(p.TrainingUse),
+		Down: p.Health == dbgen.HealthStatusDown, Adapter: adapter,
 	}, nil
 }
 

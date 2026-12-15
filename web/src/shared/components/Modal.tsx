@@ -6,6 +6,11 @@ export interface ModalProps {
   subtitle?: ReactNode
   /** Called by the close button and the Escape key. Mount the modal only while it is open. */
   onClose: () => void
+  /**
+   * What may close it: Escape and the close button, only the button, or
+   * nothing, such as while a request is running.
+   */
+  dismiss?: 'any' | 'button' | 'none'
   children: ReactNode
 }
 
@@ -13,7 +18,7 @@ export interface ModalProps {
  * A native modal dialog over the parent page. The browser keeps the focus
  * inside, hides the page from screen readers and gives the focus back.
  */
-export function Modal({ title, subtitle, onClose, children, className }: ModalProps & { className: string }) {
+export function Modal({ title, subtitle, onClose, dismiss = 'any', children, className }: ModalProps & { className: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -32,15 +37,21 @@ export function Modal({ title, subtitle, onClose, children, className }: ModalPr
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      onKeyDown={(event) => {
+        // Stops the browser before it asks to close.
+        if (event.key === 'Escape' && dismiss !== 'any') event.preventDefault()
+      }}
       onCancel={(event) => {
         // The parent decides, by unmounting.
         event.preventDefault()
-        onClose()
+        if (dismiss === 'any') onClose()
       }}
       onClose={() => {
         // The browser may close it without asking. A late event of an earlier
         // close finds it open again and is ignored.
-        if (ref.current && !ref.current.open) onClose()
+        if (!ref.current || ref.current.open) return
+        if (dismiss === 'any') onClose()
+        else ref.current.showModal()
       }}
       className={cn(
         'box-border overflow-y-auto border-0 bg-surface text-ink',
@@ -60,7 +71,8 @@ export function Modal({ title, subtitle, onClose, children, className }: ModalPr
           type="button"
           aria-label="Close"
           onClick={onClose}
-          className="inline-flex size-10 flex-none items-center justify-center rounded-lg border border-line bg-surface"
+          disabled={dismiss === 'none'}
+          className="inline-flex size-10 flex-none items-center justify-center rounded-lg border border-line bg-surface disabled:opacity-60"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M3 3l10 10M13 3L3 13" stroke="#3A4555" strokeWidth="1.6" strokeLinecap="round" />

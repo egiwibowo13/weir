@@ -227,6 +227,7 @@ Setiap folder fitur berisi `pages/`, `components/`, `api.ts` (hook TanStack Quer
 | `WEIR_REDIS_URL` | Ya | Contoh `redis://redis:6379/0`. Mendukung `rediss://` untuk TLS |
 | `WEIR_MASTER_KEY` | Ya | 32 byte base64. Kunci AES GCM untuk credential dan secret. Tanpa ini Weir menolak start |
 | `WEIR_LOG_LEVEL` | Tidak | `debug`, `info` (default), `warn`, `error` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Tidak | Variabel standar OpenTelemetry. Tracing OTLP HTTP aktif hanya jika diisi. Span hanya berisi route, provider, decision, dan durasi, tanpa konten |
 | Variabel yang dirujuk config | Sesuai config | Contoh `${OPENAI_API_KEY}` di `weir.yaml` |
 
 ### 5.2 `weir.yaml` (skema)

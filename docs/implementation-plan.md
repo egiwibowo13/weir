@@ -1030,6 +1030,12 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 **T32 · Providers, Models, Routes** (P0, T14, T28) · desain `Providers.dc.html`, `ConnectProvider.dc.html`, `Routes.dc.html`, `NewRoute.dc.html`
 - Entitas `managed_by_file` tampil dengan label "Set in weir.yaml" dan form read only.
 
+**T32b · Nama model di setup wizard** (P0, T29, T32) · frontend `features/setup` (diputuskan pemilik produk)
+- Langkah provider mendapat satu kolom wajib "Model name". Setelah provider terhubung, wizard membuat model (`max_class` default `internal`) dan route `chat_default` memakai model itu. User tidak ditanya hal lain.
+- Route `chat_default` atau model yang sudah ada (misalnya dari `weir.yaml`) dipakai apa adanya, tidak ditimpa. "Skip for now" tetap tidak membuat apa pun.
+- Nama model diketik user, tidak ada daftar model yang di hardcode.
+- **Selesai jika:** pada server baru tanpa `weir.yaml` untuk provider dan model, request pertama dari contoh wizard berhasil.
+
 **T33 · Policies** (P0, T23, T28) · desain `Policies.dc.html`, `AddRule.dc.html`
 - Editor Visual (form untuk field DSL umum) dan editor YAML (CodeMirror 6, mode YAML) yang tersinkron. Simpan sebagai draft.
 
@@ -1097,7 +1103,7 @@ M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x]
 M1  [x] T10 [x] T11 [x] T12 [x] T13 [x] T14
 M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [x] T22 [x] T22b [ ] T22c
 M3  [x] T23 [x] T23b [x] T24 [x] T25 [x] T26 [x] T27
-M4  [x] T28 [x] T29 [ ] T30 [x] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
+M4  [x] T28 [x] T29 [ ] T30 [x] T31 [ ] T32 [ ] T32b [ ] T33 [ ] T34 [ ] T35 [ ] T36
 M5  [ ] T37 [ ] T38 [ ] T39 [ ] T40 [ ] T41 [ ] T42 [ ] T43 [ ] T44 [ ] T45
 M6  [ ] T46 [ ] T47 [ ] T48 [ ] T49
 ```
@@ -1117,7 +1123,7 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | W7 | T13, T14, T26, T28 (ui) |
 | W8 | T24, T29 (ui), T31 (ui), T32 (ui), T33 (ui), T34 (ui), T35 (ui) |
 | W9 | T22b, T23b, T27, T37, T38, T39, T41, T42, T43, T44 |
-| W10 | T22c, T30 (ui), T36 (ui), T40 |
+| W10 | T22c, T30 (ui), T32b (ui), T36 (ui), T40 |
 | W11 | T45 |
 | W12 | T46 |
 | W13 | T47, T48 |
@@ -1147,6 +1153,7 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | | | | | T48 | T46 |
 | | | | | T49 | semua |
 | T22c | T22b | | | | |
+| T32b | T29, T32 | | | | |
 | T23b | T23, T24 | | | | |
 
 **Jangan dijalankan bersamaan** (menyentuh file yang sama):

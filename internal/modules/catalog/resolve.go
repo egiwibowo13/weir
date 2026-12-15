@@ -152,3 +152,15 @@ func (s *service) Routes(ctx context.Context) ([]RouteModel, error) {
 	}
 	return out, nil
 }
+
+// RouteName implements Service.
+func (s *service) RouteName(ctx context.Context, id uuid.UUID) (string, error) {
+	name, err := dbgen.New(s.deps.DB.Pool).GetRouteName(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("catalog: route name: %w", err)
+	}
+	return name, nil
+}

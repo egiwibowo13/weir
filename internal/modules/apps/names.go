@@ -2,9 +2,11 @@ package apps
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/weirhq/weir/internal/modules/apps/dbgen"
 )
@@ -32,4 +34,16 @@ func (s *service) Names(ctx context.Context, applications, keys []uuid.UUID) (ma
 		}
 	}
 	return names, labels, nil
+}
+
+// Summary implements Service.
+func (s *service) Summary(ctx context.Context, id uuid.UUID) (Summary, error) {
+	row, err := dbgen.New(s.deps.DB.Pool).GetApplication(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Summary{}, ErrApplicationNotFound
+	}
+	if err != nil {
+		return Summary{}, fmt.Errorf("apps: get application: %w", err)
+	}
+	return Summary{Name: row.Name, Mode: string(row.Mode), DefaultRouteID: row.DefaultRouteID}, nil
 }

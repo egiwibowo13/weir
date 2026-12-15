@@ -21,7 +21,21 @@ type Service interface {
 	// Names returns the names of applications and the labels of keys, deleted
 	// and revoked ones included. Unknown IDs are left out.
 	Names(ctx context.Context, applications, keys []uuid.UUID) (map[uuid.UUID]string, map[uuid.UUID]KeyLabel, error)
+	// Summary returns what a policy test needs to know of an application, or
+	// ErrApplicationNotFound.
+	Summary(ctx context.Context, id uuid.UUID) (Summary, error)
 }
+
+// Summary is an application as a policy sees it.
+type Summary struct {
+	Name           string
+	Mode           string
+	DefaultRouteID *uuid.UUID
+}
+
+// ErrApplicationNotFound is returned for an application that does not exist or
+// was deleted.
+var ErrApplicationNotFound = errors.New("apps: application not found")
 
 // KeyLabel is what may be shown of an API key.
 type KeyLabel struct {

@@ -263,3 +263,45 @@ func TestTraffic(t *testing.T) {
 		t.Errorf("latency: %v", latency)
 	}
 }
+
+func TestRequestShapes24h(t *testing.T) {
+	database := migrated(t)
+	f := seedCatalog(t, database)
+	clock := &fixedClock{}
+	trail := audit.New(audit.Deps{DB: database, Clock: clock})
+	write := func(ago time.Duration, ev audit.Event) {
+		clock.at = now.Add(-ago)
+		ev.Kind, ev.ApplicationID = audit.KindRequest, &f.app
+		trail.Writer().Write(ev)
+	}
+	email := []audit.Detection{{Type: "EMAIL", Count: 2}}
+	both := []audit.Detection{{Type: "PHONE", Count: 1}, {Type: "EMAIL", Count: 1}}
+	base := audit.Event{Mode: "balanced", RouteName: "main", DataClass: "confidential", Decision: "masked"}
+	with := func(mutate func(*audit.Event)) audit.Event {
+		ev := base
+		mutate(&ev)
+		return ev
+	}
+	// Events go in oldest first, as the chain keeps them in order.
+	write(30*time.Hour, with(func(e *audit.Event) { e.Detections = email }))
+	write(6*time.Hour, with(func(e *audit.Event) { e.RouteName = "" }))
+	write(5*time.Hour, with(func(e *audit.Event) { e.Decision = "rate_limited" }))
+	write(4*time.Hour, with(func(e *audit.Event) { e.DataClass, e.Decision = "public", "allowed" }))
+	write(3*time.Hour, with(func(e *audit.Event) { e.Detections = both }))
+	write(2*time.Hour, with(func(e *audit.Event) { e.Detections = email }))
+	write(time.Hour, with(func(e *audit.Event) { e.Detections = email }))
+	trail.Flush(context.Background())
+
+	got, err := New(Deps{DB: database, Clock: &fixedClock{now}, Classifier: classifier{}}).Service().RequestShapes24h(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int64{}
+	for _, s := range got {
+		counts[s.DataClass+"/"+strings.Join(s.Types, ",")] = s.Count
+	}
+	want := map[string]int64{"confidential/EMAIL": 2, "confidential/EMAIL,PHONE": 1, "public/": 1}
+	if !reflect.DeepEqual(counts, want) {
+		t.Errorf("shapes = %v, want %v", counts, want)
+	}
+}

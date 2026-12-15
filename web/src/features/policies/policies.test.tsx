@@ -56,6 +56,17 @@ function start({ set, managed = false, validation = { valid: true, errors: [] } 
     if (request.method !== 'GET') {
       const body: unknown = JSON.parse((await request.text()) || 'null')
       writes.push({ method: request.method, path, body })
+      if (path === '/simulate')
+        return json({
+          data_class: 'confidential',
+          detections: [{ type: 'EMAIL', count: 1 }],
+          decision: 'masked',
+          matched_rules: ['mask_email'],
+          target_model: 'Claude Sonnet',
+          transformed_text: 'Hi, email <<EMAIL_2c91a0f3>> please',
+        })
+      if (path.endsWith('/impact'))
+        return json({ evaluated: 40, changed: 12, changes: [{ from: 'masked', to: 'blocked', count: 12 }] })
       if (path.endsWith('/validate')) return json(validation)
       if (path.endsWith('/draft')) return json(detail(4, 'draft', (body as { source_yaml: string }).source_yaml))
     }
@@ -131,6 +142,30 @@ describe('Policies', () => {
     await user.type(message, 'x')
     expect(await screen.findByText(/Line 7: unknown route/)).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Save draft' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('runs a test and shows the tokenized text', async () => {
+    const user = userEvent.setup()
+    const writes = start()
+    await screen.findByRole('option', { name: 'Claims Assistant' })
+    await user.click(screen.getByRole('button', { name: 'Run test' }))
+    expect(await screen.findByText('What Claude Sonnet receives')).toBeTruthy()
+    expect(screen.getByText('<<EMAIL_2c91a0f3>>').tagName).toBe('MARK')
+    expect(screen.getByText('mask_email')).toBeTruthy()
+    const call = writes.find((w) => w.path === '/simulate')
+    expect((call?.body as { application_id: string }).application_id).toBe('a1')
+  })
+
+  it('checks the impact of a saved draft', async () => {
+    const user = userEvent.setup()
+    start({ set: () => json({ name: 'default', managed_by_file: false, active: detail(3, 'active', yaml), draft: detail(4, 'draft', yaml) }) })
+    await user.click(await screen.findByRole('button', { name: 'Check impact' }))
+    expect(await screen.findByText('12 of 40 requests would get a different decision.')).toBeTruthy()
+  })
+
+  it('needs a draft to check impact', async () => {
+    start()
+    expect(((await screen.findByRole('button', { name: 'Check impact' })) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('shows the YAML editor', async () => {

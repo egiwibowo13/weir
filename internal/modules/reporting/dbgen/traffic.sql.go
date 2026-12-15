@@ -91,6 +91,65 @@ func (q *Queries) ModelLatencyP95(ctx context.Context, arg ModelLatencyP95Params
 	return items, nil
 }
 
+const requestShapes24h = `-- name: RequestShapes24h :many
+select application_id::uuid as application_id, mode::text as mode, route_name::text as route_name,
+  data_class::text as data_class, types::text[] as types, count(*)::bigint as total
+from (
+  select e.application_id, e.mode, e.route_name, e.data_class,
+    coalesce((select array_agg(distinct d.value ->> 'type' order by d.value ->> 'type')
+      from jsonb_array_elements(e.detections) as d), '{}'::text[]) as types
+  from audit_events e
+  where e.kind = 'request' and e.ts >= $1 and e.ts <= $2
+    and e.decision in ('allowed', 'masked', 'kept_local', 'blocked', 'logged_only')
+    and e.application_id is not null and e.mode is not null
+    and e.data_class is not null and e.route_name is not null
+) shapes
+group by application_id, mode, route_name, data_class, types
+`
+
+type RequestShapes24hParams struct {
+	Since time.Time
+	Until time.Time
+}
+
+type RequestShapes24hRow struct {
+	ApplicationID uuid.UUID
+	Mode          string
+	RouteName     string
+	DataClass     string
+	Types         []string
+	Total         int64
+}
+
+// Requests since @since grouped by what a policy looks at: types and counts only,
+// never content. Requests without a class or a route never reached a policy.
+func (q *Queries) RequestShapes24h(ctx context.Context, arg RequestShapes24hParams) ([]RequestShapes24hRow, error) {
+	rows, err := q.db.Query(ctx, requestShapes24h, arg.Since, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RequestShapes24hRow
+	for rows.Next() {
+		var i RequestShapes24hRow
+		if err := rows.Scan(
+			&i.ApplicationID,
+			&i.Mode,
+			&i.RouteName,
+			&i.DataClass,
+			&i.Types,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const routeRequests24h = `-- name: RouteRequests24h :many
 select route_name::text as route_name, count(*)::bigint as requests
 from audit_events

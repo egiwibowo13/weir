@@ -24,6 +24,12 @@ func (s *service) Evaluate(ctx context.Context, in Input) (Decision, error) {
 	if err != nil {
 		return Decision{}, err
 	}
+	return s.decide(ctx, active, in, &routes{catalog: s.deps.Catalog})
+}
+
+// decide judges a request by one set of compiled policies. The routes are read
+// at most once, however many requests share them.
+func (s *service) decide(ctx context.Context, active *compiled, in Input, routes *routes) (Decision, error) {
 	// A class that does not exist is never read as harmless.
 	if !slices.Contains(dataClasses, in.DataClass) {
 		in.DataClass = string(privacy.ClassRestricted)
@@ -36,7 +42,6 @@ func (s *service) Evaluate(ctx context.Context, in Input) (Decision, error) {
 		return Decision{}, err
 	}
 
-	routes := &routes{catalog: s.deps.Catalog}
 	var out Decision
 	if len(matched) > 0 {
 		out = strongest(matched)

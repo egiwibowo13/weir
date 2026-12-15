@@ -23,6 +23,19 @@ type Service interface {
 	// ModelLatencyP95 gives the p95 of the model latency of the last 24 hours in
 	// milliseconds, for each model that answered.
 	ModelLatencyP95(ctx context.Context) (map[uuid.UUID]int32, error)
+	// RequestShapes24h groups the requests of the last 24 hours by what a policy
+	// judges them by. It holds ids, classes, detector types and counts only.
+	RequestShapes24h(ctx context.Context) ([]RequestShape, error)
+}
+
+// RequestShape is a group of requests that a policy sees as the same.
+type RequestShape struct {
+	ApplicationID uuid.UUID
+	Mode          string
+	Route         string
+	DataClass     string
+	Types         []string // detector types, sorted, each once
+	Count         int64
 }
 
 // ErrUnknownRange is returned for a range that does not exist.

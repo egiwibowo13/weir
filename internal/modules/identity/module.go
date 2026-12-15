@@ -22,6 +22,9 @@ type Deps struct {
 	Clock  clock.Clock
 	Audit  audit.Writer
 	Logger *slog.Logger
+	// BaseURL is where the dashboard is reached, such as https://weir.example.com.
+	// Invite links start with it. When empty, the origin of the request is used.
+	BaseURL string
 }
 
 // Module is the identity module.
@@ -57,10 +60,15 @@ func (m *Module) PublicRoutes(r chi.Router) {
 	r.Get("/setup/status", m.svc.handleSetupStatus)
 	r.Post("/setup", m.svc.handleSetup)
 	r.Post("/auth/login", m.svc.handleLogin)
+	r.Post("/admins/invites/{token}/accept", m.svc.handleAcceptInvite)
 }
 
 // Routes registers the routes behind RequireAdmin.
 func (m *Module) Routes(r chi.Router) {
 	r.Post("/auth/logout", m.svc.handleLogout)
 	r.Get("/auth/me", m.svc.handleMe)
+	r.Get("/admins", m.svc.handleListAdmins)
+	r.Post("/admins/invites", m.svc.handleInvite)
+	r.Delete("/admins/invites/{id}", m.svc.handleCancelInvite)
+	r.Delete("/admins/{id}", m.svc.handleRemoveAdmin)
 }

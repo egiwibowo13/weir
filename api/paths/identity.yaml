@@ -96,7 +96,6 @@
     summary: Admins and pending invites
     tags:
     - identity
-    x-weir-task: T36
     security:
     - session: []
     parameters:
@@ -126,7 +125,6 @@
     summary: Invite an admin
     tags:
     - identity
-    x-weir-task: T36
     security:
     - session: []
       csrf: []
@@ -158,7 +156,6 @@
     summary: Cancel an invite
     tags:
     - identity
-    x-weir-task: T36
     security:
     - session: []
       csrf: []
@@ -179,7 +176,6 @@
     summary: Accept an invite
     tags:
     - identity
-    x-weir-task: T36
     security: []
     requestBody:
       required: true
@@ -209,7 +205,6 @@
     summary: Remove an admin
     tags:
     - identity
-    x-weir-task: T36
     security:
     - session: []
       csrf: []

@@ -149,6 +149,18 @@ func (s *service) fail(w http.ResponseWriter, r *http.Request, err error) {
 		out.Status, out.Code, out.Message = http.StatusConflict, "setup_done", "Setup is already done"
 	case errors.Is(err, ErrEmailTaken):
 		out.Status, out.Code, out.Message = http.StatusConflict, "email_taken", "An admin with this email already exists"
+	case errors.Is(err, errInviteGone):
+		out.Status, out.Code, out.Message = http.StatusNotFound, "invite_not_found", "This invite link is not valid. Ask for a new one"
+	case errors.Is(err, errInviteExpired):
+		out.Status, out.Code, out.Message = http.StatusGone, "invite_expired", "This invite link has expired. Ask for a new one"
+	case errors.Is(err, errAccountMissing):
+		out.Status, out.Code, out.Message = http.StatusNotFound, "not_found", "Not found"
+	case errors.Is(err, errRemoveSelf):
+		out.Status, out.Code, out.Message = http.StatusConflict, "cannot_remove_self", "You cannot remove yourself"
+	case errors.Is(err, errRemoveOwner):
+		out.Status, out.Code, out.Message = http.StatusConflict, "cannot_remove_owner", "The owner cannot be removed"
+	case errors.Is(err, errRemoveLast):
+		out.Status, out.Code, out.Message = http.StatusConflict, "last_admin", "The last admin cannot be removed"
 	default:
 		s.deps.Logger.ErrorContext(r.Context(), "admin request failed",
 			slog.String("request_id", httpx.RequestIDFrom(r.Context())), slog.String("error", err.Error()))

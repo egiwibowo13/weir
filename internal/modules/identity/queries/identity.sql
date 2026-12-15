@@ -45,6 +45,25 @@ select * from admin_invites
 where accepted_at is null and cancelled_at is null and expires_at > sqlc.arg(now)
 order by created_at, id;
 
+-- name: ListActiveAdmins :many
+select * from admins where disabled_at is null order by created_at, id;
+
+-- name: CountActiveAdmins :one
+select count(*) from admins where disabled_at is null;
+
+-- name: DisableAdmin :execrows
+update admins set disabled_at = sqlc.arg(now) where id = $1 and disabled_at is null;
+
+-- name: GetInviteByTokenHash :one
+select * from admin_invites where token_hash = $1 for update;
+
+-- name: CancelInvite :execrows
+update admin_invites set cancelled_at = sqlc.arg(now)
+where id = $1 and accepted_at is null and cancelled_at is null;
+
+-- name: AcceptInvite :exec
+update admin_invites set accepted_at = sqlc.arg(now) where id = $1;
+
 -- name: LockAdminCreation :exec
 -- Makes "is this the first admin" safe across instances.
 select pg_advisory_xact_lock(hashtext('weir.identity'));

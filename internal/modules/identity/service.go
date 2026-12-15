@@ -147,18 +147,15 @@ func (s *service) CreateAdmin(ctx context.Context, in NewAdmin) (Admin, error) {
 	return admin, nil
 }
 
+func validEmail(email string) bool {
+	address, err := mail.ParseAddress(email)
+	return err == nil && address.Address == email && len(email) <= maxEmailBytes
+}
+
 func (s *service) create(ctx context.Context, in NewAdmin, onlyFirst bool) (Admin, error) {
-	in.Email, in.Name = strings.TrimSpace(in.Email), strings.TrimSpace(in.Name)
-	invalid := ValidationError{}
-	if address, err := mail.ParseAddress(in.Email); err != nil || address.Address != in.Email || len(in.Email) > maxEmailBytes {
-		invalid["email"] = "Enter a valid email address"
-	}
-	if n := utf8.RuneCountInString(in.Name); n == 0 || n > maxNameChars {
-		invalid["name"] = "Required, at most 100 characters"
-	}
-	checkPassword(in.Password, invalid)
-	if len(invalid) > 0 {
-		return Admin{}, invalid
+	in, err := checkNewAdmin(in)
+	if err != nil {
+		return Admin{}, err
 	}
 
 	release, err := s.limitHashing(ctx)
@@ -174,30 +171,61 @@ func (s *service) create(ctx context.Context, in NewAdmin, onlyFirst bool) (Admi
 	}
 	var row dbgen.Admin
 	err = s.deps.DB.WithTx(ctx, func(tx pgx.Tx) error {
-		q := dbgen.New(tx)
-		if err := q.LockAdminCreation(ctx); err != nil {
-			return err
-		}
-		count, err := q.CountAdmins(ctx)
-		if err != nil {
-			return err
-		}
-		if onlyFirst && count > 0 {
-			return errSetupDone
-		}
-		row, err = q.CreateAdmin(ctx, dbgen.CreateAdminParams{
-			ID: id, Email: in.Email, Name: in.Name, PasswordHash: hash, IsOwner: count == 0,
-		})
+		var err error
+		row, err = insertAdmin(ctx, dbgen.New(tx), id, in, hash, onlyFirst)
 		return err
 	})
-	var pgErr *pgconn.PgError
-	switch {
-	case errors.As(err, &pgErr) && pgErr.Code == uniqueViolation:
-		return Admin{}, ErrEmailTaken
-	case err != nil:
-		return Admin{}, fmt.Errorf("identity: create admin: %w", err)
+	if err != nil {
+		return Admin{}, adminError(err)
 	}
 	return Admin{ID: row.ID, Email: row.Email, Name: row.Name, IsOwner: row.IsOwner}, nil
+}
+
+// checkNewAdmin trims and validates the fields of a new admin.
+func checkNewAdmin(in NewAdmin) (NewAdmin, error) {
+	in.Email, in.Name = strings.TrimSpace(in.Email), strings.TrimSpace(in.Name)
+	invalid := ValidationError{}
+	if !validEmail(in.Email) {
+		invalid["email"] = "Enter a valid email address"
+	}
+	if n := utf8.RuneCountInString(in.Name); n == 0 || n > maxNameChars {
+		invalid["name"] = "Required, at most 100 characters"
+	}
+	checkPassword(in.Password, invalid)
+	if len(invalid) > 0 {
+		return in, invalid
+	}
+	return in, nil
+}
+
+// insertAdmin adds an admin inside a transaction. The first one is the owner.
+func insertAdmin(ctx context.Context, q *dbgen.Queries, id uuid.UUID, in NewAdmin, hash string, onlyFirst bool) (dbgen.Admin, error) {
+	if err := q.LockAdminCreation(ctx); err != nil {
+		return dbgen.Admin{}, err
+	}
+	count, err := q.CountAdmins(ctx)
+	if err != nil {
+		return dbgen.Admin{}, err
+	}
+	if onlyFirst && count > 0 {
+		return dbgen.Admin{}, errSetupDone
+	}
+	return q.CreateAdmin(ctx, dbgen.CreateAdminParams{
+		ID: id, Email: in.Email, Name: in.Name, PasswordHash: hash, IsOwner: count == 0,
+	})
+}
+
+// adminError names the failure of a write that creates an admin.
+func adminError(err error) error {
+	var pgErr *pgconn.PgError
+	switch {
+	case errors.Is(err, errSetupDone):
+		return err
+	case errors.As(err, &pgErr) && pgErr.Code == uniqueViolation:
+		return ErrEmailTaken
+	default:
+		return fmt.Errorf("identity: create admin: %w", err)
+	}
 }
 
 func checkPassword(password string, invalid ValidationError) {

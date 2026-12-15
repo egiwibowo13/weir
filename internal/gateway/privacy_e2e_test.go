@@ -127,6 +127,7 @@ type privacyEnv struct {
 	keys         map[string]string // by mode
 	cloud, local *echo
 	logs         *strings.Builder
+	registry     *prometheus.Registry
 	database     *db.DB
 	serve        func(usage.Limiter) string
 	recorder     usage.Recorder // of the instances started next
@@ -155,7 +156,7 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &privacyEnv{keys: map[string]string{}, cloud: &echo{}, local: &echo{}, logs: &strings.Builder{}}
+	e := &privacyEnv{keys: map[string]string{}, cloud: &echo{}, local: &echo{}, logs: &strings.Builder{}, registry: prometheus.NewRegistry()}
 	cloud, local := httptest.NewServer(e.cloud), httptest.NewServer(e.local)
 	t.Cleanup(cloud.Close)
 	t.Cleanup(local.Close)
@@ -199,7 +200,7 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 		e.keys[mode] = create("/applications/"+app["id"].(string)+"/keys", `{"name":"k","kind":"test"}`)["key"].(string)
 	}
 
-	auditModule := audit.New(audit.Deps{DB: database})
+	auditModule := audit.New(audit.Deps{DB: database, Registry: e.registry})
 	auditCtx, stopAudit := context.WithCancel(ctx)
 	audited := make(chan struct{})
 	go func() {
@@ -504,9 +505,37 @@ func TestPrivacyEndToEnd(t *testing.T) {
 		clean(t, e.cloud.received(), email, "end-user-7")
 	})
 
+	// Nothing sensitive may reach the logs, the audit events or the metrics.
+	e.flush()
+	events, err := e.database.Pool.Query(context.Background(), `select row_to_json(a)::text from audit_events a`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer events.Close()
+	var stored strings.Builder
+	for events.Next() {
+		var row string
+		if err := events.Scan(&row); err != nil {
+			t.Fatal(err)
+		}
+		stored.WriteString(row)
+	}
+	if err := events.Err(); err != nil || stored.Len() == 0 {
+		t.Fatalf("audit events: %d bytes, %v", stored.Len(), err)
+	}
+	families, err := e.registry.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var metrics strings.Builder
+	for _, family := range families {
+		metrics.WriteString(family.String())
+	}
 	for _, secret := range []string{email, card, key, "end-user-7", "3171014101900001"} {
-		if strings.Contains(e.logs.String(), secret) {
-			t.Errorf("logs hold %q", secret)
+		for name, sink := range map[string]string{"logs": e.logs.String(), "audit": stored.String(), "metrics": metrics.String()} {
+			if strings.Contains(sink, secret) {
+				t.Errorf("%s hold %q", name, secret)
+			}
 		}
 	}
 }

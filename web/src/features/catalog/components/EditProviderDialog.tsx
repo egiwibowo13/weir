@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Field } from '../../../shared/components'
 import { useDeleteProvider, useTestProvider, useUpdateProvider, type Provider } from '../api'
-import { formErrors, kindLabels, providerName } from '../format'
+import { formatDate, formErrors, kindLabels, providerName } from '../format'
 import { ConnectionTest } from './ConnectionTest'
 import { DeleteButton, EnabledField, Footer, FormError, ManagedNote } from './FormParts'
 import { postureBody, PostureFields, type PostureValues } from './PostureFields'
@@ -33,6 +33,11 @@ export function EditProviderDialog({ provider, onClose }: { provider: Provider; 
     .filter(([field]) => !rendered.includes(field))
     .map(([, problem]) => problem)
   const message = server.message ?? (unrendered.join('. ') || undefined)
+
+  function verify() {
+    remove.reset()
+    update.mutate({ posture: { verified: true } }, { onSuccess: onClose })
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -82,6 +87,18 @@ export function EditProviderDialog({ provider, onClose }: { provider: Provider; 
             errors={server.fields}
             local={provider.kind === 'ollama'}
           />
+          <div className="flex flex-wrap items-center gap-3 text-[13px]">
+            {provider.posture.verified_at ? (
+              <span className="text-muted">Verified on {formatDate(provider.posture.verified_at)}</span>
+            ) : (
+              <span className="text-warning">Not verified yet</span>
+            )}
+            {!readOnly && !provider.posture.verified_at && (
+              <Button size="sm" onClick={verify} disabled={update.isPending}>
+                Mark as verified
+              </Button>
+            )}
+          </div>
           <EnabledField checked={enabled} onChange={setEnabled} />
         </fieldset>
         <ConnectionTest test={test} />

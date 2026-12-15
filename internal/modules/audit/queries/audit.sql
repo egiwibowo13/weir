@@ -33,3 +33,21 @@ delete from audit_events_default where ts < sqlc.arg(cutoff);
 -- name: ListStoredEventIDs :many
 -- Which of these events are in the chain already.
 select id from audit_events where id = any(sqlc.arg(ids)::text[]) and ts >= sqlc.arg(since);
+
+-- name: SearchAuditEvents :many
+-- Newest first. The page continues below (before_ts, before_seq).
+select * from audit_events
+where ts >= sqlc.arg(from_ts) and ts <= sqlc.arg(to_ts)
+  and ts <= sqlc.arg(before_ts) and (ts < sqlc.arg(before_ts) or seq < sqlc.arg(before_seq))
+  and (sqlc.narg(application_id)::uuid is null or application_id = sqlc.narg(application_id)::uuid)
+  and (sqlc.narg(data_class)::data_class is null or data_class = sqlc.narg(data_class)::data_class)
+  and (sqlc.narg(decision)::decision is null or decision = sqlc.narg(decision)::decision)
+  and (sqlc.narg(search)::text is null
+    or starts_with(lower(id), lower(sqlc.narg(search)::text))
+    or exists (select 1 from unnest(matched_rules) as rule
+               where strpos(lower(rule), lower(sqlc.narg(search)::text)) > 0))
+order by ts desc, seq desc
+limit sqlc.arg(max_rows);
+
+-- name: GetAuditEvent :one
+select * from audit_events where id = sqlc.arg(id) limit 1;

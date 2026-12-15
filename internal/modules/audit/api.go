@@ -104,3 +104,34 @@ type VerifyResult struct {
 	// FirstBadSeq is the first event that is missing or was changed.
 	FirstBadSeq *int64 `json:"first_bad_seq"`
 }
+
+// Directory names what events refer to. It is implemented outside this module,
+// as every module may use audit and audit may not depend on them.
+type Directory interface {
+	// Names looks up what it can. An ID it does not know is left out. With an
+	// error, the names found so far are still returned.
+	Names(ctx context.Context, refs Refs) (Names, error)
+}
+
+// Refs lists what a set of events refers to, without repeats.
+type Refs struct {
+	Applications []uuid.UUID
+	APIKeys      []uuid.UUID
+	Admins       []uuid.UUID
+	Models       []ModelRef
+}
+
+// ModelRef is a model and the route or model slug a request reached it by.
+type ModelRef struct {
+	ModelID   uuid.UUID
+	RouteName string
+}
+
+// Names holds display names by ID.
+type Names struct {
+	Applications map[uuid.UUID]string
+	APIKeys      map[uuid.UUID]string
+	Admins       map[uuid.UUID]string
+	Models       map[uuid.UUID]string
+	Providers    map[uuid.UUID]string
+}

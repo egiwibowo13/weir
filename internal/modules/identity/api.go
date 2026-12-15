@@ -21,6 +21,8 @@ type Service interface {
 	CreateAdmin(ctx context.Context, admin NewAdmin) (Admin, error)
 	// ResetPassword changes a password and signs the admin out everywhere.
 	ResetPassword(ctx context.Context, email, password string) error
+	// Names returns the names of admins. Unknown IDs are left out.
+	Names(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
 }
 
 // Admin is a signed in administrator.

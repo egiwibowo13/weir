@@ -18,6 +18,15 @@ type Service interface {
 	// Listen drops cached keys when another instance changes them. It blocks
 	// until ctx ends.
 	Listen(ctx context.Context)
+	// Names returns the names of applications and the labels of keys, deleted
+	// and revoked ones included. Unknown IDs are left out.
+	Names(ctx context.Context, applications, keys []uuid.UUID) (map[uuid.UUID]string, map[uuid.UUID]KeyLabel, error)
+}
+
+// KeyLabel is what may be shown of an API key.
+type KeyLabel struct {
+	Name  string
+	Last4 string
 }
 
 // Projects provides the project that new applications belong to. The owner of

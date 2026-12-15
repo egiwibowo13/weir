@@ -22,6 +22,50 @@ func (q *Queries) DeleteDefaultAuditEventsBefore(ctx context.Context, cutoff tim
 	return err
 }
 
+const getAuditEvent = `-- name: GetAuditEvent :one
+select seq, id, ts, kind, application_id, api_key_id, end_user_hash, route_name, routed_model_id, provider_id, mode, data_class, detections, output_detections, decision, matched_rules, policy_version, tokens_in, tokens_out, cost_usd, latency_weir_ms, latency_model_ms, status_code, error_code, warnings, admin_id, action, target_type, target_id, details, prev_hash, hash from audit_events where id = $1 limit 1
+`
+
+func (q *Queries) GetAuditEvent(ctx context.Context, id string) (AuditEvent, error) {
+	row := q.db.QueryRow(ctx, getAuditEvent, id)
+	var i AuditEvent
+	err := row.Scan(
+		&i.Seq,
+		&i.ID,
+		&i.Ts,
+		&i.Kind,
+		&i.ApplicationID,
+		&i.ApiKeyID,
+		&i.EndUserHash,
+		&i.RouteName,
+		&i.RoutedModelID,
+		&i.ProviderID,
+		&i.Mode,
+		&i.DataClass,
+		&i.Detections,
+		&i.OutputDetections,
+		&i.Decision,
+		&i.MatchedRules,
+		&i.PolicyVersion,
+		&i.TokensIn,
+		&i.TokensOut,
+		&i.CostUsd,
+		&i.LatencyWeirMs,
+		&i.LatencyModelMs,
+		&i.StatusCode,
+		&i.ErrorCode,
+		&i.Warnings,
+		&i.AdminID,
+		&i.Action,
+		&i.TargetType,
+		&i.TargetID,
+		&i.Details,
+		&i.PrevHash,
+		&i.Hash,
+	)
+	return i, err
+}
+
 const getLastChainLink = `-- name: GetLastChainLink :one
 select seq, ts, hash from audit_events order by ts desc, seq desc limit 1
 `
@@ -196,4 +240,95 @@ select pg_advisory_xact_lock(hashtext('weir_audit_chain'))
 func (q *Queries) LockAuditChain(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockAuditChain)
 	return err
+}
+
+const searchAuditEvents = `-- name: SearchAuditEvents :many
+select seq, id, ts, kind, application_id, api_key_id, end_user_hash, route_name, routed_model_id, provider_id, mode, data_class, detections, output_detections, decision, matched_rules, policy_version, tokens_in, tokens_out, cost_usd, latency_weir_ms, latency_model_ms, status_code, error_code, warnings, admin_id, action, target_type, target_id, details, prev_hash, hash from audit_events
+where ts >= $1 and ts <= $2
+  and ts <= $3 and (ts < $3 or seq < $4)
+  and ($5::uuid is null or application_id = $5::uuid)
+  and ($6::data_class is null or data_class = $6::data_class)
+  and ($7::decision is null or decision = $7::decision)
+  and ($8::text is null
+    or starts_with(lower(id), lower($8::text))
+    or exists (select 1 from unnest(matched_rules) as rule
+               where strpos(lower(rule), lower($8::text)) > 0))
+order by ts desc, seq desc
+limit $9
+`
+
+type SearchAuditEventsParams struct {
+	FromTs        time.Time
+	ToTs          time.Time
+	BeforeTs      time.Time
+	BeforeSeq     int64
+	ApplicationID *uuid.UUID
+	DataClass     *DataClass
+	Decision      *Decision
+	Search        *string
+	MaxRows       int32
+}
+
+// Newest first. The page continues below (before_ts, before_seq).
+func (q *Queries) SearchAuditEvents(ctx context.Context, arg SearchAuditEventsParams) ([]AuditEvent, error) {
+	rows, err := q.db.Query(ctx, searchAuditEvents,
+		arg.FromTs,
+		arg.ToTs,
+		arg.BeforeTs,
+		arg.BeforeSeq,
+		arg.ApplicationID,
+		arg.DataClass,
+		arg.Decision,
+		arg.Search,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditEvent
+	for rows.Next() {
+		var i AuditEvent
+		if err := rows.Scan(
+			&i.Seq,
+			&i.ID,
+			&i.Ts,
+			&i.Kind,
+			&i.ApplicationID,
+			&i.ApiKeyID,
+			&i.EndUserHash,
+			&i.RouteName,
+			&i.RoutedModelID,
+			&i.ProviderID,
+			&i.Mode,
+			&i.DataClass,
+			&i.Detections,
+			&i.OutputDetections,
+			&i.Decision,
+			&i.MatchedRules,
+			&i.PolicyVersion,
+			&i.TokensIn,
+			&i.TokensOut,
+			&i.CostUsd,
+			&i.LatencyWeirMs,
+			&i.LatencyModelMs,
+			&i.StatusCode,
+			&i.ErrorCode,
+			&i.Warnings,
+			&i.AdminID,
+			&i.Action,
+			&i.TargetType,
+			&i.TargetID,
+			&i.Details,
+			&i.PrevHash,
+			&i.Hash,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

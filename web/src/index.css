@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+
+/* Colors and fonts from docs/design. */
+@theme {
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --color-ink: #0f1b2d;
+  --color-secondary: #3a4555;
+  --color-muted: #5b6576;
+  --color-page: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-head: #f9fafb;
+  --color-segment: #f1f3f6;
+  --color-line: #e3e6eb;
+  --color-line-soft: #eef0f3;
+  --color-input: #d5dae1;
+
+  --color-primary: #0b6e6e;
+  --color-primary-hover: #084f4f;
+  --color-primary-soft: #e8f3f1;
+  --color-primary-tint: #f2f8f7;
+  --color-primary-line: #b9dcd9;
+
+  --color-local: #1e4fd8;
+  --color-local-soft: #f3f6fe;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-warning: #9a4b00;
+  --color-warning-soft: #fdf1e3;
+
+  --color-nav-text: #c9d2df;
+  --color-nav-label: #8b98aa;
+  --color-nav-muted: #9aa7b8;
+  --color-nav-active: #1f3150;
+  --color-nav-panel: #16253b;
+  --color-nav-dot: #3a4a62;
+  --color-accent: #5fc4c0;
+  --color-code-text: #d7e0ec;
+}
+
+@layer base {
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  a {
+    color: var(--color-primary);
+  }
+
+  a:hover {
+    color: var(--color-primary-hover);
+  }
+
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Tables as in the designs. Used by the Table component. */
+@layer components {
+  .data-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+  }
+
+  .data-table th {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .data-table thead th {
+    font-weight: 500;
+    color: var(--color-muted);
+    background: var(--color-head);
+  }
+
+  .data-table td,
+  .data-table tbody th {
+    padding: 12px;
+    border-bottom: 1px solid var(--color-line-soft);
+    color: var(--color-ink);
+  }
+
+  .data-table tbody th {
+    font-weight: 600;
+  }
+
+  .data-table tbody tr:last-child td,
+  .data-table tbody tr:last-child th {
+    border-bottom: none;
+  }
+}

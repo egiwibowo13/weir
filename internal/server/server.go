@@ -23,6 +23,7 @@ import (
 	"github.com/weirhq/weir/internal/platform/db"
 	"github.com/weirhq/weir/internal/platform/httpx"
 	"github.com/weirhq/weir/internal/platform/telemetry"
+	"github.com/weirhq/weir/internal/web"
 )
 
 const (
@@ -223,7 +224,8 @@ func readyz(database, redis pinger) http.HandlerFunc {
 func adminRouter(logger *slog.Logger, admin http.Handler) http.Handler {
 	r := chi.NewRouter()
 	r.Use(httpx.RequestID, httpx.Log(logger), httpx.Recover(logger, apierror.WriteAdmin), httpx.Timeout(adminTimeout))
-	r.Mount("/", admin)
+	// The dashboard shares the port with its API.
+	r.Mount("/", web.Handler(admin))
 	return r
 }
 

@@ -1,0 +1,89 @@
+import { NavLink } from 'react-router'
+import type { GatewayHealth } from '../api'
+import { cn } from '../cn'
+import { paths } from '../paths'
+import { Logo } from './Logo'
+
+const items = [
+  { label: 'Overview', to: paths.overview },
+  { label: 'Applications', to: paths.applications },
+  { label: 'Providers and Models', to: paths.providers },
+  { label: 'Routes', to: paths.routes },
+  { label: 'Policies', to: paths.policies },
+  { label: 'Detectors', to: paths.detectors },
+  { label: 'Activity', to: paths.activity },
+  { label: 'Usage', to: paths.usage },
+  { label: 'Settings', to: paths.settings },
+]
+
+const health: Record<GatewayHealth, { label: string; text: string; dot: string }> = {
+  checking: { label: 'Checking gateway', text: 'text-nav-muted', dot: 'bg-nav-label' },
+  healthy: { label: 'Gateway healthy', text: 'text-[#8FE0D8]', dot: 'bg-[#34C3B5]' },
+  unreachable: { label: 'Gateway unreachable', text: 'text-[#FFB4AB]', dot: 'bg-[#FF7A6E]' },
+}
+
+interface SidebarProps {
+  status: GatewayHealth
+  /** Name of the current project. Left out until known. */
+  project?: string
+}
+
+export function Sidebar({ status, project }: SidebarProps) {
+  const state = health[status]
+  return (
+    <nav aria-label="Main" className="box-border flex h-full w-full flex-col gap-7 bg-ink px-4 py-6 text-nav-text">
+      <div className="flex items-center gap-2.5 px-2">
+        <Logo />
+        <div className="flex flex-col">
+          <span className="text-lg font-semibold tracking-[0.2px] text-white">Weir</span>
+          <span className="text-xs text-nav-muted">AI Gateway</span>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <span className="px-3 pb-1.5 text-[11px] tracking-[1px] text-nav-label uppercase">Workspace</span>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {items.map((item) => (
+            <li key={item.to}>
+              <NavLink
+                to={item.to}
+                end={item.to === paths.overview}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm no-underline',
+                    isActive
+                      ? 'bg-nav-active font-semibold text-white hover:text-white'
+                      : 'text-nav-text hover:text-white',
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={cn('size-1.5 rounded-full', isActive ? 'bg-accent' : 'bg-nav-dot')}
+                    />
+                    <span>{item.label}</span>
+                  </>
+                )}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mt-auto flex flex-col gap-3 rounded-[10px] bg-nav-panel px-3 py-3.5">
+        {project && (
+          <>
+            <span className="text-xs text-nav-muted">Project</span>
+            <span className="text-sm font-medium text-white">{project}</span>
+          </>
+        )}
+        <span role="status" className={cn('inline-flex items-center gap-1.5 text-xs', state.text)}>
+          <span aria-hidden="true" className={cn('size-2 rounded-full', state.dot)} />
+          {state.label}
+        </span>
+      </div>
+    </nav>
+  )
+}

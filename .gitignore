@@ -17,7 +17,8 @@ coverage.out
 # Frontend
 web/node_modules/
 web/dist/
-internal/web/dist/
+internal/web/dist/*
+!internal/web/dist/.gitkeep
 
 # Python (ner)
 ner/.venv/

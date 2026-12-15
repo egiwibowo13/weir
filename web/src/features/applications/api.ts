@@ -1,0 +1,130 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, unwrap, type Schemas } from '../../shared/api'
+
+export type Application = Schemas['Application']
+export type ApiKey = Schemas['APIKey']
+export type CreatedApiKey = Schemas['CreatedAPIKey']
+export type NewApplication = Schemas['NewApplication']
+export type ApplicationPatch = Schemas['ApplicationPatch']
+export type NewApiKey = Schemas['NewAPIKey']
+export type Route = Schemas['Route']
+
+export const queryKeys = {
+  all: ['applications'] as const,
+  list: ['applications', 'list'] as const,
+  keys: (applicationId: string) => ['applications', 'keys', applicationId] as const,
+  usage: ['applications', 'usage', '24h'] as const,
+  routes: ['applications', 'routes'] as const,
+}
+
+interface Page<T> {
+  data: T[]
+  next_cursor: string | null
+}
+
+/** Reads every page of a list. These lists are short. */
+async function allPages<T>(load: (cursor: string | undefined) => Promise<Page<T>>): Promise<T[]> {
+  const items: T[] = []
+  let cursor: string | undefined
+  do {
+    const page = await load(cursor)
+    items.push(...page.data)
+    cursor = page.next_cursor ?? undefined
+  } while (cursor)
+  return items
+}
+
+export function useApplications() {
+  return useQuery({
+    queryKey: queryKeys.list,
+    queryFn: () =>
+      allPages((cursor) =>
+        unwrap(api.GET('/admin/v1/applications', { params: { query: { limit: 200, cursor } } })),
+      ),
+  })
+}
+
+export function useKeys(applicationId: string) {
+  return useQuery({
+    queryKey: queryKeys.keys(applicationId),
+    queryFn: () =>
+      allPages((cursor) =>
+        unwrap(
+          api.GET('/admin/v1/applications/{id}/keys', {
+            params: { path: { id: applicationId }, query: { limit: 200, cursor } },
+          }),
+        ),
+      ),
+  })
+}
+
+export function useRoutes() {
+  return useQuery({
+    queryKey: queryKeys.routes,
+    queryFn: () =>
+      allPages((cursor) => unwrap(api.GET('/admin/v1/routes', { params: { query: { limit: 200, cursor } } }))),
+  })
+}
+
+/** Request counts of the last 24 hours. The page works without them. */
+export function useUsage() {
+  return useQuery({
+    queryKey: queryKeys.usage,
+    queryFn: () => unwrap(api.GET('/admin/v1/usage', { params: { query: { range: '24h' } } })),
+  })
+}
+
+export function useCreateApplication() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: NewApplication) => unwrap(api.POST('/admin/v1/applications', { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.list }),
+  })
+}
+
+export function useUpdateApplication(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: ApplicationPatch) =>
+      unwrap(api.PATCH('/admin/v1/applications/{id}', { params: { path: { id } }, body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.list }),
+  })
+}
+
+export function useDeleteApplication(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.DELETE('/admin/v1/applications/{id}', { params: { path: { id } } })),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: queryKeys.keys(id) })
+      return queryClient.invalidateQueries({ queryKey: queryKeys.list })
+    },
+  })
+}
+
+export function useCreateKey(applicationId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    // The answer holds the key. It is dropped as soon as the dialog closes.
+    gcTime: 0,
+    mutationFn: (body: NewApiKey) =>
+      unwrap(api.POST('/admin/v1/applications/{id}/keys', { params: { path: { id: applicationId } }, body })),
+    // Not returned, so that the key shows without waiting for the lists.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.list })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.keys(applicationId) })
+    },
+  })
+}
+
+export function useRevokeKey(applicationId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (keyId: string) => unwrap(api.POST('/admin/v1/keys/{id}/revoke', { params: { path: { id: keyId } } })),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.list }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.keys(applicationId) }),
+      ]),
+  })
+}

@@ -7,11 +7,12 @@ export function AppLayout() {
   const session = useSession()
   const health = useGatewayHealth()
 
-  if (session.isPending) return <Loading />
-  if (session.isError) {
-    // The session handler is already on its way to Sign in.
-    if (session.error instanceof ApiError && session.error.status === 401) return <Loading />
-    return <ErrorState error={session.error} onRetry={() => void session.refetch()} />
+  // The session handler is already on its way to Sign in.
+  if (session.error instanceof ApiError && session.error.status === 401) return <Loading />
+  // A failed refetch keeps the page, so open dialogs and forms are not lost.
+  if (!session.data) {
+    if (session.isError) return <ErrorState error={session.error} onRetry={() => void session.refetch()} />
+    return <Loading />
   }
 
   return (

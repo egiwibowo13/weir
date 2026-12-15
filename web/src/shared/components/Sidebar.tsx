@@ -31,7 +31,7 @@ interface SidebarProps {
 export function Sidebar({ status, project }: SidebarProps) {
   const state = health[status]
   return (
-    <nav aria-label="Main" className="box-border flex h-full w-full flex-col gap-7 bg-ink px-4 py-6 text-nav-text">
+    <nav aria-label="Main" className="on-dark box-border flex h-fullw-full flex-col gap-7 bg-ink px-4 py-6 text-nav-text">
       <div className="flex items-center gap-2.5 px-2">
         <Logo />
         <div className="flex flex-col">

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
-import { createQueryClient } from '../shared/api'
+import { describe, expect, it, vi } from 'vitest'
+import { createQueryClient, sessionQueryKey } from '../shared/api'
 import { paths } from '../shared/paths'
 import { json, stubFetch } from '../test/fetch'
 import { App } from './App'
@@ -16,7 +16,7 @@ function start(path: string, session: () => Response) {
   const router = createMemoryRouter(routeTree, { initialEntries: [path] })
   connectSession(router, queryClient)
   render(<App queryClient={queryClient} router={router} />)
-  return router
+  return { router, queryClient }
 }
 
 describe('App', () => {
@@ -41,7 +41,7 @@ describe('App', () => {
   })
 
   it('goes to Sign in without a session', async () => {
-    const router = start(paths.usage, () => json({ error: { code: 'unauthorized', message: 'Sign in to continue' } }, 401))
+    const { router } = start(paths.usage, () => json({ error: { code: 'unauthorized', message: 'Sign in to continue' } }, 401))
 
     await waitFor(() => expect(router.state.location.pathname).toBe(paths.signIn))
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
@@ -49,14 +49,33 @@ describe('App', () => {
 
   it('does not redirect to Sign in from Sign in again and again', async () => {
     let calls = 0
-    start(paths.signIn, () => {
+    const { router, queryClient } = start(paths.signIn, () => {
       calls++
       return json({ error: { code: 'unauthorized', message: 'Sign in to continue' } }, 401)
     })
+    const navigate = vi.spyOn(router, 'navigate')
 
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    // The session handler has run by the time the query holds its error.
+    await waitFor(() => expect(queryClient.getQueryState(sessionQueryKey)?.status).toBe('error'))
+    expect(navigate).not.toHaveBeenCalled()
     expect(calls).toBe(1)
   })
+
+  it('keeps the page when the session cannot be fetched again', async () => {
+    let failing = false
+    const { queryClient } = start(paths.usage, () =>
+      failing ? json({ error: { code: 'internal', message: 'Something broke' } }, 500) : json(me),
+    )
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+
+    failing = true
+    await queryClient.refetchQueries({ queryKey: sessionQueryKey })
+    await waitFor(() => expect(queryClient.getQueryState(sessionQueryKey)?.status).toBe('error'))
+
+    // The same element, so nothing below the layout was mounted again.
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBe(nav)
+    expect(screen.queryByRole('alert')).toBeNull()
+  }, 10_000)
 
   it('offers a retry when the server fails', async () => {
     start(paths.usage, () => json({ error: { code: 'internal', message: 'Something broke' } }, 500))

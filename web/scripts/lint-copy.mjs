@@ -24,6 +24,9 @@ const textNames = new Set([
   'title',
 ])
 
+// Also props such as confirmLabel, dialogTitle and emptyText.
+const isTextName = (name) => textNames.has(name) || /(Label|Title|Text)$/.test(name)
+
 function nameOf(node) {
   return node && (ts.isIdentifier(node) || ts.isStringLiteralLike(node) || ts.isJsxNamespacedName(node))
     ? node.getText().replace(/^['"]|['"]$/g, '')
@@ -34,9 +37,9 @@ function nameOf(node) {
 function isCopy(node) {
   let child = node
   for (let parent = node.parent; parent; child = parent, parent = parent.parent) {
-    if (ts.isJsxAttribute(parent)) return textNames.has(nameOf(parent.name))
+    if (ts.isJsxAttribute(parent)) return isTextName(nameOf(parent.name))
     if (ts.isJsxExpression(parent) && (ts.isJsxElement(parent.parent) || ts.isJsxFragment(parent.parent))) return true
-    if (ts.isPropertyAssignment(parent) && parent.initializer === child) return textNames.has(nameOf(parent.name))
+    if (ts.isPropertyAssignment(parent) && parent.initializer === child) return isTextName(nameOf(parent.name))
     // Only these pass a value on. Anything else, such as a call, ends the search.
     const passesOn =
       ts.isConditionalExpression(parent) ||

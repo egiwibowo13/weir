@@ -63,6 +63,11 @@
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
+
+  /* Teal is too faint on the dark sidebar. */
+  .on-dark :focus-visible {
+    outline-color: var(--color-accent);
+  }
 }
 
 /* Tables as in the designs. Used by the Table component. */

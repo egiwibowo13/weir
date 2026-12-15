@@ -13,8 +13,8 @@ const tones = {
   primary: 'text-primary',
   local: 'text-local',
   danger: 'text-danger',
-  // Large text, so the lighter gray of the empty overview still passes 3:1.
-  empty: 'text-nav-label',
+  // Darker than the design's #8B98AA, which is below 3:1 on white.
+  empty: 'text-muted',
 }
 
 export function StatTile({ label, value, hint, tone = 'ink' }: StatTileProps) {

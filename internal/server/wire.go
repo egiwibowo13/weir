@@ -45,6 +45,8 @@ type Deps struct {
 type App struct {
 	// Audit writes the audit trail until its context ends.
 	Audit func(context.Context)
+	// Usage writes the usage counts until its context ends.
+	Usage func(context.Context)
 	// PrepareAudit creates the audit partitions that are due.
 	PrepareAudit func(context.Context) error
 	// Admin serves the admin API.
@@ -100,13 +102,14 @@ func Wire(d Deps) App {
 		Health:   catalogMod.Monitor(usageMod.Service()),
 		Policies: policyMod.Listen,
 		Audit:    auditMod.Run, PrepareAudit: auditMod.Maintain,
+		Usage: usageMod.Run,
 		Privacy: func(r chi.Router) {
 			r.Use(appsMod.Service().Authenticate, rateLimit(usageMod.Limiter()))
 			privacyMod.StandaloneRoutes(r, tokenSecret)
 		},
 		Gateway: gateway.New(gateway.Deps{
 			Apps: appsMod.Service(), Catalog: catalogMod.Service(),
-			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Audit: auditMod.Service(), Limiter: usageMod.Limiter(), Logger: d.Logger,
+			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Audit: auditMod.Service(), Limiter: usageMod.Limiter(), Usage: usageMod.Recorder(), Logger: d.Logger,
 		}),
 	}
 }

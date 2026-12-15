@@ -59,6 +59,12 @@ func (g *Gateway) limit(ctx context.Context, ex *exchange) error {
 		if estimate > int(*limit) {
 			message = "The request is larger than the token limit per minute"
 		}
+		// Usage counts a refusal against the model that was asked for.
+		if g.deps.Usage != nil {
+			if target, err := g.deps.Catalog.Resolve(ctx, ex.model); err == nil {
+				ex.target = target
+			}
+		}
 		return ex.rateLimited(verdict.RetryAfter, message)
 	}
 	ex.estimated, ex.settle = estimate, verdict.Settle
@@ -85,23 +91,30 @@ func setRetryAfter(w http.ResponseWriter, ex *exchange) {
 	}
 }
 
-// settleTokens replaces the estimate once the request is over. With no count
-// from the provider, the estimate stays and the output seen is added. Only a
-// request that never reached a provider, or that it answered with an error, is
-// given back: a caller that leaves, or a provider that times out, has still
-// used the model.
+// settleTokens replaces the estimate once the request is over.
 func (ex *exchange) settleTokens() {
 	if ex.settle == nil {
 		return
 	}
+	in, out := ex.tokens()
+	ex.settle(ex.req.Context(), in+out)
+}
+
+// tokens is what the request used of the model: the count of the provider, or
+// without one the estimate and the output seen. Only a request that never
+// reached a provider, or that it answered with an error, used none: a caller
+// that leaves, or a provider that times out, has still used the model.
+func (ex *exchange) tokens() (in, out int) {
 	switch {
 	case ex.usage != nil:
-		ex.settle(ex.req.Context(), ex.usage.PromptTokens+ex.usage.CompletionTokens)
+		return ex.usage.PromptTokens, ex.usage.CompletionTokens
 	case !ex.sent || ex.refused:
-		ex.settle(ex.req.Context(), 0)
-	default:
-		ex.settle(ex.req.Context(), ex.estimated+tokensOf(ex.output))
+		return 0, 0
 	}
+	if in = ex.estimated; in == 0 { // there is no token limit
+		in = ex.estimate()
+	}
+	return in, tokensOf(ex.output)
 }
 
 func tokensOf(chars int) int { return (chars + charsPerToken - 1) / charsPerToken }

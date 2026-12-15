@@ -40,6 +40,8 @@ type echo struct {
 	body  string
 	usage string // added to answers, when set
 	fail  int    // status to answer with instead, when set
+	// noStreamOptions refuses stream_options, as some compatible servers do.
+	noStreamOptions bool
 }
 
 func (e *echo) failWith(status int) {
@@ -61,6 +63,9 @@ func (e *echo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	e.mu.Lock()
 	e.body = string(data)
 	fail := e.fail
+	if e.noStreamOptions && strings.Contains(e.body, `"stream_options"`) {
+		fail = http.StatusBadRequest
+	}
 	e.mu.Unlock()
 	if fail != 0 {
 		w.WriteHeader(fail)
@@ -72,7 +77,10 @@ func (e *echo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Stream   bool `json:"stream"`
+		Stream        bool `json:"stream"`
+		StreamOptions struct {
+			IncludeUsage bool `json:"include_usage"`
+		} `json:"stream_options"`
 		Messages []struct {
 			Content any `json:"content"`
 		} `json:"messages"`
@@ -102,6 +110,9 @@ func (e *echo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(map[string]any{"tool_calls": []any{map[string]any{"index": 0, "function": map[string]any{"arguments": arguments[i:min(i+5, len(arguments))]}}}}, "")
 	}
 	send(map[string]any{"content": " <<EMA"}, "")
+	if req.StreamOptions.IncludeUsage && e.usage != "" {
+		_, _ = io.WriteString(w, `data: {"id":"r","object":"chat.completion.chunk","created":1,"model":"v","choices":[]`+e.usage+"}\n\n")
+	}
 	_, _ = io.WriteString(w, "data: [DONE]\n\n")
 }
 
@@ -112,6 +123,7 @@ type privacyEnv struct {
 	logs         *strings.Builder
 	database     *db.DB
 	serve        func(usage.Limiter) string
+	recorder     usage.Recorder // of the instances started next
 	// flush stops the audit writer once all queued events are stored.
 	flush func()
 }
@@ -206,7 +218,7 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: e.logs}, nil))
 	// serve starts one instance of the gateway on the shared database.
 	e.serve = func(limiter usage.Limiter) string {
-		g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: privacyModule.Service(), Policy: policyModule.Service(), Audit: auditModule.Service(), Limiter: limiter, Logger: logger})
+		g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: privacyModule.Service(), Policy: policyModule.Service(), Audit: auditModule.Service(), Limiter: limiter, Usage: e.recorder, Logger: logger})
 		r := chi.NewRouter()
 		r.Use(httpx.RequestID, httpx.Log(logger))
 		r.Route("/v1", g.Routes)

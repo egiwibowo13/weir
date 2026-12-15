@@ -78,7 +78,11 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer, opts Opti
 	if err := app.PrepareAudit(ctx); err != nil {
 		logger.Error("audit maintenance failed", slog.String("error", err.Error()))
 	}
-	// Deferred first, so that it stops last and records what the others do.
+	// Usage stops after the audit trail, which waits for the requests that are
+	// still running, so that they are counted.
+	defer background(context.WithoutCancel(ctx), app.Usage)()
+	// Deferred before the others, so that it stops after them and records what
+	// they do.
 	defer background(context.WithoutCancel(ctx), app.Audit)()
 	if err := app.Settings.Sync(ctx, cfg); err != nil {
 		return err

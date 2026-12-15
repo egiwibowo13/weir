@@ -41,6 +41,16 @@ type Alerts interface {
 	ResolveAlerts(ctx context.Context, kind string, refID uuid.UUID) error
 }
 
+// Applications says which applications use a route by default. The apps module
+// implements it.
+type Applications interface {
+	// DefaultRouteUsers names the applications of each route.
+	DefaultRouteUsers(ctx context.Context) (map[uuid.UUID][]string, error)
+	// ReleaseDefaultRoute takes a route away from deleted applications, so that
+	// it can be removed.
+	ReleaseDefaultRoute(ctx context.Context, routeID uuid.UUID) error
+}
+
 // FileCatalog is the catalog declared in weir.yaml, already validated.
 type FileCatalog struct {
 	Providers map[string]config.Provider

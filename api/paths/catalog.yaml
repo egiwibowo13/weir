@@ -5,7 +5,6 @@
     summary: List providers
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
     parameters:
@@ -34,7 +33,6 @@
     summary: Create a provider
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
       csrf: []
@@ -66,7 +64,6 @@
     summary: Update a provider
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
       csrf: []
@@ -90,7 +87,6 @@
     summary: Delete a provider
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
       csrf: []
@@ -105,7 +101,6 @@
     summary: List models
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
     parameters:
@@ -134,7 +129,6 @@
     summary: Create a model
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
       csrf: []
@@ -166,7 +160,6 @@
     summary: Update a model
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
       csrf: []
@@ -190,7 +183,6 @@
     summary: Delete a model
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
       csrf: []
@@ -205,7 +197,6 @@
     summary: List routes
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
     parameters:
@@ -234,7 +225,6 @@
     summary: Create a route
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
       csrf: []
@@ -266,7 +256,6 @@
     summary: Update a route
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
       csrf: []
@@ -290,7 +279,6 @@
     summary: Delete a route
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
       csrf: []
@@ -312,7 +300,6 @@
     summary: Test the connection
     tags:
     - catalog
-    x-weir-task: T32
     security:
     - session: []
       csrf: []

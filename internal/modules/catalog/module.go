@@ -34,6 +34,9 @@ func New(deps Deps) *Module {
 	if deps.Logger == nil {
 		deps.Logger = slog.New(slog.DiscardHandler)
 	}
+	if deps.Clock == nil {
+		deps.Clock = clock.System{}
+	}
 	return &Module{svc: &service{deps: deps, client: providers.NewHTTPClient(), wait: sleep}}
 }
 
@@ -46,8 +49,16 @@ func (m *Module) Service() Service {
 // ends. It is separate from Deps because alerts belong to a module that is
 // built after this one.
 func (m *Module) Monitor(alerts Alerts) func(context.Context) {
+	m.svc.alerts = alerts
 	return newMonitor(m.svc, alerts).run
 }
 
+// UseApplications connects the apps module, which is built after this one.
+func (m *Module) UseApplications(apps Applications) {
+	m.svc.apps = apps
+}
+
 // Routes registers the admin API routes of the module.
-func (m *Module) Routes(r chi.Router) {}
+func (m *Module) Routes(r chi.Router) {
+	m.svc.routes(r)
+}

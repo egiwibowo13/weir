@@ -64,3 +64,13 @@ returning id;
 update api_keys set last_used_at = sqlc.arg(now)::timestamptz
 where id = sqlc.arg(id)
   and (last_used_at is null or last_used_at < sqlc.arg(now)::timestamptz - interval '1 minute');
+
+-- name: ListDefaultRouteUsers :many
+select default_route_id::uuid as route_id, name from applications
+where deleted_at is null and default_route_id is not null
+order by name;
+
+-- name: ReleaseDeletedDefaultRoute :exec
+-- A deleted application must not keep a route from being removed.
+update applications set default_route_id = null
+where default_route_id = sqlc.arg(route_id)::uuid and deleted_at is not null;

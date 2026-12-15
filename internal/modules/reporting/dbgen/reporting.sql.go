@@ -7,6 +7,10 @@ package dbgen
 
 import (
 	"context"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 )
 
 const hasRequestEvents = `-- name: HasRequestEvents :one
@@ -18,4 +22,265 @@ func (q *Queries) HasRequestEvents(ctx context.Context) (bool, error) {
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const overviewDetections = `-- name: OverviewDetections :many
+select (d.value ->> 'type')::text as type, sum((d.value ->> 'count')::bigint)::bigint as total
+from audit_events e
+cross join lateral jsonb_array_elements(e.detections) as d
+where e.kind = 'request' and e.ts >= $1 and e.ts <= $2
+group by 1
+order by 2 desc, 1
+limit 6
+`
+
+type OverviewDetectionsParams struct {
+	Since time.Time
+	Until time.Time
+}
+
+type OverviewDetectionsRow struct {
+	Type  string
+	Total int64
+}
+
+func (q *Queries) OverviewDetections(ctx context.Context, arg OverviewDetectionsParams) ([]OverviewDetectionsRow, error) {
+	rows, err := q.db.Query(ctx, overviewDetections, arg.Since, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OverviewDetectionsRow
+	for rows.Next() {
+		var i OverviewDetectionsRow
+		if err := rows.Scan(&i.Type, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const overviewOverhead = `-- name: OverviewOverhead :one
+select coalesce(percentile_disc(0.95) within group (order by latency_weir_ms), -1)::int
+from audit_events
+where kind = 'request' and ts >= $1 and ts <= $2
+  and latency_weir_ms is not null and decision is distinct from 'rate_limited'
+`
+
+type OverviewOverheadParams struct {
+	Since time.Time
+	Until time.Time
+}
+
+// p95 of the time Weir itself added, or -1 without any request.
+func (q *Queries) OverviewOverhead(ctx context.Context, arg OverviewOverheadParams) (int32, error) {
+	row := q.db.QueryRow(ctx, overviewOverhead, arg.Since, arg.Until)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const overviewProviders = `-- name: OverviewProviders :many
+select id, slug, health, health_latency_ms
+from providers
+where enabled
+order by slug
+`
+
+type OverviewProvidersRow struct {
+	ID              uuid.UUID
+	Slug            string
+	Health          HealthStatus
+	HealthLatencyMs *int32
+}
+
+func (q *Queries) OverviewProviders(ctx context.Context) ([]OverviewProvidersRow, error) {
+	rows, err := q.db.Query(ctx, overviewProviders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OverviewProvidersRow
+	for rows.Next() {
+		var i OverviewProvidersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Health,
+			&i.HealthLatencyMs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const overviewRecent = `-- name: OverviewRecent :many
+select
+  e.id, e.ts, a.name as application, e.data_class, e.decision,
+  coalesce(case when p.kind = 'ollama' then m.display_name || ' on Ollama' else m.display_name end, '')::text as model
+from audit_events e
+join applications a on a.id = e.application_id
+left join models m on m.id = e.routed_model_id
+left join providers p on p.id = m.provider_id
+where e.kind = 'request' and e.ts <= $1 and e.data_class is not null and e.decision is not null
+order by e.ts desc, e.seq desc
+limit 5
+`
+
+type OverviewRecentRow struct {
+	ID          string
+	Ts          time.Time
+	Application string
+	DataClass   *DataClass
+	Decision    *Decision
+	Model       string
+}
+
+// Requests refused before they were classified have no data class and are not
+// listed.
+func (q *Queries) OverviewRecent(ctx context.Context, until time.Time) ([]OverviewRecentRow, error) {
+	rows, err := q.db.Query(ctx, overviewRecent, until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OverviewRecentRow
+	for rows.Next() {
+		var i OverviewRecentRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ts,
+			&i.Application,
+			&i.DataClass,
+			&i.Decision,
+			&i.Model,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const overviewTotals = `-- name: OverviewTotals :one
+select
+  count(*) filter (where ts >= $1) as requests,
+  count(*) filter (where ts < $1) as previous_requests,
+  count(*) filter (where ts >= $1 and decision in ('masked', 'kept_local', 'blocked')) as protected,
+  count(*) filter (where ts < $1 and decision in ('masked', 'kept_local', 'blocked')) as previous_protected,
+  count(*) filter (where ts >= $1 and decision = 'kept_local') as kept_local,
+  count(*) filter (where ts < $1 and decision = 'kept_local') as previous_kept_local,
+  count(*) filter (where ts >= $1 and decision = 'blocked') as blocked,
+  count(*) filter (where ts < $1 and decision = 'blocked') as previous_blocked,
+  coalesce(sum(cost_usd) filter (where ts >= $1), 0)::numeric as cost_usd,
+  count(cost_usd) filter (where ts >= $1) as priced
+from audit_events
+where kind = 'request' and ts >= $2 and ts <= $3
+`
+
+type OverviewTotalsParams struct {
+	Since         time.Time
+	PreviousSince time.Time
+	Until         time.Time
+}
+
+type OverviewTotalsRow struct {
+	Requests          int64
+	PreviousRequests  int64
+	Protected         int64
+	PreviousProtected int64
+	KeptLocal         int64
+	PreviousKeptLocal int64
+	Blocked           int64
+	PreviousBlocked   int64
+	CostUsd           decimal.Decimal
+	Priced            int64
+}
+
+// Counts of the chosen range (from since) and of the range before it. Protected
+// is masked, kept local or blocked.
+func (q *Queries) OverviewTotals(ctx context.Context, arg OverviewTotalsParams) (OverviewTotalsRow, error) {
+	row := q.db.QueryRow(ctx, overviewTotals, arg.Since, arg.PreviousSince, arg.Until)
+	var i OverviewTotalsRow
+	err := row.Scan(
+		&i.Requests,
+		&i.PreviousRequests,
+		&i.Protected,
+		&i.PreviousProtected,
+		&i.KeptLocal,
+		&i.PreviousKeptLocal,
+		&i.Blocked,
+		&i.PreviousBlocked,
+		&i.CostUsd,
+		&i.Priced,
+	)
+	return i, err
+}
+
+const overviewTraffic = `-- name: OverviewTraffic :many
+select
+  floor(extract(epoch from (ts - $1::timestamptz)) / $2::int)::int as bucket,
+  count(*) filter (where decision is null or decision not in ('masked', 'kept_local', 'blocked')) as allowed,
+  count(*) filter (where decision = 'masked') as masked,
+  count(*) filter (where decision = 'kept_local') as kept_local,
+  count(*) filter (where decision = 'blocked') as blocked
+from audit_events
+where kind = 'request' and ts >= $1::timestamptz and ts <= $3::timestamptz
+  and decision is distinct from 'rate_limited'
+group by 1
+order by 1
+`
+
+type OverviewTrafficParams struct {
+	Since         time.Time
+	BucketSeconds int32
+	Until         time.Time
+}
+
+type OverviewTrafficRow struct {
+	Bucket    int32
+	Allowed   int64
+	Masked    int64
+	KeptLocal int64
+	Blocked   int64
+}
+
+// Buckets are counted from since. Rate limited requests are left out, so the
+// buckets add up to what the protected share is measured against.
+func (q *Queries) OverviewTraffic(ctx context.Context, arg OverviewTrafficParams) ([]OverviewTrafficRow, error) {
+	rows, err := q.db.Query(ctx, overviewTraffic, arg.Since, arg.BucketSeconds, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OverviewTrafficRow
+	for rows.Next() {
+		var i OverviewTrafficRow
+		if err := rows.Scan(
+			&i.Bucket,
+			&i.Allowed,
+			&i.Masked,
+			&i.KeptLocal,
+			&i.Blocked,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

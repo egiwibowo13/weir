@@ -47,6 +47,17 @@ describe('App', () => {
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
   })
 
+  it('does not redirect to Sign in from Sign in again and again', async () => {
+    let calls = 0
+    start(paths.signIn, () => {
+      calls++
+      return json({ error: { code: 'unauthorized', message: 'Sign in to continue' } }, 401)
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(calls).toBe(1)
+  })
+
   it('offers a retry when the server fails', async () => {
     start(paths.usage, () => json({ error: { code: 'internal', message: 'Something broke' } }, 500))
 

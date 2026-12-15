@@ -8,8 +8,10 @@ import { appRouteId } from './router'
 export function connectSession(router: ReturnType<typeof createBrowserRouter>, queryClient: QueryClient) {
   setSessionHandlers({
     onUnauthorized() {
-      // Public pages stay where they are.
-      if (!router.state.matches.some((match) => match.route.id === appRouteId)) return
+      // Public pages stay where they are. Sign in is checked by path too, so it
+      // cannot redirect to itself while no feature serves it.
+      const signedInPage = router.state.matches.some((match) => match.route.id === appRouteId)
+      if (!signedInPage || router.state.location.pathname === paths.signIn) return
       // Cached data belongs to the old session. Clear it after the signed in
       // pages are gone, so they do not fetch again.
       void router.navigate(paths.signIn).then(() => queryClient.clear())

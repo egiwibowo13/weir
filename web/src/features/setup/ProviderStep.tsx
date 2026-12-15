@@ -33,10 +33,8 @@ interface ProviderStepProps {
 export function ProviderStep({ connected, onConnected, onNext }: ProviderStepProps) {
   const [kind, setKind] = useState<ProviderKind>(connected?.kind ?? 'anthropic')
   const [value, setValue] = useState('')
-  const connect = useConnectProvider((provider) => {
-    onConnected(provider)
-    onNext()
-  })
+  const [modelName, setModelName] = useState('')
+  const connect = useConnectProvider(onConnected)
   const current = providers.find((item) => item.kind === kind) ?? providers[0]!
   const local = kind === 'ollama'
   const id = connected?.kind === kind ? connected.id : undefined
@@ -51,9 +49,17 @@ export function ProviderStep({ connected, onConnected, onNext }: ProviderStepPro
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    // Nothing new to save.
-    if (id && !value) return onNext()
-    connect.mutate({ id, kind, ...(local ? { baseUrl: value.trim() } : { apiKey: value.trim() }) })
+    const credential = value.trim()
+    connect.mutate(
+      {
+        id,
+        existing: connected?.kind === kind ? connected : undefined,
+        kind,
+        modelName: modelName.trim(),
+        ...(credential && (local ? { baseUrl: credential } : { apiKey: credential })),
+      },
+      { onSuccess: onNext },
+    )
   }
 
   return (
@@ -104,6 +110,25 @@ export function ProviderStep({ connected, onConnected, onNext }: ProviderStepPro
             value={value}
             onChange={(event) => setValue(event.target.value)}
             required={!id}
+          />
+        )}
+      </FieldShell>
+      <FieldShell
+        label="Model name"
+        hint="The model your apps will use, as the provider names it."
+        error={fields.provider_model ?? fields.slug}
+        size="lg"
+      >
+        {(control) => (
+          <input
+            {...control}
+            className={cn(control.className, 'font-mono! text-[13px]!')}
+            type="text"
+            autoComplete="off"
+            placeholder="Type the model name"
+            value={modelName}
+            onChange={(event) => setModelName(event.target.value)}
+            required
           />
         )}
       </FieldShell>

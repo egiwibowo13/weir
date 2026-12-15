@@ -5,7 +5,6 @@
     summary: Overview dashboard
     tags:
     - reporting
-    x-weir-task: T30
     security:
     - session: []
     parameters:

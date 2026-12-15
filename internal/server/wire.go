@@ -80,7 +80,7 @@ func Wire(d Deps) App {
 	privacyMod.UsePacks(settingsMod.Service())
 	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service(), Projects: settingsMod.Service(), Logger: d.Logger})
 	usageMod := usage.New(usage.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Apps: appsMod.Service(), Logger: d.Logger})
-	reportingMod := reporting.New(reporting.Deps{DB: d.DB, Clock: d.Clock})
+	reportingMod := reporting.New(reporting.Deps{DB: d.DB, Clock: d.Clock, Classifier: privacyMod.Service(), Logger: d.Logger})
 
 	r := chi.NewRouter()
 	r.Route("/admin/v1", func(r chi.Router) {

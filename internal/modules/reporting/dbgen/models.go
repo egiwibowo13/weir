@@ -3,3 +3,144 @@
 //   sqlc v1.31.1
 
 package dbgen
+
+import (
+	"database/sql/driver"
+	"fmt"
+)
+
+type DataClass string
+
+const (
+	DataClassPublic       DataClass = "public"
+	DataClassInternal     DataClass = "internal"
+	DataClassConfidential DataClass = "confidential"
+	DataClassRestricted   DataClass = "restricted"
+)
+
+func (e *DataClass) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = DataClass(s)
+	case string:
+		*e = DataClass(s)
+	default:
+		return fmt.Errorf("unsupported scan type for DataClass: %T", src)
+	}
+	return nil
+}
+
+type NullDataClass struct {
+	DataClass DataClass
+	Valid     bool // Valid is true if DataClass is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullDataClass) Scan(value interface{}) error {
+	if value == nil {
+		ns.DataClass, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.DataClass.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullDataClass) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.DataClass), nil
+}
+
+type Decision string
+
+const (
+	DecisionAllowed       Decision = "allowed"
+	DecisionMasked        Decision = "masked"
+	DecisionKeptLocal     Decision = "kept_local"
+	DecisionBlocked       Decision = "blocked"
+	DecisionLoggedOnly    Decision = "logged_only"
+	DecisionRateLimited   Decision = "rate_limited"
+	DecisionBudgetBlocked Decision = "budget_blocked"
+	DecisionError         Decision = "error"
+)
+
+func (e *Decision) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = Decision(s)
+	case string:
+		*e = Decision(s)
+	default:
+		return fmt.Errorf("unsupported scan type for Decision: %T", src)
+	}
+	return nil
+}
+
+type NullDecision struct {
+	Decision Decision
+	Valid    bool // Valid is true if Decision is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullDecision) Scan(value interface{}) error {
+	if value == nil {
+		ns.Decision, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.Decision.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullDecision) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.Decision), nil
+}
+
+type HealthStatus string
+
+const (
+	HealthStatusUnknown HealthStatus = "unknown"
+	HealthStatusHealthy HealthStatus = "healthy"
+	HealthStatusSlow    HealthStatus = "slow"
+	HealthStatusDown    HealthStatus = "down"
+)
+
+func (e *HealthStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = HealthStatus(s)
+	case string:
+		*e = HealthStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for HealthStatus: %T", src)
+	}
+	return nil
+}
+
+type NullHealthStatus struct {
+	HealthStatus HealthStatus
+	Valid        bool // Valid is true if HealthStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullHealthStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.HealthStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.HealthStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullHealthStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.HealthStatus), nil
+}

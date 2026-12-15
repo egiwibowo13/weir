@@ -225,3 +225,41 @@ func TestUnknownRange(t *testing.T) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestTraffic(t *testing.T) {
+	database := migrated(t)
+	svc := New(Deps{DB: database, Clock: &fixedClock{now}, Classifier: classifier{}}).Service()
+	ctx := context.Background()
+	f := seedCatalog(t, database)
+
+	clock := &fixedClock{}
+	trail := audit.New(audit.Deps{DB: database, Clock: clock})
+	ms := func(n int) *time.Duration { d := time.Duration(n) * time.Millisecond; return &d }
+	write := func(ago time.Duration, ev audit.Event) {
+		clock.at = now.Add(-ago)
+		ev.Kind, ev.ApplicationID = audit.KindRequest, &f.app
+		trail.Writer().Write(ev)
+	}
+	write(48*time.Hour, audit.Event{Decision: "allowed", RouteName: "default", ModelID: &f.cloudModel, LatencyModel: ms(9000)})
+	write(3*time.Hour, audit.Event{Decision: "allowed", RouteName: "default", ModelID: &f.cloudModel, LatencyModel: ms(100)})
+	write(2*time.Hour, audit.Event{Decision: "masked", RouteName: "default", ModelID: &f.cloudModel, LatencyModel: ms(300)})
+	write(time.Hour, audit.Event{Decision: "rate_limited", RouteName: "default", ModelID: &f.cloudModel, LatencyModel: ms(5000)})
+	write(time.Hour, audit.Event{Decision: "kept_local", RouteName: "local", ModelID: &f.localModel})
+	write(time.Hour, audit.Event{Decision: "blocked"})
+	trail.Flush(ctx)
+
+	routes, err := svc.RouteRequests(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(routes, map[string]int64{"default": 2, "local": 1}) {
+		t.Errorf("routes: %v", routes)
+	}
+	latency, err := svc.ModelLatencyP95(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(latency, map[uuid.UUID]int32{f.cloudModel: 300}) {
+		t.Errorf("latency: %v", latency)
+	}
+}

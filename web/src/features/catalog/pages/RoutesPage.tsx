@@ -50,7 +50,7 @@ export function RoutesPage() {
             <Table label="Routes" minWidth={820}>
               <thead>
                 <tr>
-                  {['Route name', 'Primary model', 'Fallback', 'Used by'].map((heading) => (
+                  {['Route name', 'Primary model', 'Fallback', 'Used by', 'Requests (24h)'].map((heading) => (
                     <th key={heading} scope="col">
                       {heading}
                     </th>
@@ -81,6 +81,7 @@ export function RoutesPage() {
                       )}
                     </td>
                     <td>{route.used_by.join(', ') || <span className="text-muted">None</span>}</td>
+                    <td className="font-mono">{route.requests_24h.toLocaleString('en-US')}</td>
                   </tr>
                 ))}
               </tbody>

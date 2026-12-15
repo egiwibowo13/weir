@@ -23,6 +23,7 @@ type service struct {
 	wait     func(context.Context, time.Duration) error
 	apps     Applications // nil: no application uses a route
 	alerts   Alerts       // nil: no alerts to close
+	traffic  Traffic      // nil: no figures
 }
 
 // SyncFile applies the file in one transaction. Entities that left the file are

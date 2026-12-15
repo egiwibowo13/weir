@@ -175,6 +175,12 @@ describe('providers and models', () => {
 })
 
 describe('routes', () => {
+  it('shows the requests of the last day', async () => {
+    start(paths.routes, { routes: [{ ...route, requests_24h: 24118 }] })
+    expect(await screen.findByRole('columnheader', { name: 'Requests (24h)' })).toBeTruthy()
+    expect(screen.getByText('24,118')).toBeTruthy()
+  })
+
   it('saves a new timeout', async () => {
     const { user, writes } = start(paths.routes, { write: () => json({ ...route, timeout_ms: 45000 }) })
     const input = await screen.findByLabelText('Timeout')

@@ -58,6 +58,11 @@ func (m *Module) UseApplications(apps Applications) {
 	m.svc.apps = apps
 }
 
+// UseTraffic connects the reporting module, which is built after this one.
+func (m *Module) UseTraffic(traffic Traffic) {
+	m.svc.traffic = traffic
+}
+
 // Routes registers the admin API routes of the module.
 func (m *Module) Routes(r chi.Router) {
 	m.svc.routes(r)

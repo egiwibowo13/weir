@@ -35,6 +35,7 @@ type Module struct {
 	logger *slog.Logger
 	writer *writer
 	svc    service
+	names  Directory // may be nil, events then carry no names
 }
 
 // New builds the module. Events are queued until Run writes them.
@@ -62,8 +63,17 @@ func (m *Module) Writer() Writer {
 	return m.writer
 }
 
+// UseDirectory sets who names the applications, models and admins that events
+// refer to. It is set after New, as those modules need audit to be built first.
+func (m *Module) UseDirectory(d Directory) {
+	m.names = d
+}
+
 // Routes registers the admin API routes of the module.
 func (m *Module) Routes(r chi.Router) {
+	r.Get("/events", m.listEvents)
+	r.Get("/events/export.csv", m.exportEvents)
+	r.Get("/events/{id}", m.getEvent)
 	r.Post("/events/verify", m.verifyEvents)
 }
 

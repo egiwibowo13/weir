@@ -22,6 +22,9 @@ type Service interface {
 	// Routes lists the servable routes by name, with the model each starts
 	// with.
 	Routes(ctx context.Context) ([]RouteModel, error)
+	// Names returns the display names of models and the slugs of providers,
+	// disabled ones included. Unknown and deleted IDs are left out.
+	Names(ctx context.Context, models, providers []uuid.UUID) (modelNames, providerNames map[uuid.UUID]string, err error)
 }
 
 // RouteModel says what the primary model of a route may receive, and how its

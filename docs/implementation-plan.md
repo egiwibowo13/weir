@@ -1025,6 +1025,7 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 - Overview kosong tampil jika belum ada event request.
 
 **T31 · Applications dan API keys** (P0, T08, T28) · desain `Applications.dc.html`, `NewApplication.dc.html`, `EditApplication.dc.html`, `CreateKey.dc.html`, `RevokeKey.dc.html`
+- Catatan implementasi: angka "Protected" = (masked + kept_local + blocked) / (requests dikurangi rate_limited), 24 jam terakhir. T30 dan T36 memakai definisi yang sama.
 
 **T32 · Providers, Models, Routes** (P0, T14, T28) · desain `Providers.dc.html`, `ConnectProvider.dc.html`, `Routes.dc.html`, `NewRoute.dc.html`
 - Entitas `managed_by_file` tampil dengan label "Set in weir.yaml" dan form read only.
@@ -1096,7 +1097,7 @@ M0  [x] T01 [x] T02 [x] T03 [x] T04 [x] T04b [x] T05 [x] T06 [x] T07 [x] T08 [x]
 M1  [x] T10 [x] T11 [x] T12 [x] T13 [x] T14
 M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [x] T22 [x] T22b [ ] T22c
 M3  [x] T23 [x] T23b [x] T24 [x] T25 [x] T26 [x] T27
-M4  [x] T28 [x] T29 [ ] T30 [ ] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
+M4  [x] T28 [x] T29 [ ] T30 [x] T31 [ ] T32 [ ] T33 [ ] T34 [ ] T35 [ ] T36
 M5  [ ] T37 [ ] T38 [ ] T39 [ ] T40 [ ] T41 [ ] T42 [ ] T43 [ ] T44 [ ] T45
 M6  [ ] T46 [ ] T47 [ ] T48 [ ] T49
 ```

@@ -21,6 +21,8 @@ type service struct {
 	client   *http.Client // shared by all adapters
 	adapters sync.Map     // adapterKey to providers.Provider
 	wait     func(context.Context, time.Duration) error
+	apps     Applications // nil: no application uses a route
+	alerts   Alerts       // nil: no alerts to close
 }
 
 // SyncFile applies the file in one transaction. Entities that left the file are

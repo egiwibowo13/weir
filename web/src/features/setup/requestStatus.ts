@@ -9,12 +9,17 @@ const typeNames: Record<string, [string, string]> = {
   IP_ADDRESS: ['IP address', 'IP addresses'],
 }
 
+/** All other types are counted together. */
+const otherNames: [string, string] = ['sensitive value', 'sensitive values']
+
 function found(detections: Schemas['Detection'][]) {
   if (detections.length === 0) return 'Weir found no sensitive data.'
-  const parts = detections.map(({ type, count }) => {
-    const [one, many] = typeNames[type] ?? ['sensitive value', 'sensitive values']
-    return `${count} ${count === 1 ? one : many}`
-  })
+  const counts = new Map<[string, string], number>()
+  for (const { type, count } of detections) {
+    const names = typeNames[type] ?? otherNames
+    counts.set(names, (counts.get(names) ?? 0) + count)
+  }
+  const parts = Array.from(counts, ([[one, many], count]) => `${count} ${count === 1 ? one : many}`)
   return `Weir found ${new Intl.ListFormat('en').format(parts)}.`
 }
 

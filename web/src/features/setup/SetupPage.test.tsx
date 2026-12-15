@@ -91,6 +91,43 @@ describe('SetupPage', () => {
     ).toBeTruthy()
   }, 15_000)
 
+  it('keeps one message while the check for the first request keeps failing', async () => {
+    let checks = 0
+    start({
+      'GET /admin/v1/events': () => {
+        checks++
+        return failure('Not found', 404)
+      },
+    })
+    const message = 'Weir cannot check for your request right now. It keeps trying.'
+
+    await createAccount()
+    await connectProvider()
+    await createApplication()
+    await screen.findByText(message)
+
+    const texts = new Set<string>()
+    const status = screen.getByText(message).closest('[role="status"]')!
+    const observer = new MutationObserver(() => texts.add(status.textContent))
+    observer.observe(status, { subtree: true, childList: true, characterData: true })
+    await waitFor(() => expect(checks).toBeGreaterThan(1), { timeout: 5000 })
+    observer.disconnect()
+
+    expect([...texts]).toEqual([])
+    expect(screen.getByText(message)).toBeTruthy()
+  }, 15_000)
+
+  it('moves focus to the heading of each new step', async () => {
+    start()
+
+    await screen.findByLabelText('Setup token')
+    expect(document.activeElement).toBe(document.body)
+    await createAccount()
+
+    const heading = await screen.findByRole('heading', { name: 'Connect your first model provider' })
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+  })
+
   it('shows a wrong setup token and stays on the account step', async () => {
     start({ 'POST /admin/v1/setup': () => failure('Wrong setup token', 403) })
 

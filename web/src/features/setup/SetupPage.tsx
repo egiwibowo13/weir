@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router'
 import { useSetupStatus, type Schemas } from '../../shared/api'
 import { ErrorState, Loading } from '../../shared/components'
@@ -30,6 +30,15 @@ function Wizard() {
   const [step, setStep] = useState(1)
   const [provider, setProvider] = useState<Schemas['Provider'] | null>(null)
   const [application, setApplication] = useState<CreatedApplication | null>(null)
+  const content = useRef<HTMLElement>(null)
+  const shownStep = useRef(step)
+
+  // The button that was used is gone, so focus would fall back to the page.
+  useEffect(() => {
+    if (shownStep.current === step) return
+    shownStep.current = step
+    content.current?.querySelector('h1')?.focus()
+  }, [step])
 
   return (
     <div className="box-border flex min-h-screen flex-col items-center gap-7 px-4 pt-10 pb-16 sm:px-6">
@@ -57,7 +66,7 @@ function Wizard() {
         ))}
       </ol>
 
-      <main className="box-border w-full max-w-[760px] rounded-2xl border border-line bg-surface p-5 sm:p-8">
+      <main ref={content} className="box-border w-full max-w-[760px] rounded-2xl border border-line bg-surface p-5 sm:p-8">
         {step === 1 && <AccountStep onDone={() => setStep(2)} />}
         {step === 2 && <ProviderStep connected={provider} onConnected={setProvider} onNext={() => setStep(3)} />}
         {step === 3 && (

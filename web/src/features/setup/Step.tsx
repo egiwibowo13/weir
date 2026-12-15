@@ -4,7 +4,10 @@ import { errorMessage } from '../../shared/api'
 export function StepHeading({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h1 className="m-0 text-2xl font-semibold">{title}</h1>
+      {/* Takes focus when the step changes. */}
+      <h1 tabIndex={-1} className="m-0 text-2xl font-semibold outline-none">
+        {title}
+      </h1>
       <p className="m-0 text-sm text-muted">{children}</p>
     </div>
   )

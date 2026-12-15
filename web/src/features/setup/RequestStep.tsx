@@ -28,6 +28,8 @@ export function RequestStep({ application, onBack }: { application: CreatedAppli
   const model = useSampleModel()
   const request = useFirstRequest(application.id)
   const event = request.data
+  // A refetch clears isError until it fails again. The times stay put.
+  const failing = request.errorUpdatedAt > request.dataUpdatedAt
 
   return (
     <div className="flex flex-col gap-[18px]">
@@ -42,8 +44,12 @@ export function RequestStep({ application, onBack }: { application: CreatedAppli
       <p className="m-0 text-xs text-muted">This key is shown only once. Copy it before you leave this page.</p>
       {model.data === null && (
         <p className="m-0 text-[13px] text-warning">
-          No model is set up yet. Add one in <Link to={paths.providers}>Providers and Models</Link> before you send the
-          request.
+          No model is set up yet. Add one in{' '}
+          {/* A new tab, so that this page and its key stay. */}
+          <Link to={paths.providers} target="_blank" rel="noopener">
+            Providers and Models
+          </Link>{' '}
+          before you send the request.
         </p>
       )}
       <div
@@ -57,7 +63,7 @@ export function RequestStep({ application, onBack }: { application: CreatedAppli
         <span>
           {event
             ? receivedText(event, application.mode)
-            : request.isError
+            : failing
               ? 'Weir cannot check for your request right now. It keeps trying.'
               : 'Waiting for your first request…'}
         </span>

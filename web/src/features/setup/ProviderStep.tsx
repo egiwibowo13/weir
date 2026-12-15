@@ -94,7 +94,12 @@ export function ProviderStep({ connected, onConnected, onNext }: ProviderStepPro
             {...control}
             className={cn(control.className, 'font-mono! text-[13px]!')}
             type={local ? 'url' : 'password'}
-            autoComplete={local ? 'off' : 'new-password'}
+            autoComplete="off"
+            // An API key is not a login. These keep password managers away.
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
             placeholder={current.placeholder}
             value={value}
             onChange={(event) => setValue(event.target.value)}

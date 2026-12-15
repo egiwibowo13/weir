@@ -1,0 +1,127 @@
+import { useState, type FormEvent } from 'react'
+import { ApiError, type Schemas } from '../../shared/api'
+import { Button, FieldShell } from '../../shared/components'
+import { cn } from '../../shared/cn'
+import { useConnectProvider, type ProviderKind } from './api'
+import { StepError, StepFooter, StepHeading } from './Step'
+
+const providers: { kind: ProviderKind; name: string; note: string; field: string; placeholder: string }[] = [
+  {
+    kind: 'anthropic',
+    name: 'Anthropic',
+    note: 'Claude models in the cloud',
+    field: 'Anthropic API key',
+    placeholder: 'Paste your key',
+  },
+  { kind: 'openai', name: 'OpenAI', note: 'GPT models in the cloud', field: 'OpenAI API key', placeholder: 'Paste your key' },
+  {
+    kind: 'ollama',
+    name: 'Ollama',
+    note: 'Models on your own server',
+    field: 'Ollama address',
+    placeholder: 'http://localhost:11434',
+  },
+]
+
+interface ProviderStepProps {
+  /** The provider this wizard already connected. */
+  connected: Schemas['Provider'] | null
+  onConnected: (provider: Schemas['Provider']) => void
+  onNext: () => void
+}
+
+export function ProviderStep({ connected, onConnected, onNext }: ProviderStepProps) {
+  const [kind, setKind] = useState<ProviderKind>(connected?.kind ?? 'anthropic')
+  const [value, setValue] = useState('')
+  const connect = useConnectProvider((provider) => {
+    onConnected(provider)
+    onNext()
+  })
+  const current = providers.find((item) => item.kind === kind) ?? providers[0]!
+  const local = kind === 'ollama'
+  const id = connected?.kind === kind ? connected.id : undefined
+  const fields = connect.error instanceof ApiError ? connect.error.fields : {}
+
+  function pick(next: ProviderKind) {
+    setKind(next)
+    // A key never moves over to another provider.
+    setValue('')
+    connect.reset()
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    // Nothing new to save.
+    if (id && !value) return onNext()
+    connect.mutate({ id, kind, ...(local ? { baseUrl: value.trim() } : { apiKey: value.trim() }) })
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <StepHeading title="Connect your first model provider">
+        Your apps will reach models through Weir. You can add more providers later.
+      </StepHeading>
+      <fieldset className="m-0 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3 border-0 p-0">
+        <legend className="sr-only">Provider</legend>
+        {providers.map((item) => (
+          <label
+            key={item.kind}
+            className={cn(
+              'flex cursor-pointer flex-col gap-1.5 rounded-xl border-2 p-4 has-focus-visible:outline-2 has-focus-visible:outline-primary',
+              kind === item.kind ? 'border-primary bg-primary-tint' : 'border-line bg-surface',
+            )}
+          >
+            <input
+              type="radio"
+              name="provider"
+              className="sr-only"
+              checked={kind === item.kind}
+              onChange={() => pick(item.kind)}
+            />
+            <span className="text-[15px] font-semibold">{item.name}</span>
+            <span className="text-xs leading-normal text-muted">{item.note}</span>
+          </label>
+        ))}
+      </fieldset>
+      <FieldShell
+        label={current.field}
+        hint={local ? undefined : 'Stored encrypted on this server. Never shown in logs.'}
+        error={local ? fields.base_url : fields.api_key}
+        size="lg"
+      >
+        {(control) => (
+          <input
+            {...control}
+            className={cn(control.className, 'font-mono! text-[13px]!')}
+            type={local ? 'url' : 'password'}
+            autoComplete="off"
+            // An API key is not a login. These keep password managers away.
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
+            placeholder={current.placeholder}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            required={!id}
+          />
+        )}
+      </FieldShell>
+      <StepError error={connect.error} />
+      <StepFooter
+        start={
+          // A provider may already be set in weir.yaml, so a failure does not stop setup.
+          connect.isError && (
+            <Button size="lg" onClick={onNext}>
+              Skip for now
+            </Button>
+          )
+        }
+      >
+        <Button type="submit" variant="primary" size="lg" disabled={connect.isPending}>
+          Connect and continue
+        </Button>
+      </StepFooter>
+    </form>
+  )
+}

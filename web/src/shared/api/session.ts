@@ -12,6 +12,16 @@ export function useSession() {
   })
 }
 
+export const setupStatusQueryKey = ['setup-status'] as const
+
+/** Whether the first admin is still missing. */
+export function useSetupStatus() {
+  return useQuery({
+    queryKey: setupStatusQueryKey,
+    queryFn: () => unwrap(api.GET('/admin/v1/setup/status')),
+  })
+}
+
 export type GatewayHealth = 'checking' | 'healthy' | 'unreachable'
 
 /** Whether the server and its database answer. */

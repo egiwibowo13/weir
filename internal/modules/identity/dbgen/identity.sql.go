@@ -12,6 +12,49 @@ import (
 	"github.com/google/uuid"
 )
 
+const acceptInvite = `-- name: AcceptInvite :exec
+update admin_invites set accepted_at = $2 where id = $1
+`
+
+type AcceptInviteParams struct {
+	ID  uuid.UUID
+	Now *time.Time
+}
+
+func (q *Queries) AcceptInvite(ctx context.Context, arg AcceptInviteParams) error {
+	_, err := q.db.Exec(ctx, acceptInvite, arg.ID, arg.Now)
+	return err
+}
+
+const cancelInvite = `-- name: CancelInvite :execrows
+update admin_invites set cancelled_at = $2
+where id = $1 and accepted_at is null and cancelled_at is null
+`
+
+type CancelInviteParams struct {
+	ID  uuid.UUID
+	Now *time.Time
+}
+
+func (q *Queries) CancelInvite(ctx context.Context, arg CancelInviteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelInvite, arg.ID, arg.Now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countActiveAdmins = `-- name: CountActiveAdmins :one
+select count(*) from admins where disabled_at is null
+`
+
+func (q *Queries) CountActiveAdmins(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveAdmins)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countAdmins = `-- name: CountAdmins :one
 select count(*) from admins
 `
@@ -125,6 +168,23 @@ func (q *Queries) DeleteSessionsByAdmin(ctx context.Context, adminID uuid.UUID) 
 	return err
 }
 
+const disableAdmin = `-- name: DisableAdmin :execrows
+update admins set disabled_at = $2 where id = $1 and disabled_at is null
+`
+
+type DisableAdminParams struct {
+	ID  uuid.UUID
+	Now *time.Time
+}
+
+func (q *Queries) DisableAdmin(ctx context.Context, arg DisableAdminParams) (int64, error) {
+	result, err := q.db.Exec(ctx, disableAdmin, arg.ID, arg.Now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getAdmin = `-- name: GetAdmin :one
 select id, email, name, password_hash, is_owner, last_login_at, disabled_at, created_at from admins where id = $1
 `
@@ -160,6 +220,26 @@ func (q *Queries) GetAdminByEmail(ctx context.Context, email string) (Admin, err
 		&i.IsOwner,
 		&i.LastLoginAt,
 		&i.DisabledAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getInviteByTokenHash = `-- name: GetInviteByTokenHash :one
+select id, email, token_hash, invited_by, expires_at, accepted_at, cancelled_at, created_at from admin_invites where token_hash = $1 for update
+`
+
+func (q *Queries) GetInviteByTokenHash(ctx context.Context, tokenHash []byte) (AdminInvite, error) {
+	row := q.db.QueryRow(ctx, getInviteByTokenHash, tokenHash)
+	var i AdminInvite
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.TokenHash,
+		&i.InvitedBy,
+		&i.ExpiresAt,
+		&i.AcceptedAt,
+		&i.CancelledAt,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -203,6 +283,39 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, arg GetSessionByTok
 		&i.IsOwner,
 	)
 	return i, err
+}
+
+const listActiveAdmins = `-- name: ListActiveAdmins :many
+select id, email, name, password_hash, is_owner, last_login_at, disabled_at, created_at from admins where disabled_at is null order by created_at, id
+`
+
+func (q *Queries) ListActiveAdmins(ctx context.Context) ([]Admin, error) {
+	rows, err := q.db.Query(ctx, listActiveAdmins)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Admin
+	for rows.Next() {
+		var i Admin
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.PasswordHash,
+			&i.IsOwner,
+			&i.LastLoginAt,
+			&i.DisabledAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAdmins = `-- name: ListAdmins :many

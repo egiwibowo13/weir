@@ -1,0 +1,11 @@
+.git
+.claude
+bin
+graphify-out
+web/node_modules
+web/dist
+ner/.venv
+**/__pycache__
+.env
+.env.*
+weir.yaml

@@ -1,0 +1,76 @@
+# Run from this folder:
+#   cp .env.example .env            (set WEIR_MASTER_KEY and POSTGRES_PASSWORD)
+#   cp weir.example.yaml weir.yaml
+#   mkdir -p policies && cp ../../policies/examples/default.yaml policies/
+#   docker compose up -d --build
+# Add local models with: docker compose --profile ollama up -d
+name: weir
+
+services:
+  weir:
+    build:
+      context: ../..
+      dockerfile: deploy/compose/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ner:
+        condition: service_started
+    environment:
+      WEIR_CONFIG: /etc/weir/weir.yaml
+      WEIR_DATABASE_URL: postgres://weir:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/weir?sslmode=disable
+      WEIR_REDIS_URL: redis://redis:6379/0
+      WEIR_MASTER_KEY: ${WEIR_MASTER_KEY:?set WEIR_MASTER_KEY in .env}
+      WEIR_LOG_LEVEL: ${WEIR_LOG_LEVEL:-info}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - ./weir.yaml:/etc/weir/weir.yaml:ro
+      - ./policies:/etc/weir/policies:ro
+    ports:
+      - "8080:8080"
+      - "127.0.0.1:8081:8081"
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: weir
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: weir
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U weir -d weir"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ner:
+    build:
+      context: ../../ner
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama-data:/root/.ollama
+
+volumes:
+  postgres-data:
+  ollama-data:

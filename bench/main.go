@@ -97,7 +97,7 @@ found, and %s without the NER service.
 	precision := float64(person.confirmed) / float64(max(person.reported, 1))
 	alarms := float64(r.alarmed) / float64(max(r.negatives, 1))
 	if precision < 0.8 || alarms > 0.03 {
-		b.WriteString("\n**Targets of plan T22b not met on this set:** precision of names at least 80%, and at most 3% of the\nsentences with nothing to find with a detection. Detectors prefer a false find over a missed value.\n")
+		b.WriteString("\n**Targets of plan T22c not met on this set:** precision of names at least 80%, and at most 3% of the\nsentences with nothing to find with a detection. Detectors prefer a false find over a missed value.\n")
 	}
 	return b.String()
 }

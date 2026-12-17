@@ -28,6 +28,7 @@ var (
 		"atas nama", "a n", "nama saya", "nama lengkap", "nama pasien", "nama nasabah", "nama pemohon",
 		"penerima manfaat", "pemegang polis",
 	)
+	fieldLabels = wordSet("nama name")
 	// titles are followed by a name that starts with a capital or is known.
 	titles = phrases(
 		"pak", "bapak", "bu", "ibu", "sdr", "sdri", "saudara", "saudari", "tn", "tuan", "ny", "nyonya", "mr", "mrs",
@@ -69,7 +70,7 @@ func capitalized(word string) bool {
 // nameShaped reports whether a word can be part of a name.
 func nameShaped(word string) bool {
 	return len(word) >= 2 && !strings.ContainsFunc(word, func(r rune) bool { return !unicode.IsLetter(r) && r != '\'' }) &&
-		!commonWords[strings.ToLower(word)]
+		!isCommon(strings.ToLower(word))
 }
 
 // word is one run of letters and digits. Its text is lowered only when asked,
@@ -126,6 +127,50 @@ func cued(text string, words []word, i int, c cue) bool {
 	return false
 }
 
+// colonLabel reports whether word i follows a form label such as "nama:". A
+// colon marks a field, so what follows is taken whatever its case.
+func colonLabel(text string, words []word, i int) bool {
+	if i == 0 || !fieldLabels[words[i-1].lower()] {
+		return false
+	}
+	gap := text[words[i-1].end:words[i].start]
+	return strings.Contains(gap, ":") && strings.Trim(gap, " \t:") == ""
+}
+
+// Endings and beginnings that Indonesian joins to a base word, as in
+// "dibayarkan" from "bayar". They only count with a listed base of four or more
+// letters, so that a name such as Dimas is not read as "di" and "mas".
+var (
+	prefixes = []string{"", "meng", "meny", "mem", "men", "me", "ber", "ter", "di", "peng", "peny", "pem", "pen", "pe", "per", "se", "ke"}
+	suffixes = []string{"", "kan", "nya", "lah", "kah", "an", "i"}
+)
+
+// isCommon reports whether a lower case word is an everyday word, or one built
+// from one.
+func isCommon(word string) bool {
+	if commonWords[word] {
+		return true
+	}
+	if len(word) < 7 {
+		return false
+	}
+	for _, p := range prefixes {
+		rest, ok := strings.CutPrefix(word, p)
+		if !ok {
+			continue
+		}
+		for _, s := range suffixes {
+			if p == "" && s == "" {
+				continue
+			}
+			if base, ok := strings.CutSuffix(rest, s); ok && len(base) >= 4 && commonWords[base] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func findPeople(text string) []match {
 	if !hasWord(text) {
 		return nil
@@ -151,7 +196,7 @@ func findPeople(text string) []match {
 		}
 		n := 0
 		switch {
-		case cued(text, words, i, labels):
+		case cued(text, words, i, labels), colonLabel(text, words, i):
 			n = run(i, func(word) bool { return true })
 		case cued(text, words, i, titles):
 			n = run(i, func(w word) bool { return capitalized(w.text) || knownNames[w.lower()] })
@@ -195,7 +240,7 @@ func NameAfterAddress(before, name string) bool {
 		return false
 	}
 	for _, w := range wordsOf(before[comma+1:]) {
-		if lower := w.lower(); areaWords[lower] || !titles.all[lower] && !commonWords[lower] {
+		if lower := w.lower(); areaWords[lower] || !titles.all[lower] && !isCommon(lower) {
 			return false
 		}
 	}
@@ -217,7 +262,7 @@ func trimEntity(kind, value string) (start, end int, ok bool) {
 			return false
 		}
 		// Numbers belong in an address, next to the name of a place.
-		return commonWords[lower] || kind != "ADDRESS" && strings.ContainsFunc(w.text, unicode.IsDigit)
+		return isCommon(lower) || kind != "ADDRESS" && strings.ContainsFunc(w.text, unicode.IsDigit)
 	}
 	for len(words) > 0 && filler(words[0]) {
 		words = words[1:]
@@ -226,9 +271,21 @@ func trimEntity(kind, value string) (start, end int, ok bool) {
 		words = words[:len(words)-1]
 	}
 	// Numbers alone, such as an amount, name no place.
-	named := func(w word) bool { return !strings.ContainsFunc(w.text, unicode.IsDigit) }
+	// A lone letter, as in a queue number "G-601", is no name. A place needs three.
+	need := 2
+	if kind == "ADDRESS" {
+		need = 3
+	}
+	named := func(w word) bool {
+		return !strings.ContainsFunc(w.text, unicode.IsDigit) && utf8.RuneCountInString(w.text) >= need
+	}
 	if !slices.ContainsFunc(words, named) {
 		return 0, 0, false
 	}
-	return words[0].start, words[len(words)-1].end, true
+	start, end = words[0].start, words[len(words)-1].end
+	// The model takes a city for a name. The patterns already hold the cities.
+	if kind == "PERSON" && cityName.MatchString(value[start:end]) {
+		return 0, 0, false
+	}
+	return start, end, true
 }

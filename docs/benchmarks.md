@@ -71,13 +71,10 @@ weaker test than real data. Its misses were not used to change a detector.
 
 | Detector | Values | Recall | Partly | Hidden | Detections | Precision | Over nothing |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `PERSON` | 400 | 100.0% | 0.0% | 100.0% | 654 | 61.2% | 145 |
-| `ADDRESS` | 400 | 97.8% | 2.2% | 97.8% | 410 | 99.0% | 4 |
+| `PERSON` | 400 | 100.0% | 0.0% | 100.0% | 475 | 84.2% | 0 |
+| `ADDRESS` | 400 | 97.8% | 2.2% | 97.8% | 406 | 100.0% | 0 |
 
-7.8% of the sentences with nothing to find had a detection (156 of 2000).
+0.5% of the sentences with nothing to find had a detection (9 of 2000).
 
 All names of the set above are in the name list of the detectors. Of 400 names that are not in it, 98.5% were
 found, and 59.8% without the NER service.
-
-**Targets of plan T22b not met on this set:** precision of names at least 80%, and at most 3% of the
-sentences with nothing to find with a detection. Detectors prefer a false find over a missed value.

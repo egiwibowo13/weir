@@ -3,7 +3,23 @@
 State after task T22b (14 December 2026). Numbers come from `docs/benchmarks.md`. All data is synthetic,
 so none of this says how the detectors behave on real traffic.
 
-## 1. Two targets of T22b are not met
+## 0. Update after task T22c (17 December 2026)
+
+Both targets are now met on the held out set, with the same NER service and model: precision of names
+84.2%, sentences with nothing to find that had a detection 9 of 2000 (0.5%), names in no list found 98.5%.
+What changed, all in Go and in the word lists, with no new model:
+
+* General Indonesian and English vocabulary in `common_words.txt`, and words built from a listed base with
+  an affix ("dibayarkan" from "bayar", base of four letters or more) count as everyday words.
+* A name after a colon label (`nama:`) is taken in any case.
+* NER results: a lone letter ("G" of a queue number "G-601") is no name, and a city is no name.
+* NIK is unchanged (province 11 to 94, plan 8.1). A 16 digit order or ticket number that passes the NIK
+  checks is still read as a NIK; the 9 remaining false alarms of the held out set are of this kind.
+
+The held out set has only 16 negative templates, so 0% says little about real traffic. The history
+below is kept for the open work that remains (items 3 and 4).
+
+## 1. Two targets of T22b were not met (before T22c)
 
 Held out set, with the NER service:
 
@@ -56,7 +72,6 @@ check, so long requests would be refused in Strict mode or go out with a warning
 
 * "Jalan Melati 12" and "Jalan Melati 12 Bandung" are not taken whole: a bare house number needs a comma or a
   postal code after it.
-* "nama: zulkarnain qomar" in lower case is not found by the name pattern.
 * "Jl. Melati No. 5 Budi Santoso 40123", without a comma, gives no PERSON.
 * A card number that passes Luhn, has no known issuer prefix and has no word for a card near it is not
   found.

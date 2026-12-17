@@ -157,6 +157,13 @@ func TestTrimEntity(t *testing.T) {
 		{"PERSON", "Lalu Muhammad Zohri", "Lalu Muhammad Zohri"},
 		{"PERSON", "Ganda Sitorus", "Ganda Sitorus"},
 		{"PERSON", "Sim Wong", "Sim Wong"},
+		{"PERSON", "G", ""},
+		{"ADDRESS", "M-213", ""},
+		{"PERSON", "Balikpapan", ""},
+		{"PERSON", "sendiri", ""},
+		{"PERSON", "Dibayarkan", ""},
+		{"PERSON", "Li Na", "Li Na"},
+		{"PERSON", "Dimas", "Dimas"},
 	} {
 		from, to, ok := trimEntity(tt.kind, tt.value)
 		got := ""

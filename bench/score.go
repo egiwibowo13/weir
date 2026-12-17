@@ -5,6 +5,8 @@ import (
 	"errors"
 	"slices"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/weirhq/weir/pkg/privacy"
 )
 
@@ -49,14 +51,29 @@ func overlaps(a, b privacy.Span) bool { return a.Start < b.End && b.Start < a.En
 // evaluate scans every sample and counts. A sample without truth is a negative.
 func evaluate(ctx context.Context, engine *privacy.Engine, samples []sample) (results, error) {
 	out := results{types: map[string]*score{}, alarms: map[string]int{}}
-	for _, s := range samples {
-		scanned, err := engine.Scan(ctx, []string{s.text})
-		if err != nil {
-			return out, err
-		}
-		if len(scanned.Failed) > 0 {
-			return out, errors.New("bench: a detector failed, so the numbers would be wrong")
-		}
+	// The scans run side by side, as each waits on the NER service. The counting
+	// below stays in order.
+	scans := make([]privacy.ScanResult, len(samples))
+	group, ctx := errgroup.WithContext(ctx)
+	group.SetLimit(8)
+	for i, s := range samples {
+		group.Go(func() error {
+			scanned, err := engine.Scan(ctx, []string{s.text})
+			if err != nil {
+				return err
+			}
+			if len(scanned.Failed) > 0 {
+				return errors.New("bench: a detector failed, so the numbers would be wrong")
+			}
+			scans[i] = scanned
+			return nil
+		})
+	}
+	if err := group.Wait(); err != nil {
+		return out, err
+	}
+	for i, s := range samples {
+		scanned := scans[i]
 		// Nested detections count for classification and policy too.
 		detections := slices.Concat(scanned.Texts[0], scanned.Nested[0])
 		for _, d := range detections {

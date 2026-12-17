@@ -90,6 +90,28 @@ describe('Overview', () => {
     await expect.poll(() => asked).toContain('7d')
   })
 
+  it('shows open alerts and resolves one', async () => {
+    let open = [
+      { id: 'a1', kind: 'provider_down', severity: 'critical', message: 'Anthropic is down', ref_type: 'provider', ref_id: 'p1', resolved_at: null, created_at: '2026-12-15T10:00:00Z' },
+    ]
+    const resolved: string[] = []
+    start((url) => {
+      if (url.pathname === '/admin/v1/alerts') return json({ data: open, next_cursor: null })
+      if (url.pathname === '/admin/v1/alerts/a1/resolve') {
+        resolved.push('a1')
+        open = []
+        return json({ ...open, id: 'a1' })
+      }
+      return json(overview)
+    })
+
+    const banner = await screen.findByRole('region', { name: 'Open alerts' })
+    expect(within(banner).getByText('Anthropic is down')).toBeTruthy()
+    fireEvent.click(within(banner).getByRole('button', { name: 'Resolve' }))
+    await expect.poll(() => resolved).toEqual(['a1'])
+    await expect.poll(() => screen.queryByRole('region', { name: 'Open alerts' })).toBeNull()
+  })
+
   it('dims the old numbers while another range loads', async () => {
     let release = () => {}
     const held = new Promise<void>((resolve) => (release = resolve))

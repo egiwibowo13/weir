@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Outlet, useNavigate } from 'react-router'
-import { ApiError, api, errorMessage, unwrap, useGatewayHealth, useSession } from '../shared/api'
+import { ApiError, api, errorMessage, unwrap, useGatewayHealth, useOpenAlerts, useSession } from '../shared/api'
 import { ErrorState, Loading, Sidebar } from '../shared/components'
 import { paths } from '../shared/paths'
 
@@ -8,6 +8,7 @@ import { paths } from '../shared/paths'
 export function AppLayout() {
   const session = useSession()
   const health = useGatewayHealth()
+  const alerts = useOpenAlerts()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const signOut = useMutation({
@@ -34,6 +35,7 @@ export function AppLayout() {
       <div className="max-w-full flex-[1_1_232px]">
         <Sidebar
           status={health}
+          alerts={alerts.data?.data?.length}
           onSignOut={() => signOut.mutate()}
           signingOut={signOut.isPending}
           signOutError={signOut.error ? errorMessage(signOut.error) : undefined}

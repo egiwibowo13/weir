@@ -80,4 +80,6 @@ func (m *Module) Routes(r chi.Router) {
 	r.Get("/budgets", m.listBudgets)
 	r.Put("/budgets/{scope}/{scope_id}", m.setBudget)
 	r.Delete("/budgets/{scope}/{scope_id}", m.deleteBudget)
+	r.Get("/alerts", m.listAlerts)
+	r.Post("/alerts/{id}/resolve", m.resolveAlert)
 }

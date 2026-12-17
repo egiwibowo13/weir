@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/weirhq/weir/internal/modules/identity"
 	"github.com/weirhq/weir/internal/modules/policy/dbgen"
 	"github.com/weirhq/weir/internal/platform/cache"
 )
@@ -23,6 +24,8 @@ const (
 type service struct {
 	deps  Deps
 	store *store
+	// actor replaces identity.AdminFrom in tests.
+	actor func(context.Context) (identity.Admin, bool)
 }
 
 type source struct{ set, yaml string }

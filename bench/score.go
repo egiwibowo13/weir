@@ -54,7 +54,7 @@ func evaluate(ctx context.Context, engine *privacy.Engine, samples []sample) (re
 	// The scans run side by side, as each waits on the NER service. The counting
 	// below stays in order.
 	scans := make([]privacy.ScanResult, len(samples))
-	var group errgroup.Group
+	group, ctx := errgroup.WithContext(ctx)
 	group.SetLimit(8)
 	for i, s := range samples {
 		group.Go(func() error {

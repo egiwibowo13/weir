@@ -141,8 +141,8 @@ func colonLabel(text string, words []word, i int) bool {
 // "dibayarkan" from "bayar". They only count with a listed base of four or more
 // letters, so that a name such as Dimas is not read as "di" and "mas".
 var (
-	prefixes = []string{"meng", "meny", "mem", "men", "me", "ber", "ter", "di", "peng", "peny", "pem", "pen", "pe", "per", "se", "ke"}
-	suffixes = []string{"kan", "nya", "lah", "kah", "an", "i"}
+	prefixes = []string{"", "meng", "meny", "mem", "men", "me", "ber", "ter", "di", "peng", "peny", "pem", "pen", "pe", "per", "se", "ke"}
+	suffixes = []string{"", "kan", "nya", "lah", "kah", "an", "i"}
 )
 
 // isCommon reports whether a lower case word is an everyday word, or one built
@@ -154,12 +154,12 @@ func isCommon(word string) bool {
 	if len(word) < 7 {
 		return false
 	}
-	for _, p := range append([]string{""}, prefixes...) {
+	for _, p := range prefixes {
 		rest, ok := strings.CutPrefix(word, p)
 		if !ok {
 			continue
 		}
-		for _, s := range append([]string{""}, suffixes...) {
+		for _, s := range suffixes {
 			if p == "" && s == "" {
 				continue
 			}

@@ -27,7 +27,6 @@ func TestEverydaySentencesAreNoNames(t *testing.T) {
 		"Apakah pengiriman dilakukan setiap hari kerja?",
 		"Sistem sedang dalam pemeliharaan sampai besok pagi.",
 		"Nomor antrean Anda G-601.",
-		"Order ID 7103572205166477 belum dibayar.",
 		"Please explain how to reset the password.",
 	} {
 		if got := found(t, text); len(got) != 0 {

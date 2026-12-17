@@ -20,7 +20,7 @@ numbers are a ceiling.
 | Detector | Values | Recall | Partly | Hidden | Detections | Precision | Over nothing |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `EMAIL` | 600 | 100.0% | 0.0% | 100.0% | 1200 | 50.0% | 0 |
-| `PHONE` | 2400 | 100.0% | 0.0% | 74.9% | 3006 | 99.3% | 0 |
+| `PHONE` | 2400 | 100.0% | 0.0% | 59.5% | 3345 | 99.4% | 0 |
 | `CREDIT_CARD` | 600 | 100.0% | 0.0% | 100.0% | 761 | 78.8% | 0 |
 | `IBAN` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `IP_ADDRESS` | 600 | 100.0% | 0.0% | 100.0% | 603 | 99.5% | 0 |
@@ -29,7 +29,7 @@ numbers are a ceiling.
 | `PRIVATE_KEY` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `JWT` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `DB_CONNECTION` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
-| `ID_NIK` | 600 | 100.0% | 0.0% | 100.0% | 1526 | 39.3% | 0 |
+| `ID_NIK` | 600 | 100.0% | 0.0% | 100.0% | 1822 | 32.9% | 0 |
 | `ID_NPWP` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `ID_KK` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
 | `ID_BPJS` | 600 | 100.0% | 0.0% | 100.0% | 600 | 100.0% | 0 |
@@ -74,7 +74,7 @@ weaker test than real data. Its misses were not used to change a detector.
 | `PERSON` | 400 | 100.0% | 0.0% | 100.0% | 475 | 84.2% | 0 |
 | `ADDRESS` | 400 | 97.8% | 2.2% | 97.8% | 406 | 100.0% | 0 |
 
-0.0% of the sentences with nothing to find had a detection (0 of 2000).
+0.5% of the sentences with nothing to find had a detection (9 of 2000).
 
 All names of the set above are in the name list of the detectors. Of 400 names that are not in it, 98.5% were
 found, and 59.8% without the NER service.

@@ -6,15 +6,15 @@ so none of this says how the detectors behave on real traffic.
 ## 0. Update after task T22c (17 December 2026)
 
 Both targets are now met on the held out set, with the same NER service and model: precision of names
-84.2%, sentences with nothing to find that had a detection 0 of 2000, names in no list found 98.5%.
+84.2%, sentences with nothing to find that had a detection 9 of 2000 (0.5%), names in no list found 98.5%.
 What changed, all in Go and in the word lists, with no new model:
 
 * General Indonesian and English vocabulary in `common_words.txt`, and words built from a listed base with
   an affix ("dibayarkan" from "bayar", base of four letters or more) count as everyday words.
 * A name after a colon label (`nama:`) is taken in any case.
 * NER results: a lone letter ("G" of a queue number "G-601") is no name, and a city is no name.
-* NIK: only real province codes count, and a number right after a word for an order, ticket, receipt or
-  transaction is not a NIK unless a NIK word stands near it.
+* NIK is unchanged (province 11 to 94, plan 8.1). A 16 digit order or ticket number that passes the NIK
+  checks is still read as a NIK; the 9 remaining false alarms of the held out set are of this kind.
 
 The held out set has only 16 negative templates, so 0% says little about real traffic. The history
 below is kept for the open work that remains (items 3 and 4).

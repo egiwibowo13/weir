@@ -53,7 +53,10 @@ var (
 
 	identityWords = regexp.MustCompile(`(?i)(kartu[ _]keluarga|no(?:mor)?[ _]?kk|kk)|(nik|ktp)|(npwp)|(bpjs)`)
 	bankWords     = regexp.MustCompile(`(?i)(?:no(?:mor)?[ _]?rek(?:ening)?|norek|rekening|rek|bank|bca|bri|bni|mandiri|bsi|btn|cimb|niaga|permata|danamon|ocbc|panin|maybank|btpn|jago|seabank)`)
-	currency      = regexp.MustCompile(`(?i)(?:rp|idr)\.?\s*$`)
+	// reference words label order, ticket and tracking numbers, which are as long
+	// as a NIK and can pass its checks.
+	referenceBefore = regexp.MustCompile(`(?i)\b(?:order|pesanan|transaksi|resi|invoice|tiket|booking|referensi|ref|tracking|faktur|tagihan|kode)[\s:#.\-]*(?:id|no|nomor|number)?[\s:#.\-]*$`)
+	currency        = regexp.MustCompile(`(?i)(?:rp|idr)\.?\s*$`)
 )
 
 // Kinds are the groups of identityWords.
@@ -147,6 +150,30 @@ func numbers(text string, pattern *regexp.Regexp, score float64, keep func(start
 	return out
 }
 
+// validProvince reports whether a code belongs to a province: 11 to 19, 21,
+// 31 to 36, 51 to 53, 61 to 65, 71 to 76, 81, 82 and 91 to 94.
+func validProvince(code int) bool {
+	switch tens := code / 10; tens {
+	case 1:
+		return code >= 11
+	case 2:
+		return code == 21
+	case 3:
+		return code >= 31 && code <= 36
+	case 5:
+		return code >= 51 && code <= 53
+	case 6:
+		return code >= 61 && code <= 65
+	case 7:
+		return code >= 71 && code <= 76
+	case 8:
+		return code == 81 || code == 82
+	case 9:
+		return code >= 91 && code <= 94
+	}
+	return false
+}
+
 // validNIK checks the province code and the birth date. Women have 40 added to
 // the day.
 func validNIK(number string) bool {
@@ -162,7 +189,7 @@ func validNIK(number string) bool {
 	if day > 40 {
 		day -= 40
 	}
-	if province < 11 || province > 94 || month < 1 || month > 12 || day < 1 {
+	if !validProvince(province) || month < 1 || month > 12 || day < 1 {
 		return false
 	}
 	days := [...]int{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}[month-1]
@@ -175,8 +202,18 @@ func validNIK(number string) bool {
 func findNIKs(text string) []match {
 	var out []match
 	for _, m := range numbers(text, sixteenPattern, scoreNIK, func(start, end int) bool { return validNIK(text[start:end]) }) {
-		if identityKind(text, m.start, m.end) == kindNIK {
+		switch identityKind(text, m.start, m.end) {
+		case kindNIK:
 			m.score = scoreNIKNear
+		case noKind:
+			// "Order ID 7123...": a label for another kind of number.
+			from := max(m.start-30, 0)
+			for from < m.start && !utf8.RuneStart(text[from]) {
+				from++
+			}
+			if referenceBefore.MatchString(text[from:m.start]) {
+				continue
+			}
 		}
 		out = append(out, m)
 	}

@@ -55,3 +55,12 @@ where s.name = $1 and v.status = 'draft';
 -- name: UpdateDraftPolicyVersion :one
 update policy_versions set source_yaml = $2, note = $3 where id = $1
 returning *;
+
+-- name: GetPolicyVersionByNumber :one
+select * from policy_versions where policy_set_id = $1 and version = $2;
+
+-- name: ActivatePolicyVersion :one
+update policy_versions
+set status = 'active', note = $2, published_by = $3, published_at = $4
+where id = $1
+returning *;

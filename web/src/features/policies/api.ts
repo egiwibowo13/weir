@@ -107,3 +107,53 @@ export function useImpact() {
     mutationFn: () => unwrap(api.POST('/admin/v1/policy-sets/default/draft/impact')),
   })
 }
+
+export type PolicyVersion = Schemas['PolicyVersion']
+export type PolicyVersionDetail = Schemas['PolicyVersionDetail']
+
+const versionKeys = {
+  list: ['policies', 'versions'] as const,
+  one: (version: number | null) => ['policies', 'versions', version] as const,
+}
+
+/** The history of the default set, newest first. */
+export function useVersions() {
+  return useQuery({
+    queryKey: versionKeys.list,
+    queryFn: () => allPages((cursor) => unwrap(api.GET('/admin/v1/policy-sets/default/versions', { params: { query: { limit: 200, cursor } } }))),
+  })
+}
+
+/** One version with its text. Waits while `version` is null. */
+export function useVersion(version: number | null) {
+  return useQuery({
+    queryKey: versionKeys.one(version),
+    enabled: version !== null,
+    queryFn: () => unwrap(api.GET('/admin/v1/policy-sets/default/versions/{v}', { params: { path: { v: version ?? 0 } } })),
+    staleTime: Infinity,
+  })
+}
+
+function useRefreshAfter() {
+  const queryClient = useQueryClient()
+  return () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.set }),
+    queryClient.invalidateQueries({ queryKey: versionKeys.list }),
+  ])
+}
+
+export function usePublish() {
+  const refresh = useRefreshAfter()
+  return useMutation({
+    mutationFn: (note: string) => unwrap(api.POST('/admin/v1/policy-sets/default/publish', { body: { note } })),
+    onSuccess: refresh,
+  })
+}
+
+export function useRollback() {
+  const refresh = useRefreshAfter()
+  return useMutation({
+    mutationFn: (version: number) => unwrap(api.POST('/admin/v1/policy-sets/default/rollback', { body: { version } })),
+    onSuccess: refresh,
+  })
+}

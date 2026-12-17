@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/modules/identity"
 	"github.com/weirhq/weir/internal/modules/policy/dbgen"
 )
 
@@ -234,7 +233,7 @@ func (s *service) record(ctx context.Context, action string, version int) {
 		return
 	}
 	ev := audit.Event{Kind: audit.KindAdmin, Action: action, TargetType: "policy_set", TargetID: defaultSet, Details: map[string]any{"version": version}}
-	if who, ok := identity.AdminFrom(ctx); ok {
+	if who, ok := s.adminFrom(ctx); ok {
 		ev.AdminID = &who.ID
 	}
 	s.deps.Audit.Write(ev)

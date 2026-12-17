@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { Button, EmptyState, SegmentedControl } from '../../../shared/components'
 import { cn } from '../../../shared/cn'
+import { paths } from '../../../shared/paths'
 import { errorMessage } from '../../../shared/api'
 import { useSaveDraft, useValidation, type PolicyProblem, type PolicySet } from '../api'
 import { actionBadge, addRule, emptyPolicyText, parseRules } from '../rules'
 import { useDebounced } from '../useDebounced'
 import { AddRuleDialog } from './AddRuleDialog'
+import { PublishDialog } from './PublishDialog'
 import { ImpactPanel } from './ImpactPanel'
 import { Simulator } from './Simulator'
 import { RuleForm } from './RuleForm'
@@ -27,6 +30,7 @@ export function Workspace({ set }: { set: PolicySet }) {
   const [view, setView] = useState<'visual' | 'yaml'>('visual')
   const [selected, setSelected] = useState(0)
   const [adding, setAdding] = useState(false)
+  const [publishing, setPublishing] = useState(false)
   const [notice, setNotice] = useState<string>()
 
   const parsed = useMemo(() => parseRules(text), [text])
@@ -81,14 +85,22 @@ export function Workspace({ set }: { set: PolicySet }) {
               {status.text}
             </span>
           )}
+          <Link to={`${paths.policies}/versions`} className="text-[13px] font-medium">
+            Version history
+          </Link>
           {!readOnly && (
-            <Button
-              variant="primary"
-              onClick={submit}
-              disabled={!dirty || save.isPending || problems.length > 0}
-            >
-              Save draft
-            </Button>
+            <>
+              <Button onClick={submit} disabled={!dirty || save.isPending || problems.length > 0}>
+                Save draft
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => setPublishing(true)}
+                disabled={!set.draft || dirty || save.isPending}
+              >
+                Publish
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -186,6 +198,18 @@ export function Workspace({ set }: { set: PolicySet }) {
           <Simulator />
         </div>
       </div>
+
+      {publishing && set.draft && (
+        <PublishDialog
+          draft={set.draft}
+          activeVersion={set.active?.version ?? null}
+          onClose={() => setPublishing(false)}
+          onPublished={(version) => {
+            setPublishing(false)
+            setNotice(`Version ${version} is now active for all applications`)
+          }}
+        />
+      )}
 
       {adding && (
         <AddRuleDialog

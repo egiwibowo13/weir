@@ -12,6 +12,43 @@ import (
 	"github.com/google/uuid"
 )
 
+const activatePolicyVersion = `-- name: ActivatePolicyVersion :one
+update policy_versions
+set status = 'active', note = $2, published_by = $3, published_at = $4
+where id = $1
+returning id, policy_set_id, version, source_yaml, rego_modules, note, status, published_by, published_at, created_at
+`
+
+type ActivatePolicyVersionParams struct {
+	ID          uuid.UUID
+	Note        string
+	PublishedBy *uuid.UUID
+	PublishedAt *time.Time
+}
+
+func (q *Queries) ActivatePolicyVersion(ctx context.Context, arg ActivatePolicyVersionParams) (PolicyVersion, error) {
+	row := q.db.QueryRow(ctx, activatePolicyVersion,
+		arg.ID,
+		arg.Note,
+		arg.PublishedBy,
+		arg.PublishedAt,
+	)
+	var i PolicyVersion
+	err := row.Scan(
+		&i.ID,
+		&i.PolicySetID,
+		&i.Version,
+		&i.SourceYaml,
+		&i.RegoModules,
+		&i.Note,
+		&i.Status,
+		&i.PublishedBy,
+		&i.PublishedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const createPolicySet = `-- name: CreatePolicySet :one
 insert into policy_sets (id, name) values ($1, $2)
 returning id, name, active_version_id, created_at
@@ -162,6 +199,33 @@ select id, policy_set_id, version, source_yaml, rego_modules, note, status, publ
 
 func (q *Queries) GetPolicyVersion(ctx context.Context, id uuid.UUID) (PolicyVersion, error) {
 	row := q.db.QueryRow(ctx, getPolicyVersion, id)
+	var i PolicyVersion
+	err := row.Scan(
+		&i.ID,
+		&i.PolicySetID,
+		&i.Version,
+		&i.SourceYaml,
+		&i.RegoModules,
+		&i.Note,
+		&i.Status,
+		&i.PublishedBy,
+		&i.PublishedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getPolicyVersionByNumber = `-- name: GetPolicyVersionByNumber :one
+select id, policy_set_id, version, source_yaml, rego_modules, note, status, published_by, published_at, created_at from policy_versions where policy_set_id = $1 and version = $2
+`
+
+type GetPolicyVersionByNumberParams struct {
+	PolicySetID uuid.UUID
+	Version     int32
+}
+
+func (q *Queries) GetPolicyVersionByNumber(ctx context.Context, arg GetPolicyVersionByNumberParams) (PolicyVersion, error) {
+	row := q.db.QueryRow(ctx, getPolicyVersionByNumber, arg.PolicySetID, arg.Version)
 	var i PolicyVersion
 	err := row.Scan(
 		&i.ID,

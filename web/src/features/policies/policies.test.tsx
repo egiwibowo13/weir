@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -45,10 +45,11 @@ const detectors = [
 interface Server {
   set?: () => Response
   managed?: boolean
+  at?: string
   validation?: { valid: boolean; errors: { line: number | null; message: string }[] }
 }
 
-function start({ set, managed = false, validation = { valid: true, errors: [] } }: Server = {}) {
+function start({ set, managed = false, validation = { valid: true, errors: [] }, at = '/policies' }: Server = {}) {
   const writes: { method: string; path: string; body: unknown }[] = []
   stubFetch(async (request) => {
     const path = new URL(request.url).pathname.replace('/admin/v1', '')
@@ -65,6 +66,8 @@ function start({ set, managed = false, validation = { valid: true, errors: [] } 
           target_model: 'Claude Sonnet',
           transformed_text: 'Hi, email <<EMAIL_2c91a0f3>> please',
         })
+      if (path === '/policy-sets/default/publish') return json(detail(4, 'active', yaml))
+      if (path === '/policy-sets/default/rollback') return json(detail(5, 'active', yaml))
       if (path.endsWith('/impact'))
         return json({ evaluated: 40, changed: 12, changes: [{ from: 'masked', to: 'blocked', count: 12 }] })
       if (path.endsWith('/validate')) return json(validation)
@@ -76,13 +79,21 @@ function start({ set, managed = false, validation = { valid: true, errors: [] } 
         json({ name: 'default', managed_by_file: managed, active: detail(3, 'active', yaml), draft: null })
       )
     }
+    if (path === '/policy-sets/default/versions')
+      return page([
+        { ...detail(3, 'active', ''), source_yaml: undefined, note: 'Keep it local', published_by: 'u1', published_at: '2026-12-13T10:55:00Z' },
+        { ...detail(2, 'replaced', ''), source_yaml: undefined, note: 'Older', published_by: null, published_at: '2026-12-02T10:00:00Z' },
+        { ...detail(4, 'draft', ''), source_yaml: undefined },
+      ])
+    if (path === '/policy-sets/default/versions/3') return json(detail(3, 'active', yaml + '  - name: extra\n'))
+    if (path === '/policy-sets/default/versions/2') return json(detail(2, 'replaced', yaml))
     if (path === '/detectors') return json({ data: detectors })
     if (path === '/routes') return page([{ id: 'r1', name: 'chat_private' }])
     if (path === '/providers') return page([{ id: 'p1', slug: 'openai' }])
     if (path === '/applications') return page([{ id: 'a1', name: 'Claims Assistant' }])
     return json({ error: { code: 'not_found', message: 'Not found' } }, 404)
   })
-  const router = createMemoryRouter(routes, { initialEntries: ['/policies'] })
+  const router = createMemoryRouter(routes, { initialEntries: [at] })
   render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
@@ -192,5 +203,42 @@ describe('Policies', () => {
     start({ set: () => json({ error: { code: 'bad_request', message: 'Boom' } }, 400) })
     expect((await screen.findByRole('alert')).textContent).toContain('Boom')
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
+  it('publishes the draft with a note', async () => {
+    const user = userEvent.setup()
+    const writes = start({ set: () => json({ name: 'default', managed_by_file: false, active: detail(3, 'active', yaml), draft: detail(4, 'draft', yaml) }) })
+    await user.click(await screen.findByRole('button', { name: 'Publish' }))
+    expect(await screen.findByText('12 of 40 requests would get a different decision.')).toBeTruthy()
+    await user.type(screen.getByLabelText('Note for this version'), 'Go live')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }))
+    expect(await screen.findByText('Version 4 is now active for all applications')).toBeTruthy()
+    const call = writes.find((w) => w.path === '/policy-sets/default/publish')
+    expect(call?.body).toEqual({ note: 'Go live' })
+  })
+
+  it('needs a saved draft to publish', async () => {
+    start()
+    expect(((await screen.findByRole('button', { name: 'Publish' })) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('Version history', () => {
+  it('lists published versions and shows the changes', async () => {
+    start({ at: '/policies/versions' })
+    expect(await screen.findByRole('button', { name: 'Version 3' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Version 4' })).toBeNull()
+    expect(screen.getByText('weir.yaml')).toBeTruthy()
+    const changes = await screen.findByLabelText('Changes')
+    await waitFor(() => expect(changes.textContent).toContain('+   - name: extra'))
+  })
+
+  it('rolls back after a confirmation', async () => {
+    const user = userEvent.setup()
+    const writes = start({ at: '/policies/versions' })
+    await user.click(await screen.findByRole('button', { name: 'Roll back' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' }))
+    expect(await screen.findByText('Version 5 is now active for all applications.')).toBeTruthy()
+    expect(writes.find((w) => w.path === '/policy-sets/default/rollback')?.body).toEqual({ version: 2 })
   })
 })

@@ -141,6 +141,7 @@ type privacyEnv struct {
 	database     *db.DB
 	serve        func(usage.Limiter) string
 	recorder     usage.Recorder // of the instances started next
+	budgets      usage.Budgets  // of the instances started next
 	// wrap changes the privacy service of the instances started next.
 	wrap func(privacy.Service) privacy.Service
 	// flush stops the audit writer once all queued events are stored.
@@ -183,7 +184,7 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 			"spare": {Kind: "openai_compatible", BaseURL: spare.URL, Posture: config.Posture{ZeroRetention: "not_set", TrainingUse: "unknown"}},
 		},
 		Models: map[string]config.Model{
-			"big":    {Provider: "cloud", Model: "v", DisplayName: "Big", MaxClass: "confidential"},
+			"big":    {Provider: "cloud", Model: "v", DisplayName: "Big", MaxClass: "confidential", PriceInPerMTok: "10", PriceOutPerMTok: "30"},
 			"llama":  {Provider: "home", Model: "v", DisplayName: "Llama", MaxClass: "restricted"},
 			"backup": {Provider: "spare", Model: "v", DisplayName: "Backup", MaxClass: "confidential"},
 			"tiny":   {Provider: "spare", Model: "v", DisplayName: "Tiny", MaxClass: "public"},
@@ -244,7 +245,7 @@ func privacySetup(t *testing.T, ner config.NER) *privacyEnv {
 	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: e.logs}, nil))
 	// serve starts one instance of the gateway on the shared database.
 	e.serve = func(limiter usage.Limiter) string {
-		g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: e.privacy(privacyModule.Service()), Policy: policyModule.Service(), Audit: auditModule.Service(), Limiter: limiter, Usage: e.recorder, Logger: logger})
+		g := New(Deps{Apps: appsModule.Service(), Catalog: catalogModule.Service(), Privacy: e.privacy(privacyModule.Service()), Policy: policyModule.Service(), Audit: auditModule.Service(), Limiter: limiter, Usage: e.recorder, Budgets: e.budgets, Logger: logger})
 		r := chi.NewRouter()
 		r.Use(httpx.RequestID, httpx.Log(logger))
 		r.Route("/v1", g.Routes)

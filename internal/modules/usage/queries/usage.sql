@@ -18,6 +18,23 @@ order by day, api_key_id, model_id;
 -- name: ListBudgets :many
 select * from budgets order by scope, scope_id;
 
+-- name: ListBudgetsPage :many
+select * from budgets where id > sqlc.arg(after)::uuid order by id limit sqlc.arg(max)::int;
+
+-- name: GetBudget :one
+select * from budgets where scope = $1 and scope_id = $2;
+
+-- name: DeleteBudget :execrows
+delete from budgets where scope = $1 and scope_id = $2;
+
+-- name: SpentByApplication :one
+select coalesce(sum(cost_usd), 0)::numeric from usage_daily
+where application_id = $1 and day >= sqlc.arg(since)::date;
+
+-- name: SpentByKey :one
+select coalesce(sum(cost_usd), 0)::numeric from usage_daily
+where api_key_id = $1 and day >= sqlc.arg(since)::date;
+
 -- name: UpsertBudget :one
 insert into budgets (id, scope, scope_id, monthly_limit_usd, reset_day, alert_pct, on_exhaust, email_alerts)
 values ($1, $2, $3, $4, $5, $6, $7, $8)

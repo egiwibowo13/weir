@@ -82,7 +82,7 @@ func (g *Gateway) fail(w http.ResponseWriter, ex *exchange, err error) {
 	ex.refused = uncounted(err)
 	ex.status, ex.errorCode = out.Status, out.Code
 	// A caller over its own limit is no failure of Weir.
-	if out.Status >= http.StatusInternalServerError || out.Status == http.StatusTooManyRequests && ex.retryAfter == 0 {
+	if out.Status >= http.StatusInternalServerError || out.Status == http.StatusTooManyRequests && ex.retryAfter == 0 && out.Code != codeBudgetExceeded {
 		g.logFailure(r, err)
 	}
 	setRetryAfter(w, ex)

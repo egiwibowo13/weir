@@ -19,4 +19,6 @@ type Service interface {
 	// when it sets them, otherwise what is stored for the dashboard. Nil means
 	// none are stored.
 	DetectorPacks(ctx context.Context) ([]string, error)
+	// Timezone returns the IANA timezone of the organization.
+	Timezone(ctx context.Context) (string, error)
 }

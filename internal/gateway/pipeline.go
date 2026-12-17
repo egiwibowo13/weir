@@ -59,8 +59,9 @@ type step func(context.Context, *exchange) error
 // checked before them, when the request is not read yet.
 func (g *Gateway) pipeline() []step {
 	return []step{
-		g.limit,     // tokens per minute; budget in T39
+		g.limit,     // tokens per minute
 		g.resolve,   //
+		g.budget,    // spent budgets block the request or move it to a local model
 		g.scan,      //
 		g.decide,    // classify and evaluate policy
 		g.transform, // tokenize, mask, switch route or block

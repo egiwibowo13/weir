@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -37,10 +37,12 @@ const usage = {
   models: [{ model_id: 'm1', model: 'Claude Sonnet 5.5', requests: 4, tokens_in: 1, tokens_out: 1, cost_usd: null }],
 }
 
-function start(body: unknown | Response = usage) {
+function start(body: unknown | Response = usage, extra?: (request: Request, url: URL) => Response | undefined) {
   const urls: URL[] = []
   stubFetch((request) => {
     const url = new URL(request.url)
+    const handled = extra?.(request, url)
+    if (handled) return handled
     if (url.pathname === '/admin/v1/applications') return json({ data: [{ id: 'a1', name: 'Support Copilot' }], next_cursor: null })
     urls.push(url)
     return body instanceof Response ? body : json(body)
@@ -85,6 +87,68 @@ describe('UsagePage', () => {
   it('shows an error', async () => {
     start(json({ error: { code: 'forbidden', message: 'No access' } }, 403))
     expect(await screen.findByRole('alert')).toBeTruthy()
+  })
+})
+
+describe('cost and budget', () => {
+  const priced = {
+    ...usage,
+    totals: { ...usage.totals, cost_usd: '4812.000000' },
+    keys: [
+      {
+        ...key('k1', 'Production', 'Support Copilot', 512840),
+        cost_usd: '2140.000000',
+        budget: { monthly_limit_usd: '3000.000000', spent_usd: '2140.000000', alert_pct: 80 },
+      },
+      { ...key('k2', 'Claims prod', 'Claims Assistant', 274109), cost_usd: '310.000000' },
+      key('k3', 'Local only', 'Internal Search', 1),
+    ],
+  }
+
+  it('shows the cost of each key and of the range', async () => {
+    start(priced)
+    await screen.findByRole('rowheader', { name: /Production/ })
+    expect(screen.getByText('Estimated cost')).toBeTruthy()
+    expect(screen.getByText('$4,812')).toBeTruthy()
+    expect(screen.getByText('$2,140 of $3,000')).toBeTruthy()
+    expect(screen.getByRole('progressbar', { name: 'Budget spent' }).getAttribute('aria-valuenow')).toBe('71')
+    expect(screen.getByText('$310, no budget')).toBeTruthy()
+    // A model without a price has no cost, which is not the same as $0.
+    expect(screen.getAllByText('No price set').length).toBeGreaterThan(0)
+  })
+
+  it('saves a budget for the key', async () => {
+    const writes: { method: string; path: string; body: unknown }[] = []
+    start(priced, (request, url) => {
+      if (url.pathname === '/admin/v1/budgets' && request.method === 'GET') return json({ data: [], next_cursor: null })
+      if (url.pathname.startsWith('/admin/v1/budgets/')) {
+        return request.json().then((body) => {
+          writes.push({ method: request.method, path: url.pathname, body })
+          return json({})
+        }) as unknown as Response
+      }
+      return undefined
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Show details of Claims prod' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Set budget' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(screen.getByRole('button', { name: 'Save budget' }))
+    expect(within(dialog).getByText('Enter an amount in USD, such as 3000')).toBeTruthy()
+    expect(writes).toEqual([])
+
+    await userEvent.type(screen.getByLabelText('Monthly budget'), '$1,500')
+    await userEvent.selectOptions(screen.getByLabelText('When the budget runs out'), 'local')
+    await userEvent.selectOptions(screen.getByLabelText('Alert me at'), '90')
+    await userEvent.click(screen.getByRole('button', { name: 'Save budget' }))
+    await waitFor(() =>
+      expect(writes).toEqual([
+        {
+          method: 'PUT',
+          path: '/admin/v1/budgets/api_key/k2',
+          body: { monthly_limit_usd: '1500', reset_day: 1, alert_pct: 90, on_exhaust: 'local', email_alerts: false },
+        },
+      ]),
+    )
   })
 })
 

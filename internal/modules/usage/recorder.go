@@ -20,6 +20,8 @@ import (
 
 const (
 	flushInterval = 10 * time.Second
+	// spendInterval is how often cost is counted against budgets.
+	spendInterval = time.Second
 	// flushTimeout bounds one flush, and drainTimeout all that is tried at
 	// shutdown.
 	flushTimeout = 10 * time.Second
@@ -56,19 +58,28 @@ func (t totals) add(o totals) totals {
 	return t
 }
 
+// spendKey is who a cost is counted for against budgets.
+type spendKey struct{ apiKey, application uuid.UUID }
+
 type recorder struct {
 	deps     Deps
+	budgets  *budgetEngine
 	interval time.Duration
 
 	mu      sync.Mutex
 	pending map[rowKey]totals
+	// spent is the cost not counted against budgets yet.
+	spent map[spendKey]decimal.Decimal
 	// checkFailed is set while the alert of a failed privacy check is not
 	// recorded.
 	checkFailed bool
 }
 
-func newRecorder(deps Deps) *recorder {
-	return &recorder{deps: deps, interval: flushInterval, pending: map[rowKey]totals{}}
+func newRecorder(deps Deps, budgets *budgetEngine) *recorder {
+	return &recorder{
+		deps: deps, budgets: budgets, interval: flushInterval,
+		pending: map[rowKey]totals{}, spent: map[spendKey]decimal.Decimal{},
+	}
 }
 
 // Record implements Recorder.
@@ -96,6 +107,10 @@ func (r *recorder) Record(rec Record) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.pending[key] = r.pending[key].add(add)
+	if rec.CostUSD.IsPositive() {
+		spent := spendKey{rec.APIKeyID, rec.ApplicationID}
+		r.spent[spent] = r.spent[spent].Add(rec.CostUSD)
+	}
 	r.checkFailed = r.checkFailed || rec.CheckFailed
 }
 
@@ -103,14 +118,41 @@ func (r *recorder) Record(rec Record) {
 func (r *recorder) run(ctx context.Context) {
 	ticker := time.NewTicker(r.interval)
 	defer ticker.Stop()
+	spending := time.NewTicker(spendInterval)
+	defer spending.Stop()
 	for {
 		select {
 		case <-ticker.C:
 			// A flush that has started is not cut off by the end of ctx.
 			r.flush(context.WithoutCancel(ctx))
+		case <-spending.C:
+			r.flushSpend(context.WithoutCancel(ctx))
 		case <-ctx.Done():
+			r.flushSpend(context.WithoutCancel(ctx))
 			r.drain(context.WithoutCancel(ctx))
 			return
+		}
+	}
+}
+
+// flushSpend counts the cost of the last seconds against the budgets. What
+// cannot be counted, as while Redis is down, is kept for the next time.
+func (r *recorder) flushSpend(ctx context.Context) {
+	r.mu.Lock()
+	spent := r.spent
+	r.spent = map[spendKey]decimal.Decimal{}
+	r.mu.Unlock()
+	if len(spent) == 0 || r.budgets == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, flushTimeout)
+	defer cancel()
+	for key, cost := range spent {
+		if err := r.budgets.spend(ctx, key.apiKey, key.application, cost); err != nil {
+			r.mu.Lock()
+			r.spent[key] = r.spent[key].Add(cost)
+			r.mu.Unlock()
+			r.deps.Logger.Warn("budget counters could not be updated and are tried again", slog.String("error", err.Error()))
 		}
 	}
 }

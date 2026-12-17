@@ -18,6 +18,73 @@ type Service interface {
 	OpenAlert(ctx context.Context, kind, severity, message, refType string, refID uuid.UUID) error
 	// ResolveAlerts closes the open alerts of a kind for refID.
 	ResolveAlerts(ctx context.Context, kind string, refID uuid.UUID) error
+	// BudgetStates returns the budget and what is spent of it this month for each
+	// of ids, of one scope. Ids without a budget are left out.
+	BudgetStates(ctx context.Context, scope string, ids []uuid.UUID) (map[uuid.UUID]BudgetState, error)
+}
+
+// Scopes of a budget.
+const (
+	ScopeApplication = "application"
+	ScopeAPIKey      = "api_key"
+)
+
+// What happens when a budget is spent.
+const (
+	OnExhaustBlock = "block"
+	OnExhaustAlert = "alert"
+	OnExhaustLocal = "local"
+)
+
+// BudgetState is a budget and what is spent of it in the current period.
+type BudgetState struct {
+	MonthlyLimit decimal.Decimal
+	Spent        decimal.Decimal
+	AlertPct     int
+}
+
+// Budgets checks the budgets of a request before it is sent.
+type Budgets interface {
+	// Check says what happens to a request of the principal. A budget that
+	// cannot be read lets the request through (plan 8.7).
+	Check(ctx context.Context, p apps.Principal) BudgetVerdict
+}
+
+// BudgetVerdict is the answer of Budgets.
+type BudgetVerdict struct {
+	// Action is empty while no budget is spent, and otherwise OnExhaustBlock or
+	// OnExhaustLocal. A spent budget that only alerts leaves it empty.
+	Action string
+	// Unavailable means that a budget could not be checked and was let through.
+	Unavailable bool
+}
+
+// BudgetCounter holds what is spent in the current period of a budget, so that
+// all instances see the same total (plan 8.7, 9).
+type BudgetCounter interface {
+	// Add counts usd and returns the total of the period.
+	Add(ctx context.Context, scope string, scopeID string, periodKey string, usd decimal.Decimal) (total decimal.Decimal, err error)
+	// Get returns the total of the period. A counter that is gone is built again
+	// from the daily usage.
+	Get(ctx context.Context, scope string, scopeID string, periodKey string) (decimal.Decimal, error)
+}
+
+// Cost prices tokens with the prices of a model per million tokens. It returns
+// nil when the price is not known for tokens that were used, or when nothing
+// was used.
+func Cost(tokensIn, tokensOut int, priceIn, priceOut *decimal.Decimal) *decimal.Decimal {
+	if tokensIn+tokensOut <= 0 || (tokensIn > 0 && priceIn == nil) || (tokensOut > 0 && priceOut == nil) {
+		return nil
+	}
+	total := decimal.Zero
+	if tokensIn > 0 {
+		total = total.Add(priceIn.Mul(decimal.NewFromInt(int64(tokensIn))))
+	}
+	if tokensOut > 0 {
+		total = total.Add(priceOut.Mul(decimal.NewFromInt(int64(tokensOut))))
+	}
+	total = total.Div(decimal.NewFromInt(1_000_000))
+	return &total
 }
 
 // Limiter applies the rate limits of API keys and applications.

@@ -10,7 +10,10 @@ import (
 	"github.com/weirhq/weir/internal/modules/usage/dbgen"
 )
 
-type service struct{ deps Deps }
+type service struct {
+	deps   Deps
+	engine *budgetEngine
+}
 
 // OpenAlert implements Service.
 func (s service) OpenAlert(ctx context.Context, kind, severity, message, refType string, refID uuid.UUID) error {

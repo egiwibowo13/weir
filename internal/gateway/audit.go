@@ -11,6 +11,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/weirhq/weir/internal/modules/audit"
 	"github.com/weirhq/weir/internal/modules/catalog/providers"
 	"github.com/weirhq/weir/internal/modules/policy"
@@ -105,6 +107,7 @@ func (ex *exchange) event(total time.Duration) audit.Event {
 	if ex.target != nil {
 		model := ex.target.Used()
 		ev.RouteName, ev.ModelID, ev.ProviderID = ex.target.Name, &model.ModelID, &model.ProviderID
+		ev.CostUSD = ex.cost()
 	}
 	if ex.usage != nil {
 		ev.TokensIn, ev.TokensOut = &ex.usage.PromptTokens, &ex.usage.CompletionTokens
@@ -118,6 +121,8 @@ func (ex *exchange) event(total time.Duration) audit.Event {
 		ev.Decision = ex.decision
 	case policy.CodeBlocked, policy.CodeModelNotAllowed, policy.CodeCheckUnavailable:
 		ev.Decision = usage.DecisionBlocked
+	case codeBudgetExceeded:
+		ev.Decision = decisionBudgetBlocked
 	default:
 		ev.Decision = "error"
 		// Hidden or moved data has reached a provider, whatever came of it.
@@ -181,13 +186,28 @@ func (g *Gateway) count(ex *exchange, ev audit.Event) {
 		return
 	}
 	in, out := ex.tokens()
+	var cost decimal.Decimal
+	if ev.CostUSD != nil {
+		cost = *ev.CostUSD
+	}
 	g.deps.Usage.Record(usage.Record{
 		APIKeyID: ex.principal.APIKeyID, ApplicationID: ex.principal.ApplicationID,
-		ModelID: ex.target.Used().ModelID, TokensIn: in, TokensOut: out, Decision: ev.Decision,
+		ModelID: ex.target.Used().ModelID, TokensIn: in, TokensOut: out, CostUSD: cost, Decision: ev.Decision,
 		// Monitor mode only warns, and Strict mode refuses (plan 8.4).
 		CheckFailed: ex.principal.Mode == policy.ModeBalanced && ev.Decision != usage.DecisionBlocked &&
 			slices.Contains(ex.privacy.verdict.Warnings, policy.WarningCheckFailed),
 	})
+}
+
+// cost is what the tokens cost at the prices of the model that answered. It is
+// nil when the model has no price, so that the cost shows as unknown, not zero.
+func (ex *exchange) cost() *decimal.Decimal {
+	if ex.target == nil {
+		return nil
+	}
+	model := ex.target.Used()
+	in, out := ex.tokens()
+	return usage.Cost(in, out, model.PriceIn, model.PriceOut)
 }
 
 // used keeps the token counts a provider reports.

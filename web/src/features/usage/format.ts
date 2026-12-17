@@ -1,3 +1,4 @@
+import { ApiError } from '../../shared/api'
 import type { KeyUsage } from './api'
 
 export const count = (value: number) => value.toLocaleString('en-US')
@@ -23,6 +24,41 @@ export function lastUsed(iso: string | null, now = Date.now()): string {
   return days === 1 ? 'Yesterday' : `${days} days ago`
 }
 
+/** $2,140, $12.40 or $0.0003, from a decimal string. */
+export function money(value: string): string {
+  const amount = Number(value)
+  const digits = amount >= 100 ? 0 : amount >= 1 ? 2 : amount === 0 ? 0 : 4
+  return amount.toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: digits === 4 ? 2 : digits,
+    maximumFractionDigits: digits,
+  })
+}
+
+/** What a cost column shows: the amount, or that the model has no price. */
+export const costText = (cost: string | null) => (cost === null ? 'No price set' : money(cost))
+
+/** Share of the budget that is spent, from 0 to 100. */
+export function budgetShare(spent: string, limit: string): number {
+  const total = Number(limit)
+  return total > 0 ? Math.min(100, Math.round((Number(spent) / total) * 100)) : 0
+}
+
+/** Reads what a person typed as an amount: "$3,000" or "12.50". Undefined when it is not one. */
+export function parseAmount(text: string): string | undefined {
+  const plain = text.replace(/[$,\s]/g, '')
+  return /^\d+(\.\d{1,6})?$/.test(plain) && Number(plain) > 0 ? plain : undefined
+}
+
+/** Splits a failed save into messages per field and one for the whole form. */
+export function formErrors(error: unknown): { fields: Record<string, string>; message?: string } {
+  if (!error) return { fields: {} }
+  if (!(error instanceof ApiError)) return { fields: {}, message: 'Weir could not be reached. Check your connection' }
+  if (Object.keys(error.fields).length > 0) return { fields: error.fields }
+  return { fields: {}, message: error.message }
+}
+
 export const shortDay = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
@@ -35,7 +71,7 @@ function cell(value: string | number): string {
 
 export function keysToCsv(keys: KeyUsage[]): string {
   const rows = [
-    ['Key', 'Key ID', 'Application', 'Requests', 'Tokens in', 'Tokens out', 'Last used'],
+    ['Key', 'Key ID', 'Application', 'Requests', 'Tokens in', 'Tokens out', 'Cost USD', 'Budget USD', 'Last used'],
     ...keys.map((key) => [
       key.name,
       maskedKey(key),
@@ -43,6 +79,8 @@ export function keysToCsv(keys: KeyUsage[]): string {
       key.requests,
       key.tokens_in,
       key.tokens_out,
+      key.cost_usd ?? '',
+      key.budget?.monthly_limit_usd ?? '',
       key.last_used_at ?? '',
     ]),
   ]

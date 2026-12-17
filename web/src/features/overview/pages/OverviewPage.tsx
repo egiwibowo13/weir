@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { cn } from '../../../shared/cn'
 import { ErrorState, Loading, PageHeader } from '../../../shared/components'
 import { useOverview, type Range } from '../api'
+import { AlertsBanner } from '../components/AlertsBanner'
 import { Dashboard } from '../components/Dashboard'
 import { GetStarted } from '../components/GetStarted'
 import { ranges } from '../format'
@@ -12,7 +13,14 @@ export function OverviewPage() {
   const rangeId = useId()
   const data = overview.data
 
-  if (data && !data.has_requests) return <GetStarted providers={data.providers} />
+  if (data && !data.has_requests) {
+    return (
+      <>
+        <AlertsBanner />
+        <GetStarted providers={data.providers} />
+      </>
+    )
+  }
 
   return (
     <>
@@ -39,6 +47,7 @@ export function OverviewPage() {
           </>
         }
       />
+      <AlertsBanner />
       {data ? (
         // Dimmed while these are still the numbers of the range chosen before.
         <div

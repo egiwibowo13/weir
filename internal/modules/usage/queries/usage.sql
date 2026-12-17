@@ -59,3 +59,14 @@ select * from alerts where resolved_at is null order by created_at desc, id;
 -- name: ResolveAlerts :exec
 update alerts set resolved_at = sqlc.arg(now)::timestamptz
 where kind = sqlc.arg(kind) and ref_id = sqlc.arg(ref_id)::uuid and resolved_at is null;
+
+-- name: ListAlertsPage :many
+select * from alerts
+where id > sqlc.arg(after)::uuid and (not sqlc.arg(open_only)::boolean or resolved_at is null)
+order by id limit sqlc.arg(max)::int;
+
+-- name: ResolveAlertByID :one
+-- Keeps the time of an alert that is already resolved.
+update alerts set resolved_at = coalesce(resolved_at, sqlc.arg(now)::timestamptz)
+where id = sqlc.arg(id)::uuid
+returning *;

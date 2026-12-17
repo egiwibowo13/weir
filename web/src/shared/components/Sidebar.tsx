@@ -26,12 +26,14 @@ interface SidebarProps {
   status: GatewayHealth
   /** Name of the current project. Left out until known. */
   project?: string
+  /** Open alerts. Shown as a badge on Overview. */
+  alerts?: number
   onSignOut: () => void
   signingOut?: boolean
   signOutError?: string
 }
 
-export function Sidebar({ status, project, onSignOut, signingOut, signOutError }: SidebarProps) {
+export function Sidebar({ status, project, alerts = 0, onSignOut, signingOut, signOutError }: SidebarProps) {
   const state = health[status]
   return (
     <nav aria-label="Main" className="on-dark box-border flex h-full w-full flex-col gap-7 bg-ink px-4 py-6 text-nav-text">
@@ -67,6 +69,14 @@ export function Sidebar({ status, project, onSignOut, signingOut, signOutError }
                       className={cn('size-1.5 rounded-full', isActive ? 'bg-accent' : 'bg-nav-dot')}
                     />
                     <span>{item.label}</span>
+                    {item.to === paths.overview && alerts > 0 && (
+                      <span
+                        aria-label={`${alerts} open ${alerts === 1 ? 'alert' : 'alerts'}`}
+                        className="ml-auto rounded-full bg-danger px-2 py-0.5 text-[11px] font-semibold text-white"
+                      >
+                        {alerts > 99 ? '99+' : alerts}
+                      </span>
+                    )}
                   </>
                 )}
               </NavLink>

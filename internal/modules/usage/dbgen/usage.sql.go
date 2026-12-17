@@ -143,6 +143,47 @@ func (q *Queries) HasOpenAlert(ctx context.Context, arg HasOpenAlertParams) (boo
 	return exists, err
 }
 
+const listAlertsPage = `-- name: ListAlertsPage :many
+select id, kind, severity, message, ref_type, ref_id, resolved_at, created_at from alerts
+where id > $1::uuid and (not $2::boolean or resolved_at is null)
+order by id limit $3::int
+`
+
+type ListAlertsPageParams struct {
+	After    uuid.UUID
+	OpenOnly bool
+	Max      int32
+}
+
+func (q *Queries) ListAlertsPage(ctx context.Context, arg ListAlertsPageParams) ([]Alert, error) {
+	rows, err := q.db.Query(ctx, listAlertsPage, arg.After, arg.OpenOnly, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Alert
+	for rows.Next() {
+		var i Alert
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Severity,
+			&i.Message,
+			&i.RefType,
+			&i.RefID,
+			&i.ResolvedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBudgets = `-- name: ListBudgets :many
 select id, scope, scope_id, monthly_limit_usd, reset_day, alert_pct, on_exhaust, email_alerts from budgets order by scope, scope_id
 `
@@ -298,6 +339,34 @@ select pg_advisory_xact_lock(hashtextextended($1::text, 0))
 func (q *Queries) LockAlert(ctx context.Context, key string) error {
 	_, err := q.db.Exec(ctx, lockAlert, key)
 	return err
+}
+
+const resolveAlertByID = `-- name: ResolveAlertByID :one
+update alerts set resolved_at = coalesce(resolved_at, $1::timestamptz)
+where id = $2::uuid
+returning id, kind, severity, message, ref_type, ref_id, resolved_at, created_at
+`
+
+type ResolveAlertByIDParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+// Keeps the time of an alert that is already resolved.
+func (q *Queries) ResolveAlertByID(ctx context.Context, arg ResolveAlertByIDParams) (Alert, error) {
+	row := q.db.QueryRow(ctx, resolveAlertByID, arg.Now, arg.ID)
+	var i Alert
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Severity,
+		&i.Message,
+		&i.RefType,
+		&i.RefID,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const resolveAlerts = `-- name: ResolveAlerts :exec

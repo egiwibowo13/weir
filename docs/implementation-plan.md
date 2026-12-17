@@ -1108,7 +1108,7 @@ M2  [x] T15 [x] T16 [x] T17 [x] T18 [x] T19 [x] T20 [x] T21 [x] T22 [x] T22b [x]
 M3  [x] T23 [x] T23b [x] T24 [x] T25 [x] T26 [x] T27
 M4  [x] T28 [x] T29 [x] T30 [x] T31 [x] T32 [x] T32b [x] T33 [x] T34 [x] T35 [x] T36
 M5  [x] T37 [x] T38 [x] T39 [x] T40 [x] T41 [x] T42 [x] T43 [x] T44 [x] T45
-M6  [ ] T46 [ ] T47 [ ] T48 [ ] T49
+M6  [x] T46 [ ] T47 [ ] T48 [ ] T49
 ```
 
 ### 12.1 Gelombang paralel dan dependensi

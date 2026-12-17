@@ -85,6 +85,48 @@ func (q *Queries) CreateAlert(ctx context.Context, arg CreateAlertParams) error 
 	return err
 }
 
+const deleteBudget = `-- name: DeleteBudget :execrows
+delete from budgets where scope = $1 and scope_id = $2
+`
+
+type DeleteBudgetParams struct {
+	Scope   string
+	ScopeID uuid.UUID
+}
+
+func (q *Queries) DeleteBudget(ctx context.Context, arg DeleteBudgetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBudget, arg.Scope, arg.ScopeID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getBudget = `-- name: GetBudget :one
+select id, scope, scope_id, monthly_limit_usd, reset_day, alert_pct, on_exhaust, email_alerts from budgets where scope = $1 and scope_id = $2
+`
+
+type GetBudgetParams struct {
+	Scope   string
+	ScopeID uuid.UUID
+}
+
+func (q *Queries) GetBudget(ctx context.Context, arg GetBudgetParams) (Budget, error) {
+	row := q.db.QueryRow(ctx, getBudget, arg.Scope, arg.ScopeID)
+	var i Budget
+	err := row.Scan(
+		&i.ID,
+		&i.Scope,
+		&i.ScopeID,
+		&i.MonthlyLimitUsd,
+		&i.ResetDay,
+		&i.AlertPct,
+		&i.OnExhaust,
+		&i.EmailAlerts,
+	)
+	return i, err
+}
+
 const hasOpenAlert = `-- name: HasOpenAlert :one
 select exists (select 1 from alerts where kind = $1 and ref_id = $2::uuid and resolved_at is null)
 `
@@ -107,6 +149,44 @@ select id, scope, scope_id, monthly_limit_usd, reset_day, alert_pct, on_exhaust,
 
 func (q *Queries) ListBudgets(ctx context.Context) ([]Budget, error) {
 	rows, err := q.db.Query(ctx, listBudgets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Budget
+	for rows.Next() {
+		var i Budget
+		if err := rows.Scan(
+			&i.ID,
+			&i.Scope,
+			&i.ScopeID,
+			&i.MonthlyLimitUsd,
+			&i.ResetDay,
+			&i.AlertPct,
+			&i.OnExhaust,
+			&i.EmailAlerts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBudgetsPage = `-- name: ListBudgetsPage :many
+select id, scope, scope_id, monthly_limit_usd, reset_day, alert_pct, on_exhaust, email_alerts from budgets where id > $1::uuid order by id limit $2::int
+`
+
+type ListBudgetsPageParams struct {
+	After uuid.UUID
+	Max   int32
+}
+
+func (q *Queries) ListBudgetsPage(ctx context.Context, arg ListBudgetsPageParams) ([]Budget, error) {
+	rows, err := q.db.Query(ctx, listBudgetsPage, arg.After, arg.Max)
 	if err != nil {
 		return nil, err
 	}
@@ -234,6 +314,40 @@ type ResolveAlertsParams struct {
 func (q *Queries) ResolveAlerts(ctx context.Context, arg ResolveAlertsParams) error {
 	_, err := q.db.Exec(ctx, resolveAlerts, arg.Now, arg.Kind, arg.RefID)
 	return err
+}
+
+const spentByApplication = `-- name: SpentByApplication :one
+select coalesce(sum(cost_usd), 0)::numeric from usage_daily
+where application_id = $1 and day >= $2::date
+`
+
+type SpentByApplicationParams struct {
+	ApplicationID uuid.UUID
+	Since         time.Time
+}
+
+func (q *Queries) SpentByApplication(ctx context.Context, arg SpentByApplicationParams) (decimal.Decimal, error) {
+	row := q.db.QueryRow(ctx, spentByApplication, arg.ApplicationID, arg.Since)
+	var column_1 decimal.Decimal
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const spentByKey = `-- name: SpentByKey :one
+select coalesce(sum(cost_usd), 0)::numeric from usage_daily
+where api_key_id = $1 and day >= $2::date
+`
+
+type SpentByKeyParams struct {
+	ApiKeyID uuid.UUID
+	Since    time.Time
+}
+
+func (q *Queries) SpentByKey(ctx context.Context, arg SpentByKeyParams) (decimal.Decimal, error) {
+	row := q.db.QueryRow(ctx, spentByKey, arg.ApiKeyID, arg.Since)
+	var column_1 decimal.Decimal
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const upsertBudget = `-- name: UpsertBudget :one

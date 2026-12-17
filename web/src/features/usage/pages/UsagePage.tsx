@@ -3,7 +3,7 @@ import { Button, EmptyState, ErrorState, Loading, PageHeader, Select, StatTile }
 import { useApplicationOptions, useUsage, type UsageRange } from '../api'
 import { KeyDetail } from '../components/KeyDetail'
 import { KeysTable } from '../components/KeysTable'
-import { compact, count, keysToCsv } from '../format'
+import { compact, costText, count, keysToCsv } from '../format'
 
 const ranges = [
   { value: '30d', label: 'Last 30 days' },
@@ -33,7 +33,7 @@ export function UsagePage() {
     <>
       <PageHeader
         title="Usage"
-        subtitle="Requests and tokens for every API key"
+        subtitle="Requests, tokens and cost for every API key"
         actions={
           <>
             <Select
@@ -82,6 +82,12 @@ export function UsagePage() {
             />
             <StatTile label="Input tokens" value={compact(data.totals.tokens_in)} hint="After masking" />
             <StatTile label="Output tokens" value={compact(data.totals.tokens_out)} hint="Including local models" />
+            <StatTile
+              label="Estimated cost"
+              value={costText(data.totals.cost_usd)}
+              tone={data.totals.cost_usd === null ? 'empty' : 'ink'}
+              hint="Local models count as $0"
+            />
           </section>
           <KeysTable keys={data.keys} selectedId={selected?.api_key_id} onSelect={setChosenKey} />
           {selected && <KeyDetail key={selected.api_key_id} keyUsage={selected} range={range} />}

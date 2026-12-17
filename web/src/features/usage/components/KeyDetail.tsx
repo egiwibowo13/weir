@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { cn } from '../../../shared/cn'
-import { Card, ErrorState, Loading, SegmentedControl } from '../../../shared/components'
+import { Button, Card, ErrorState, Loading, SegmentedControl } from '../../../shared/components'
 import { paths } from '../../../shared/paths'
 import { useUsage, type KeyUsage, type UsageRange } from '../api'
 import { compact, count, maskedKey, shortDay } from '../format'
+import { SetBudgetDialog } from './SetBudgetDialog'
 
 type Metric = 'requests' | 'tokens'
 
@@ -15,6 +16,7 @@ const metrics = [
 
 export function KeyDetail({ keyUsage, range }: { keyUsage: KeyUsage; range: UsageRange }) {
   const [metric, setMetric] = useState<Metric>('requests')
+  const [editing, setEditing] = useState(false)
   const detail = useUsage({ range, apiKeyId: keyUsage.api_key_id })
   const data = detail.data
 
@@ -34,6 +36,9 @@ export function KeyDetail({ keyUsage, range }: { keyUsage: KeyUsage; range: Usag
           </h2>
           <span className="text-[13px] text-muted">{keyUsage.application}</span>
         </div>
+        <Button size="sm" onClick={() => setEditing(true)}>
+          {keyUsage.budget ? 'Edit budget' : 'Set budget'}
+        </Button>
       </div>
 
       {detail.isPending ? (
@@ -109,6 +114,7 @@ export function KeyDetail({ keyUsage, range }: { keyUsage: KeyUsage; range: Usag
           </div>
         </div>
       )}
+      {editing && <SetBudgetDialog keyUsage={keyUsage} onClose={() => setEditing(false)} />}
     </Card>
   )
 }

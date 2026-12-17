@@ -1,11 +1,10 @@
-# Admin and privacy API paths of the usage module. x-weir-task marks work still to do.
+# Admin API paths of the usage module. x-weir-task marks work still to do.
 /admin/v1/usage:
   get:
     operationId: getUsage
     summary: Usage and cost
     tags:
     - usage
-    x-weir-task: T36
     security:
     - session: []
     parameters:
@@ -42,7 +41,6 @@
     summary: List budgets
     tags:
     - usage
-    x-weir-task: T40
     security:
     - session: []
     parameters:
@@ -87,7 +85,6 @@
     summary: Set a budget
     tags:
     - usage
-    x-weir-task: T40
     security:
     - session: []
       csrf: []
@@ -111,7 +108,6 @@
     summary: Remove a budget
     tags:
     - usage
-    x-weir-task: T40
     security:
     - session: []
       csrf: []

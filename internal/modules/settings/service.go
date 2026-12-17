@@ -194,3 +194,12 @@ func (s service) DefaultProjectID(ctx context.Context) (uuid.UUID, error) {
 	}
 	return projects[0].ID, nil
 }
+
+// Timezone implements Service.
+func (s service) Timezone(ctx context.Context) (string, error) {
+	org, err := dbgen.New(s.deps.DB.Pool).GetOrganization(ctx)
+	if err != nil {
+		return "", fmt.Errorf("settings: read organization: %w", err)
+	}
+	return org.Timezone, nil
+}

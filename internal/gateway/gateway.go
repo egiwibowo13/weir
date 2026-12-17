@@ -26,6 +26,7 @@ type Deps struct {
 	Audit   audit.Trail    // nil records nothing
 	Limiter usage.Limiter  // nil limits nothing
 	Usage   usage.Recorder // nil counts nothing
+	Budgets usage.Budgets  // nil checks no budget
 	Logger  *slog.Logger
 	Tracer  *telemetry.Tracer // nil records no spans
 }

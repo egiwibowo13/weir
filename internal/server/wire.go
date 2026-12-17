@@ -84,7 +84,8 @@ func Wire(d Deps) App {
 	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service(), Projects: settingsMod.Service(), Logger: d.Logger})
 	policyMod.UseApps(appsMod.Service())
 	catalogMod.UseApplications(appsMod)
-	usageMod := usage.New(usage.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Apps: appsMod.Service(), Logger: d.Logger})
+	usageMod := usage.New(usage.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Apps: appsMod.Service(), Zoner: settingsMod.Service(), Logger: d.Logger})
+	reportingMod.UseBudgets(usageMod.Service())
 	catalogMod.UseTraffic(reportingMod.Service())
 	privacyMod.UseHits(reportingMod.Service())
 	auditMod.UseDirectory(directory{apps: appsMod.Service(), identity: identityMod.Service(), catalog: catalogMod.Service()})
@@ -117,7 +118,7 @@ func Wire(d Deps) App {
 		},
 		Gateway: gateway.New(gateway.Deps{
 			Apps: appsMod.Service(), Catalog: catalogMod.Service(),
-			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Audit: auditMod.Service(), Limiter: usageMod.Limiter(), Usage: usageMod.Recorder(), Logger: d.Logger, Tracer: d.Tracer,
+			Privacy: privacyMod.Service(), Policy: policyMod.Service(), Audit: auditMod.Service(), Limiter: usageMod.Limiter(), Usage: usageMod.Recorder(), Budgets: usageMod.Budgets(), Logger: d.Logger, Tracer: d.Tracer,
 		}),
 	}
 }

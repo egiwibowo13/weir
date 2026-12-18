@@ -36,6 +36,8 @@ type Module struct {
 	writer *writer
 	svc    service
 	names  Directory // may be nil, events then carry no names
+	// retention gives the days to keep, read at each maintenance run.
+	retention RetentionSource
 }
 
 // New builds the module. Events are queued until Run writes them.
@@ -69,6 +71,13 @@ func (m *Module) UseDirectory(d Directory) {
 	m.names = d
 }
 
+// UseRetention sets where the retention is read at each maintenance run, so that
+// a change applies without a restart. Call it before Run. Without it, or when
+// the read fails, Deps.RetentionDays applies.
+func (m *Module) UseRetention(source RetentionSource) {
+	m.retention = source
+}
+
 // Routes registers the admin API routes of the module.
 func (m *Module) Routes(r chi.Router) {
 	r.Get("/events", m.listEvents)
@@ -79,7 +88,16 @@ func (m *Module) Routes(r chi.Router) {
 
 // Maintain creates the monthly partitions that are due and applies retention.
 func (m *Module) Maintain(ctx context.Context) error {
-	return maintain(ctx, m.deps.DB, m.deps.Clock.Now(), m.deps.RetentionDays)
+	days := m.deps.RetentionDays
+	if m.retention != nil {
+		current, err := m.retention.RetentionDays(ctx)
+		if err != nil {
+			m.logger.WarnContext(ctx, "retention could not be read, using the value at start")
+		} else {
+			days = current
+		}
+	}
+	return maintain(ctx, m.deps.DB, m.deps.Clock.Now(), days)
 }
 
 // Flush writes what is queued, for a command that does one thing and ends.

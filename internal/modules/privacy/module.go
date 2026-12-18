@@ -1,6 +1,7 @@
 package privacy
 
 import (
+	"context"
 	"log/slog"
 	"slices"
 	"time"
@@ -33,11 +34,10 @@ type Module struct {
 
 // New builds the module.
 func New(deps Deps) *Module {
-	url := ""
-	if deps.NER.Enabled {
-		url = deps.NER.URL
+	var ner Detector
+	if deps.NER.URL != "" {
+		ner = detectors.NewNER(deps.NER.URL, time.Duration(deps.NER.TimeoutMS)*time.Millisecond)
 	}
-	active := StandardDetectors(url, time.Duration(deps.NER.TimeoutMS)*time.Millisecond)
 	if deps.Clock == nil {
 		deps.Clock = clock.System{}
 	}
@@ -45,7 +45,7 @@ func New(deps Deps) *Module {
 		deps.Logger = slog.New(slog.DiscardHandler)
 	}
 	classes := &classifier{store: dbStore{deps.DB}, clock: deps.Clock}
-	packs := &packed{all: active, timeout: defaultTimeout, clock: deps.Clock, logger: deps.Logger, admin: classes.load}
+	packs := &packed{all: builtin(), ner: ner, nerDefault: deps.NER.Enabled, timeout: defaultTimeout, clock: deps.Clock, logger: deps.Logger, admin: classes.load}
 	return &Module{
 		deps: deps, svc: service{Engine: limit(packs), classifier: classes}, packs: packs,
 		admin: newAdmin(deps, dbStore{deps.DB}, classes),
@@ -57,6 +57,15 @@ func New(deps Deps) *Module {
 // without it every detector runs.
 func (m *Module) UsePacks(source PackSource) {
 	m.packs.source = source
+	if n, ok := source.(NERSource); ok {
+		m.packs.nerOn = n.NEREnabled
+	}
+}
+
+// Reload applies a change of the packs or the NER switch at once, without a
+// restart. It is safe while requests run.
+func (m *Module) Reload(ctx context.Context) error {
+	return m.packs.Reload(ctx)
 }
 
 // UseHits connects the module that counts detections, which is built after

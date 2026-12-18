@@ -63,6 +63,9 @@ type App struct {
 	Privacy func(chi.Router)
 	// Policies reloads published policies until its context ends.
 	Policies func(context.Context)
+	// SettingsChanges reloads what depends on the settings when another instance
+	// changes one, until its context ends.
+	SettingsChanges func(context.Context)
 	// Gateway serves the data plane under /v1.
 	Gateway *gateway.Gateway
 	// Health checks the providers until its context ends.
@@ -79,8 +82,23 @@ func Wire(d Deps) App {
 	privacyMod := privacy.New(privacy.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), NER: d.NER, Logger: d.Logger})
 	reportingMod := reporting.New(reporting.Deps{DB: d.DB, Clock: d.Clock, Classifier: privacyMod.Service(), Logger: d.Logger})
 	policyMod := policy.New(policy.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Privacy: privacyMod.Service(), Traffic: reportingMod.Service(), Logger: d.Logger})
-	settingsMod := settings.New(settings.Deps{DB: d.DB, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Policy: policyMod.Service(), Logger: d.Logger})
+	settingsMod := settings.New(settings.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Catalog: catalogMod.Service(), Policy: policyMod.Service(), Logger: d.Logger})
 	privacyMod.UsePacks(settingsMod.Service())
+	auditMod.UseRetention(settingsMod.Service())
+	// A change in the dashboard applies at once, without a restart: the detectors
+	// are rebuilt and the retention is applied.
+	logger := d.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	settingsMod.OnChange(func(ctx context.Context) {
+		if err := privacyMod.Reload(ctx); err != nil {
+			logger.WarnContext(ctx, "detector settings could not be reloaded", slog.String("error", err.Error()))
+		}
+		if err := auditMod.Maintain(ctx); err != nil {
+			logger.WarnContext(ctx, "audit retention could not be applied", slog.String("error", err.Error()))
+		}
+	})
 	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service(), Projects: settingsMod.Service(), Logger: d.Logger})
 	policyMod.UseApps(appsMod.Service())
 	catalogMod.UseApplications(appsMod)
@@ -109,8 +127,8 @@ func Wire(d Deps) App {
 	return App{
 		Admin: r, Settings: settingsMod.Service(), Identity: identityMod.Service(), Apps: appsMod.Service(),
 		Health:   catalogMod.Monitor(usageMod.Service()),
-		Policies: policyMod.Listen,
-		Audit:    auditMod.Run, PrepareAudit: auditMod.Maintain,
+		Policies: policyMod.Listen, SettingsChanges: settingsMod.Listen,
+		Audit: auditMod.Run, PrepareAudit: auditMod.Maintain,
 		Usage: usageMod.Run,
 		Privacy: func(r chi.Router) {
 			r.Use(appsMod.Service().Authenticate, rateLimit(usageMod.Limiter()))

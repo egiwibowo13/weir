@@ -120,6 +120,7 @@ func Run(ctx context.Context, cfg *config.Config, logOutput io.Writer, opts Opti
 	defer background(ctx, app.Apps.Listen)()
 	defer background(ctx, app.Health)()
 	defer background(ctx, app.Policies)()
+	defer background(ctx, app.SettingsChanges)()
 
 	var listenConfig net.ListenConfig
 	dataListener, err := listenConfig.Listen(ctx, "tcp", cfg.Server.DataPlaneAddr)

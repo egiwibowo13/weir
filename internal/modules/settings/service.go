@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"sync"
+	"sync/atomic"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -18,11 +20,20 @@ import (
 
 const defaultProject = "default"
 
-type service struct{ deps Deps }
+type service struct {
+	deps Deps
+	// managed lists the settings that weir.yaml sets, known after Sync.
+	managed atomic.Pointer[[]string]
+	// instance tells our own events from those of other instances.
+	instance string
+	mu       sync.Mutex
+	hooks    []func(context.Context)
+}
 
 // Sync is safe to run on every start and from several instances. It applies the
 // organization, then the catalog, then the policies.
-func (s service) Sync(ctx context.Context, cfg *config.Config) error {
+func (s *service) Sync(ctx context.Context, cfg *config.Config) error {
+	s.managed.Store(managedKeys(cfg))
 	err := s.deps.DB.WithTx(ctx, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		if err := q.LockSettings(ctx); err != nil {
@@ -156,7 +167,7 @@ func syncProject(ctx context.Context, q *dbgen.Queries, cfg *config.Config) erro
 
 // warnPacks tells the operator when the chosen packs leave out secrets, which
 // run all the same.
-func (s service) warnPacks(ctx context.Context) error {
+func (s *service) warnPacks(ctx context.Context) error {
 	packs, err := s.DetectorPacks(ctx)
 	if err != nil {
 		return err
@@ -167,24 +178,38 @@ func (s service) warnPacks(ctx context.Context) error {
 	return nil
 }
 
-// DetectorPacks implements Service. Sync has already written the values of
-// weir.yaml over the stored ones.
-func (s service) DetectorPacks(ctx context.Context) ([]string, error) {
+// storedSettings is the part of organization.settings that has a field in the API.
+type storedSettings struct {
+	DefaultMode   string   `json:"default_mode"`
+	DetectorPacks []string `json:"detector_packs"`
+	NEREnabled    bool     `json:"ner_enabled"`
+	RetentionDays int      `json:"retention_days"`
+}
+
+func (s *service) stored(ctx context.Context) (storedSettings, error) {
 	org, err := dbgen.New(s.deps.DB.Pool).GetOrganization(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("settings: read organization: %w", err)
+		return storedSettings{}, fmt.Errorf("settings: read organization: %w", err)
 	}
-	var stored struct {
-		DetectorPacks []string `json:"detector_packs"`
+	var out storedSettings
+	if err := json.Unmarshal(org.Settings, &out); err != nil {
+		return storedSettings{}, fmt.Errorf("settings: decode settings: %w", err)
 	}
-	if err := json.Unmarshal(org.Settings, &stored); err != nil {
-		return nil, fmt.Errorf("settings: decode settings: %w", err)
+	return out, nil
+}
+
+// DetectorPacks implements Service. Sync has already written the values of
+// weir.yaml over the stored ones.
+func (s *service) DetectorPacks(ctx context.Context) ([]string, error) {
+	stored, err := s.stored(ctx)
+	if err != nil {
+		return nil, err
 	}
 	return stored.DetectorPacks, nil
 }
 
 // DefaultProjectID implements Service.
-func (s service) DefaultProjectID(ctx context.Context) (uuid.UUID, error) {
+func (s *service) DefaultProjectID(ctx context.Context) (uuid.UUID, error) {
 	projects, err := dbgen.New(s.deps.DB.Pool).ListProjects(ctx)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("settings: list projects: %w", err)
@@ -196,10 +221,45 @@ func (s service) DefaultProjectID(ctx context.Context) (uuid.UUID, error) {
 }
 
 // Timezone implements Service.
-func (s service) Timezone(ctx context.Context) (string, error) {
+func (s *service) Timezone(ctx context.Context) (string, error) {
 	org, err := dbgen.New(s.deps.DB.Pool).GetOrganization(ctx)
 	if err != nil {
 		return "", fmt.Errorf("settings: read organization: %w", err)
 	}
 	return org.Timezone, nil
+}
+
+// RetentionDays implements audit.RetentionSource.
+func (s *service) RetentionDays(ctx context.Context) (int, error) {
+	stored, err := s.stored(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return stored.RetentionDays, nil
+}
+
+// NEREnabled implements privacy.NERSource.
+func (s *service) NEREnabled(ctx context.Context) (bool, error) {
+	stored, err := s.stored(ctx)
+	if err != nil {
+		return false, err
+	}
+	return stored.NEREnabled, nil
+}
+
+// managedKeys lists the settings that weir.yaml sets.
+func managedKeys(cfg *config.Config) *[]string {
+	keys := []string{}
+	if cfg.Has("organization.name") {
+		keys = append(keys, "name")
+	}
+	if cfg.Has("organization.timezone") {
+		keys = append(keys, "timezone")
+	}
+	for _, f := range fileSettings(cfg) {
+		if cfg.Has(f.fileKey) {
+			keys = append(keys, f.key)
+		}
+	}
+	return &keys
 }

@@ -17,11 +17,16 @@ const packTTL = 5 * time.Second
 
 // packed scans with the detectors of the chosen packs only.
 type packed struct {
-	all     []Detector
+	all     []Detector // the built in detectors
 	timeout time.Duration
 	clock   clock.Clock
 	logger  *slog.Logger
 	source  PackSource // set before serving; nil runs every detector
+	// ner is the detector of the NER service, nil without a URL. Whether it runs
+	// follows nerOn, or nerDefault while the choice is not read.
+	ner        Detector
+	nerDefault bool
+	nerOn      func(context.Context) (bool, error) // nil when source has no switch
 	// admin returns what the admin turned off or added. Nil changes nothing.
 	admin func(context.Context) (*snapshot, error)
 
@@ -65,13 +70,62 @@ func (p *packed) withAdmin(ctx context.Context, active []Detector) []Detector {
 	return append(out, snap.custom...)
 }
 
+// everything is what runs while the choice is not known. Finding too much is
+// the safe side.
+func (p *packed) everything() []Detector {
+	if p.ner != nil && p.nerDefault {
+		return append(slices.Clone(p.all), p.ner)
+	}
+	return p.all
+}
+
+// read returns the detectors of the chosen packs and, when switched on, the NER
+// detector.
+func (p *packed) read(ctx context.Context) ([]Detector, error) {
+	chosen, err := p.source.DetectorPacks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	nerOn := p.nerDefault
+	if p.nerOn != nil {
+		if nerOn, err = p.nerOn(ctx); err != nil {
+			return nil, err
+		}
+	}
+	active := inPacks(p.all, chosen)
+	if p.ner != nil && nerOn {
+		active = append(slices.Clone(active), p.ner)
+	}
+	return active, nil
+}
+
+// Reload reads the packs at once and swaps them in, so that a change applies
+// without waiting for the refresh. Requests that are running go on with the
+// detectors they have. The previous ones stay when the read fails.
+func (p *packed) Reload(ctx context.Context) error {
+	if p.source == nil {
+		return nil
+	}
+	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	active, err := p.read(readCtx)
+	if err != nil {
+		return err
+	}
+	now := p.clock.Now()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.active, p.loaded, p.expires = active, true, now.Add(packTTL)
+	return nil
+}
+
 // detectors returns what a scan runs. Once the packs are read, one request at a
 // time refreshes them while the others go on with what is there, and they stay
 // in use when they cannot be read. Before that every detector runs, as finding
 // too much is the safe side.
 func (p *packed) detectors(ctx context.Context) []Detector {
 	if p.source == nil {
-		return p.all
+		return p.everything()
 	}
 	now := p.clock.Now()
 	p.mu.Lock()
@@ -93,17 +147,17 @@ func (p *packed) detectors(ctx context.Context) []Detector {
 	}
 	readCtx, cancel := context.WithTimeout(readCtx, readTimeout)
 	defer cancel()
-	chosen, err := p.source.DetectorPacks(readCtx)
+	next, err := p.read(readCtx)
 	if err != nil {
 		p.logger.WarnContext(ctx, "detector packs could not be read", slog.String("error", err.Error()))
 		if loaded {
 			return active
 		}
-		return p.all
+		return p.everything()
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.active, p.loaded, p.expires = inPacks(p.all, chosen), true, now.Add(packTTL)
+	p.active, p.loaded, p.expires = next, true, now.Add(packTTL)
 	return p.active
 }
 

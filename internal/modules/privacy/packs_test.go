@@ -99,3 +99,55 @@ func TestDetectorPacksRefresh(t *testing.T) {
 		}
 	}
 }
+
+type fakeNER struct {
+	fakePacks
+	on bool
+}
+
+func (f *fakeNER) NEREnabled(context.Context) (bool, error) { return f.on, nil }
+
+// Reload applies a change of the packs or the NER switch at once, before the
+// refresh time passes, and the scans that follow use the new detectors.
+func TestReloadAppliesWithoutWaiting(t *testing.T) {
+	now := &testClock{now: time.Unix(0, 0)}
+	source := &fakeNER{fakePacks: fakePacks{packs: []string{"global", "indonesia", "secrets"}}}
+	module := New(Deps{Clock: now})
+	module.packs.ner = fake{id: "NER", detect: func(context.Context, string) ([]Span, error) {
+		return []Span{{Type: "PERSON", Start: 0, End: 1}}, nil
+	}}
+	module.UsePacks(source)
+	svc := module.Service()
+
+	if got := scanTypes(t, svc); !slices.Equal(got, []string{"EMAIL", "ID_NIK", "SECRET_API_KEY"}) {
+		t.Fatalf("before: %v", got)
+	}
+	source.packs, source.on = []string{"indonesia"}, true
+	if got := scanTypes(t, svc); slices.Contains(got, "PERSON") || !slices.Contains(got, "EMAIL") {
+		t.Fatalf("cached read changed early: %v", got)
+	}
+	if err := module.Reload(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := scanTypes(t, svc); !slices.Equal(got, []string{"ID_NIK", "PERSON", "SECRET_API_KEY"}) {
+		t.Errorf("after reload: %v", got)
+	}
+
+	// Secrets stay on when no pack is chosen, and a failed reload keeps the detectors.
+	source.packs = []string{}
+	source.on = false
+	if err := module.Reload(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := scanTypes(t, svc); !slices.Equal(got, []string{"SECRET_API_KEY"}) {
+		t.Errorf("no packs: %v", got)
+	}
+	source.err = errors.New("down")
+	source.packs = []string{"global"}
+	if err := module.Reload(context.Background()); err == nil {
+		t.Error("expected the read error")
+	}
+	if got := scanTypes(t, svc); !slices.Equal(got, []string{"SECRET_API_KEY"}) {
+		t.Errorf("after failed reload: %v", got)
+	}
+}

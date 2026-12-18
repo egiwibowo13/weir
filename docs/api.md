@@ -88,6 +88,9 @@ pagination: `?limit=50&cursor=...` returns `{ "data": [...], "next_cursor": "...
 | Settings | `GET /settings`, `PATCH /settings` |
 | Alerts | `GET /alerts?open=true`, `POST /alerts/{id}/resolve` |
 
+`PATCH /settings` applies at once, without a restart. A field that weir.yaml sets is refused with `409 managed_by_file`;
+`GET /settings` lists those fields in `managed_by_file`. The audit event records the changed keys only.
+
 Errors: `{ "error": { "code": "validation_failed", "message": "...", "fields": { "name": "Required" } } }`.
 
 ## Metrics

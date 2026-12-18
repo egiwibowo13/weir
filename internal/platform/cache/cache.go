@@ -23,6 +23,8 @@ const (
 const (
 	EventKeyRevoked      = "key_revoked"
 	EventPolicyPublished = "policy_published"
+	// EventSettingsChanged has the sender instance as ID, which skips its own.
+	EventSettingsChanged = "settings_changed"
 )
 
 // Event is a cache invalidation message shared by all instances.

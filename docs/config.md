@@ -25,6 +25,10 @@ In compose, set `POSTGRES_PASSWORD` in `.env` with a URL safe value. The file bu
 Every section is optional. Entities defined in the file are marked `managed_by_file` and are read only in
 the dashboard.
 
+Settings you save in the dashboard (name, timezone, default mode, detector packs, NER switch and retention)
+apply at once on every instance, with no restart. A setting that the file sets is read only in the
+dashboard and is changed in the file. The `secrets` pack always runs, whatever `detector_packs` lists.
+
 ```yaml
 server:
   data_plane_addr: ":8080"

@@ -47,6 +47,12 @@ type PackSource interface {
 	DetectorPacks(ctx context.Context) ([]string, error)
 }
 
+// NERSource tells whether the NER detector is switched on. A PackSource may
+// also implement it. Without it weir.yaml decides, when the module starts.
+type NERSource interface {
+	NEREnabled(ctx context.Context) (bool, error)
+}
+
 // DataClass is how sensitive data is, from public up to restricted.
 type DataClass string
 

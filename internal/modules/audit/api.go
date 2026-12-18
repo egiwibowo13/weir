@@ -130,3 +130,9 @@ type Names struct {
 	Models       map[uuid.UUID]string
 	Providers    map[uuid.UUID]string
 }
+
+// RetentionSource tells how many days of events to keep, zero for all. The
+// settings module implements it.
+type RetentionSource interface {
+	RetentionDays(ctx context.Context) (int, error)
+}

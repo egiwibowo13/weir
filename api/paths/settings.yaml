@@ -5,7 +5,6 @@
     summary: Organization settings
     tags:
     - settings
-    x-weir-task: T36
     security:
     - session: []
     responses:
@@ -22,7 +21,6 @@
     summary: Update settings
     tags:
     - settings
-    x-weir-task: T36
     security:
     - session: []
       csrf: []

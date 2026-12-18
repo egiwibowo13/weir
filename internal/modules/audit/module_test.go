@@ -51,3 +51,35 @@ func TestWithoutDatabase(t *testing.T) {
 		t.Error("still queued")
 	}
 }
+
+type fakeRetention struct {
+	days  int
+	err   error
+	reads int
+}
+
+func (f *fakeRetention) RetentionDays(context.Context) (int, error) {
+	f.reads++
+	return f.days, f.err
+}
+
+// The retention is read at every run, so a change applies without a restart.
+func TestMaintainReadsRetentionEachRun(t *testing.T) {
+	m := New(Deps{DB: migrated(t), RetentionDays: 0})
+	source := &fakeRetention{days: 30}
+	m.UseRetention(source)
+	for i, days := range []int{30, 90, 0} {
+		source.days = days
+		if err := m.Maintain(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if source.reads != i+1 {
+			t.Errorf("run %d read the retention %d times", i+1, source.reads)
+		}
+	}
+	// An unreadable value does not stop the run.
+	source.err = context.DeadlineExceeded
+	if err := m.Maintain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}

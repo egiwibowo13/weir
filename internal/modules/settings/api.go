@@ -19,6 +19,10 @@ type Service interface {
 	// when it sets them, otherwise what is stored for the dashboard. Nil means
 	// none are stored.
 	DetectorPacks(ctx context.Context) ([]string, error)
+	// RetentionDays returns the days of audit events to keep, zero for all.
+	RetentionDays(ctx context.Context) (int, error)
+	// NEREnabled tells whether the NER detector is switched on.
+	NEREnabled(ctx context.Context) (bool, error)
 	// Timezone returns the IANA timezone of the organization.
 	Timezone(ctx context.Context) (string, error)
 }

@@ -1,0 +1,8 @@
+# Override for scripts/loadtest.py, applied after scripts/e2e/compose.e2e.yml.
+# Replaces the slow Python fake upstream with the static Go binary built by the script.
+services:
+  mock:
+    image: alpine:3
+    command: ["/app/mock", "-addr", ":9000"]
+    volumes: !override
+      - ../../scripts/loadtest/bin/mock:/app/mock:ro

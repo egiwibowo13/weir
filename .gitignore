@@ -33,3 +33,4 @@ Thumbs.db
 
 # graphify knowledge graph, rebuilt by graphify update
 graphify-out/
+/scripts/loadtest/bin/

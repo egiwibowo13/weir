@@ -1,10 +1,47 @@
-# Weir
+<h1 align="center">Weir</h1>
 
-Weir is an open source AI gateway for privacy and data governance. It sits between your applications and
-model providers, speaks the OpenAI API, and decides for every request what may leave your network:
-allow it, tokenize or mask sensitive values, keep it on a local model, or block it.
+<p align="center">
+  <strong>Decide what leaves your network before it reaches an AI model.</strong><br>
+  A self hosted AI gateway for privacy and data governance. Drop in, OpenAI compatible.
+</p>
+
+<p align="center">
+  <img src="docs/assets/concept.svg" alt="Weir sits between your apps and model providers. It detects sensitive values, applies a policy (allow, mask, keep local or block) and writes an audit log of types and counts." width="900">
+</p>
+
+Every prompt your team sends to a cloud model can carry emails, ID numbers, health details or API keys.
+Weir sits in the middle, reads each request, and applies your policy before anything leaves. Your apps
+change one line: the base URL.
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:8080/v1", api_key="wr_live_...")
+client.chat.completions.create(
+    model="chat_default",
+    messages=[{"role": "user", "content": "Mail rina@example.com the summary"}],
+)
+# The provider sees <<EMAIL_2c91a0f3>>. Your app gets the real address back in the answer.
+```
 
 Pronounced "weer" (rhymes with "beer").
+
+## Why Weir
+
+| Without a gateway | With Weir |
+|---|---|
+| Each app handles privacy on its own, or not at all | One policy for every app and every provider |
+| Secrets and personal data go to the cloud in plain text | Masked, kept on a local model, or blocked |
+| No record of what was sent | Hash chained audit log of types and counts, never content |
+| Costs and keys are scattered | Per application keys, rate limits, budgets and alerts |
+| Indonesian IDs are missed by generic tools | Built in NIK, NPWP, KK, BPJS and more |
+
+## Four outcomes per request
+
+* **Allow.** Nothing sensitive found. The request goes to the model you chose.
+* **Mask.** Sensitive values become tokens like `<<EMAIL_2c91a0f3>>` on the way out and are restored in the answer.
+* **Keep local.** The request is routed to your own model (for example Ollama) and never reaches the cloud.
+* **Block.** Secrets and keys stop at the gateway with a clear error.
 
 ## What it does
 

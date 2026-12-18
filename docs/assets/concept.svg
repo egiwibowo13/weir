@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">How Weir works</title>
+  <desc id="d">Applications send requests to Weir. Weir detects sensitive values and applies a policy: allow, mask, keep on a local model, or block. Every decision is written to an audit log that stores types and counts only.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="440" rx="20" fill="url(#bg)"/>
+
+  <!-- Apps -->
+  <g>
+    <rect x="40" y="130" width="170" height="160" rx="14" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+    <text x="125" y="162" text-anchor="middle" fill="#e2e8f0" font-size="16" font-weight="700">Your apps</text>
+    <text x="125" y="186" text-anchor="middle" fill="#94a3b8" font-size="12">any OpenAI SDK</text>
+    <rect x="62" y="206" width="126" height="26" rx="6" fill="#0f172a" stroke="#334155"/>
+    <text x="125" y="223" text-anchor="middle" fill="#cbd5e1" font-size="12">chatbot</text>
+    <rect x="62" y="240" width="126" height="26" rx="6" fill="#0f172a" stroke="#334155"/>
+    <text x="125" y="257" text-anchor="middle" fill="#cbd5e1" font-size="12">agents, scripts</text>
+  </g>
+
+  <!-- Request text -->
+  <text x="262" y="196" text-anchor="middle" fill="#94a3b8" font-size="11">"Mail rina@example.com"</text>
+  <line x1="212" y1="210" x2="312" y2="210" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Weir core -->
+  <g>
+    <rect x="316" y="90" width="240" height="240" rx="18" fill="url(#core)"/>
+    <text x="436" y="126" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="800" letter-spacing="1">WEIR</text>
+    <text x="436" y="146" text-anchor="middle" fill="#ccfbf1" font-size="12">privacy gateway</text>
+
+    <rect x="338" y="164" width="196" height="34" rx="8" fill="#0f766e"/>
+    <text x="436" y="186" text-anchor="middle" fill="#f0fdfa" font-size="13">1  Detect sensitive values</text>
+    <rect x="338" y="206" width="196" height="34" rx="8" fill="#0f766e"/>
+    <text x="436" y="228" text-anchor="middle" fill="#f0fdfa" font-size="13">2  Apply policy</text>
+    <rect x="338" y="248" width="196" height="34" rx="8" fill="#0f766e"/>
+    <text x="436" y="270" text-anchor="middle" fill="#f0fdfa" font-size="13">3  Tokenize and restore</text>
+    <text x="436" y="310" text-anchor="middle" fill="#ccfbf1" font-size="11">keys, limits, budgets</text>
+  </g>
+
+  <!-- Outcomes -->
+  <line x1="558" y1="150" x2="650" y2="86" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="558" y1="190" x2="650" y2="170" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="558" y1="232" x2="650" y2="254" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="558" y1="274" x2="650" y2="338" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+  <g font-size="14" font-weight="700">
+    <rect x="654" y="56" width="266" height="58" rx="12" fill="#1e293b" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="674" y="80" fill="#4ade80">Allow</text>
+    <text x="674" y="100" fill="#94a3b8" font-size="12" font-weight="400">clean request goes to the cloud model</text>
+
+    <rect x="654" y="140" width="266" height="58" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="674" y="164" fill="#7dd3fc">Mask</text>
+    <text x="674" y="184" fill="#94a3b8" font-size="12" font-weight="400">&lt;&lt;EMAIL_2c91a0f3&gt;&gt; leaves, real value stays</text>
+
+    <rect x="654" y="224" width="266" height="58" rx="12" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="674" y="248" fill="#fbbf24">Keep local</text>
+    <text x="674" y="268" fill="#94a3b8" font-size="12" font-weight="400">NIK and health data stay on your own model</text>
+
+    <rect x="654" y="308" width="266" height="58" rx="12" fill="#1e293b" stroke="#ef4444" stroke-width="1.5"/>
+    <text x="674" y="332" fill="#f87171">Block</text>
+    <text x="674" y="352" fill="#94a3b8" font-size="12" font-weight="400">API keys and secrets never go out</text>
+  </g>
+
+  <!-- Audit -->
+  <line x1="436" y1="334" x2="436" y2="382" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+  <rect x="316" y="386" width="240" height="38" rx="10" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="436" y="410" text-anchor="middle" fill="#cbd5e1" font-size="12">Audit log: types and counts, never content</text>
+
+  <text x="40" y="60" fill="#e2e8f0" font-size="20" font-weight="700">Decide what leaves your network</text>
+  <text x="40" y="82" fill="#94a3b8" font-size="13">One gateway between your apps and every model provider.</text>
+</svg>

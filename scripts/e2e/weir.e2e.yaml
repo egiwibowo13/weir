@@ -1,0 +1,40 @@
+# Config used by scripts/e2e.py. Providers point at the fake upstream.
+server:
+  data_plane_addr: ":8080"
+  admin_addr: ":8081"
+  public_base_url: "http://localhost:8080"
+
+organization:
+  name: "E2E"
+  timezone: "UTC"
+
+privacy:
+  default_mode: balanced
+  detector_packs: [global, indonesia, secrets]
+  ner:
+    enabled: false
+
+providers:
+  cloud:
+    kind: openai_compatible
+    base_url: "http://mock:9000/cloud/v1"
+    api_key: ${E2E_UPSTREAM_KEY}
+    posture: { location: "Cloud", zero_retention: enabled, training_use: "no" }
+  local:
+    kind: ollama
+    base_url: "http://mock:9000/local"
+    posture: { location: "Local", zero_retention: local_only, training_use: "no" }
+
+models:
+  cloud_model: { provider: cloud, model: "mock-cloud", display_name: "Mock cloud", max_class: confidential }
+  local_model: { provider: local, model: "mock-local", display_name: "Mock local", max_class: restricted }
+
+routes:
+  chat_default: { primary: cloud_model }
+  chat_private: { primary: local_model }
+
+policies:
+  files: ["./policies/default.yaml"]
+
+audit:
+  retention_days: 30

@@ -1,0 +1,27 @@
+# Override for scripts/e2e.py. Used together with deploy/compose/docker-compose.yml.
+# Paths are relative to deploy/compose.
+services:
+  weir:
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mock:
+        condition: service_started
+    environment:
+      E2E_UPSTREAM_KEY: e2e-upstream-key
+    volumes: !override
+      - ../../scripts/e2e/weir.e2e.yaml:/etc/weir/weir.yaml:ro
+      - ../../scripts/e2e/policy.yaml:/etc/weir/policies/default.yaml:ro
+
+  ner:
+    profiles: ["never"]
+
+  mock:
+    image: python:3.12-alpine
+    command: ["python", "/app/mock_upstream.py"]
+    volumes:
+      - ../../scripts/e2e/mock_upstream.py:/app/mock_upstream.py:ro
+    ports:
+      - "127.0.0.1:9000:9000"

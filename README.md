@@ -126,4 +126,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [
 
 ## License
 
-See [LICENSE](LICENSE).
+Weir is open source under the [Apache License 2.0](LICENSE). You may use, modify and distribute it,
+including for commercial purposes, as long as you keep the license and copyright notices.

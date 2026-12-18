@@ -1,0 +1,16 @@
+policy_set: default
+policies:
+  - name: block_secrets
+    description: "Never send credentials"
+    when:
+      detection: [SECRET_API_KEY, PRIVATE_KEY, DB_CONNECTION]
+    then:
+      action: block
+      message: "Request contains credentials"
+  - name: keep_nik_local
+    description: "National ID numbers stay on the local model"
+    when:
+      detection: [ID_NIK]
+    then:
+      action: route
+      target: chat_private

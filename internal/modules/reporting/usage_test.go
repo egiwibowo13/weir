@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/usage"
-	"github.com/weirhq/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/modules/usage"
+	"github.com/egiwibowo13/weir/internal/platform/db"
 )
 
 // budgets stands in for the usage module.

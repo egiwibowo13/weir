@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/weirhq/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/platform/config"
 )
 
 // Needs a running NER service: go test -tags ner ./internal/modules/privacy

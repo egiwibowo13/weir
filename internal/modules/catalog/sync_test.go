@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/weirhq/weir/internal/modules/catalog/dbgen"
-	"github.com/weirhq/weir/internal/platform/config"
-	"github.com/weirhq/weir/internal/platform/crypto"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/platform/crypto"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 func ptr[T any](v T) *T { return &v }

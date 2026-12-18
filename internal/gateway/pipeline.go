@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/weirhq/weir/internal/modules/apps"
-	"github.com/weirhq/weir/internal/modules/catalog"
-	"github.com/weirhq/weir/internal/modules/catalog/providers"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/providers"
 )
 
 // Decisions reported in X-Weir-Decision.

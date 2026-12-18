@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weirhq/weir/pkg/privacy"
+	"github.com/egiwibowo13/weir/pkg/privacy"
 )
 
 // TestStructuredRecall keeps the target of blueprint section 10.

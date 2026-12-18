@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/weirhq/weir/pkg/privacy"
+	"github.com/egiwibowo13/weir/pkg/privacy"
 )
 
 const (

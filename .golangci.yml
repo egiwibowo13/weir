@@ -17,7 +17,7 @@ linters:
             - "**/*.go"
             - "!**/internal/modules/audit/**"
           deny:
-            - pkg: github.com/weirhq/weir/internal/modules/audit/
+            - pkg: github.com/egiwibowo13/weir/internal/modules/audit/
               desc: import only the root package of another module (plan 4.2)
         private-identity:
           list-mode: lax
@@ -25,7 +25,7 @@ linters:
             - "**/*.go"
             - "!**/internal/modules/identity/**"
           deny:
-            - pkg: github.com/weirhq/weir/internal/modules/identity/
+            - pkg: github.com/egiwibowo13/weir/internal/modules/identity/
               desc: import only the root package of another module (plan 4.2)
         private-apps:
           list-mode: lax
@@ -33,7 +33,7 @@ linters:
             - "**/*.go"
             - "!**/internal/modules/apps/**"
           deny:
-            - pkg: github.com/weirhq/weir/internal/modules/apps/
+            - pkg: github.com/egiwibowo13/weir/internal/modules/apps/
               desc: import only the root package of another module (plan 4.2)
         private-catalog:
           list-mode: lax
@@ -41,9 +41,9 @@ linters:
             - "**/*.go"
             - "!**/internal/modules/catalog/**"
           allow:
-            - github.com/weirhq/weir/internal/modules/catalog/providers
+            - github.com/egiwibowo13/weir/internal/modules/catalog/providers
           deny:
-            - pkg: github.com/weirhq/weir/internal/modules/catalog/
+            - pkg: github.com/egiwibowo13/weir/internal/modules/catalog/
               desc: import only the root package of another module (plan 4.2)
         private-privacy:
           list-mode: lax
@@ -51,7 +51,7 @@ linters:
             - "**/*.go"
             - "!**/internal/modules/privacy/**"
           deny:
-            - pkg: github.com/weirhq/weir/internal/modules/privacy/
+            - pkg: github.com/egiwibowo13/weir/internal/modules/privacy/
               desc: import only the root package of another module (plan 4.2)
         private-policy:
           list-mode: lax
@@ -59,7 +59,7 @@ linters:
             - "**/*.go"
             - "!**/internal/modules/policy/**"
           deny:
-            - pkg: github.com/weirhq/weir/internal/modules/policy/
+            - pkg: github.com/egiwibowo13/weir/internal/modules/policy/
               desc: import only the root package of another module (plan 4.2)
         private-settings:
           list-mode: lax
@@ -67,7 +67,7 @@ linters:
             - "**/*.go"
             - "!**/internal/modules/settings/**"
           deny:
-            - pkg: github.com/weirhq/weir/internal/modules/settings/
+            - pkg: github.com/egiwibowo13/weir/internal/modules/settings/
               desc: import only the root package of another module (plan 4.2)
         private-usage:
           list-mode: lax
@@ -75,7 +75,7 @@ linters:
             - "**/*.go"
             - "!**/internal/modules/usage/**"
           deny:
-            - pkg: github.com/weirhq/weir/internal/modules/usage/
+            - pkg: github.com/egiwibowo13/weir/internal/modules/usage/
               desc: import only the root package of another module (plan 4.2)
         private-reporting:
           list-mode: lax
@@ -83,25 +83,25 @@ linters:
             - "**/*.go"
             - "!**/internal/modules/reporting/**"
           deny:
-            - pkg: github.com/weirhq/weir/internal/modules/reporting/
+            - pkg: github.com/egiwibowo13/weir/internal/modules/reporting/
               desc: import only the root package of another module (plan 4.2)
         platform:
           list-mode: lax
           files:
             - "**/internal/platform/**"
           deny:
-            - pkg: github.com/weirhq/weir/internal/modules
+            - pkg: github.com/egiwibowo13/weir/internal/modules
               desc: platform must not import modules (plan 4.2)
-            - pkg: github.com/weirhq/weir/internal/gateway
+            - pkg: github.com/egiwibowo13/weir/internal/gateway
               desc: platform must not import the gateway (plan 4.2)
         modules:
           list-mode: lax
           files:
             - "**/internal/modules/**"
           deny:
-            - pkg: github.com/weirhq/weir/internal/gateway
+            - pkg: github.com/egiwibowo13/weir/internal/gateway
               desc: modules must not import the gateway (plan 4.2)
-            - pkg: github.com/weirhq/weir/internal/server
+            - pkg: github.com/egiwibowo13/weir/internal/server
               desc: modules must not import the server (plan 4.2)
 
 formatters:

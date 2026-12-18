@@ -6,10 +6,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/weirhq/weir/internal/modules/apps"
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/modules/catalog"
-	"github.com/weirhq/weir/internal/modules/identity"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/modules/identity"
 )
 
 // directory names what audit events refer to, by asking the owning modules.

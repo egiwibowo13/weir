@@ -8,9 +8,9 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"github.com/weirhq/weir/internal/modules/apps"
-	"github.com/weirhq/weir/internal/modules/catalog"
-	"github.com/weirhq/weir/internal/platform/telemetry"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/platform/telemetry"
 )
 
 func finish(t *testing.T, g *Gateway) {

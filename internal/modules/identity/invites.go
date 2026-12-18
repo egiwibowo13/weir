@@ -12,11 +12,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/modules/identity/dbgen"
-	"github.com/weirhq/weir/internal/platform/apierror"
-	"github.com/weirhq/weir/internal/platform/crypto"
-	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/modules/identity/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/apierror"
+	"github.com/egiwibowo13/weir/internal/platform/crypto"
+	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
 
 const (

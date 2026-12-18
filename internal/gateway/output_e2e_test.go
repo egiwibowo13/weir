@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weirhq/weir/internal/modules/policy"
-	"github.com/weirhq/weir/internal/modules/privacy"
-	"github.com/weirhq/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/modules/policy"
+	"github.com/egiwibowo13/weir/internal/modules/privacy"
+	"github.com/egiwibowo13/weir/internal/platform/config"
 )
 
 // set chooses what the provider adds to its answers.

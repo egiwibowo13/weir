@@ -15,11 +15,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/weirhq/weir/internal/modules/apps"
-	"github.com/weirhq/weir/internal/platform/config"
-	"github.com/weirhq/weir/internal/platform/crypto"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
-	"github.com/weirhq/weir/internal/platform/telemetry"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/platform/crypto"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/platform/telemetry"
 )
 
 type manualClock struct{ now time.Time }

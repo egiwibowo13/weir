@@ -17,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/oklog/ulid/v2"
 
-	"github.com/weirhq/weir/internal/modules/audit/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/audit/dbgen"
 )
 
 var errEventNotFound = errors.New("audit: event not found")

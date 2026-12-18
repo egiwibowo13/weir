@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/weirhq/weir/internal/modules/catalog/providers"
-	"github.com/weirhq/weir/internal/modules/privacy"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/providers"
+	"github.com/egiwibowo13/weir/internal/modules/privacy"
 )
 
 // restoreResponse puts the values back into every text of a response.

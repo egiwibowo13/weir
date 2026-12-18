@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/weirhq/weir/internal/modules/catalog/providers"
-	"github.com/weirhq/weir/internal/platform/config"
-	"github.com/weirhq/weir/internal/platform/crypto"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/providers"
+	"github.com/egiwibowo13/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/platform/crypto"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 const answer = `{"id":"r","object":"chat.completion","created":1,"model":"m","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"hi"}}]}`

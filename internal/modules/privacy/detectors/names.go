@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/weirhq/weir/detectors/packs"
+	"github.com/egiwibowo13/weir/detectors/packs"
 )
 
 // Names are read from what surrounds them and from a list of common ones. The

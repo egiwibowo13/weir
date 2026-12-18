@@ -8,8 +8,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/weirhq/weir/internal/platform/apierror"
-	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/egiwibowo13/weir/internal/platform/apierror"
+	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
 
 // pathID reads the {id} path parameter. A malformed ID is simply not found.

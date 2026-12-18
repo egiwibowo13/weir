@@ -10,10 +10,10 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/platform/config"
-	"github.com/weirhq/weir/internal/platform/db"
-	"github.com/weirhq/weir/internal/server"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/server"
 )
 
 // version is set at build time with -ldflags.

@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
 )
 
 func TestAdminHandlerWires(t *testing.T) {

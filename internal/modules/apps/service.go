@@ -16,11 +16,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/weirhq/weir/internal/modules/apps/dbgen"
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/modules/identity"
-	"github.com/weirhq/weir/internal/platform/crypto"
-	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/egiwibowo13/weir/internal/modules/apps/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/modules/identity"
+	"github.com/egiwibowo13/weir/internal/platform/crypto"
+	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
 
 const (

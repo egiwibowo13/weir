@@ -12,9 +12,9 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/apps"
-	"github.com/weirhq/weir/internal/modules/usage/dbgen"
-	"github.com/weirhq/weir/internal/platform/cache"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/modules/usage/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/cache"
 )
 
 // Budgets are checked against a counter in Redis that all instances share (plan

@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/catalog/providers"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/providers"
 )
 
 const backoffBase = 200 * time.Millisecond

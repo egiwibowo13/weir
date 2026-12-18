@@ -11,10 +11,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/reporting/dbgen"
-	"github.com/weirhq/weir/internal/modules/usage"
-	"github.com/weirhq/weir/internal/platform/apierror"
-	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/egiwibowo13/weir/internal/modules/reporting/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/usage"
+	"github.com/egiwibowo13/weir/internal/platform/apierror"
+	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
 
 // usageDays is how many days, today included, each range of the usage report

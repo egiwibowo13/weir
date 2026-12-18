@@ -12,9 +12,9 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/redis"
 
-	"github.com/weirhq/weir/internal/modules/usage"
-	"github.com/weirhq/weir/internal/platform/cache"
-	"github.com/weirhq/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/modules/usage"
+	"github.com/egiwibowo13/weir/internal/platform/cache"
+	"github.com/egiwibowo13/weir/internal/platform/config"
 )
 
 func limiterFor(t *testing.T, url string, e *privacyEnv) usage.Limiter {

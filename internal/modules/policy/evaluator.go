@@ -13,8 +13,8 @@ import (
 	"github.com/open-policy-agent/opa/v1/rego"
 	"github.com/open-policy-agent/opa/v1/storage/inmem"
 
-	"github.com/weirhq/weir/internal/modules/policy/dbgen"
-	"github.com/weirhq/weir/internal/platform/cache"
+	"github.com/egiwibowo13/weir/internal/modules/policy/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/cache"
 )
 
 //go:embed rego/weir.rego

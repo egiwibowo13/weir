@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/weirhq/weir/internal/modules/apps"
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/platform/config"
 )
 
 // Every request leaves one event with types and counts, and never a value.

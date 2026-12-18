@@ -8,13 +8,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/weirhq/weir/internal/modules/apps"
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/modules/catalog"
-	"github.com/weirhq/weir/internal/modules/policy"
-	"github.com/weirhq/weir/internal/modules/privacy"
-	"github.com/weirhq/weir/internal/modules/usage"
-	"github.com/weirhq/weir/internal/platform/telemetry"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/modules/policy"
+	"github.com/egiwibowo13/weir/internal/modules/privacy"
+	"github.com/egiwibowo13/weir/internal/modules/usage"
+	"github.com/egiwibowo13/weir/internal/platform/telemetry"
 )
 
 // Deps holds everything the gateway needs.

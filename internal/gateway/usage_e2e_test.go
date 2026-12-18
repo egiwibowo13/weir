@@ -8,9 +8,9 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/redis"
 
-	"github.com/weirhq/weir/internal/modules/usage"
-	"github.com/weirhq/weir/internal/platform/clock"
-	"github.com/weirhq/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/modules/usage"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/config"
 )
 
 const mockUsage = `,"usage":{"prompt_tokens":5,"completion_tokens":7,"total_tokens":12}`

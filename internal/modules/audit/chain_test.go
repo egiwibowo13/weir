@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/platform/db"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 type fixedClock struct{ at time.Time }

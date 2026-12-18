@@ -10,8 +10,8 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/weirhq/weir/internal/platform/cache"
-	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/cache"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
 )
 
 const (

@@ -9,10 +9,10 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/weirhq/weir/internal/modules/catalog"
-	"github.com/weirhq/weir/internal/modules/catalog/providers"
-	"github.com/weirhq/weir/internal/platform/apierror"
-	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/providers"
+	"github.com/egiwibowo13/weir/internal/platform/apierror"
+	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
 
 // Error types and codes of the data plane (plan 7.4).

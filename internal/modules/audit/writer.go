@@ -9,7 +9,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
 )
 
 // Limits of plan T25.

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 func TestMigrateCommand(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/weirhq/weir/internal/modules/reporting/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/reporting/dbgen"
 )
 
 const trafficWindow = 24 * time.Hour

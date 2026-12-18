@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/weirhq/weir/internal/modules/privacy/detectors"
+	"github.com/egiwibowo13/weir/internal/modules/privacy/detectors"
 )
 
 const (

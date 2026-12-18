@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/weirhq/weir/internal/platform/apierror"
+	"github.com/egiwibowo13/weir/internal/platform/apierror"
 )
 
 const (

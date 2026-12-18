@@ -3,7 +3,7 @@ package privacy
 import (
 	"time"
 
-	"github.com/weirhq/weir/internal/modules/privacy/detectors"
+	"github.com/egiwibowo13/weir/internal/modules/privacy/detectors"
 )
 
 // DefaultTimeout is the time limit of one detector over the texts of a request.

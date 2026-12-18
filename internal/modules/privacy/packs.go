@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/weirhq/weir/internal/modules/privacy/detectors"
-	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/modules/privacy/detectors"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
 )
 
 // packTTL is how long the chosen detector packs are kept in memory, and so how

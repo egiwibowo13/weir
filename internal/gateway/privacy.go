@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/weirhq/weir/internal/modules/catalog"
-	"github.com/weirhq/weir/internal/modules/policy"
-	"github.com/weirhq/weir/internal/modules/privacy"
-	"github.com/weirhq/weir/internal/platform/apierror"
-	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/modules/policy"
+	"github.com/egiwibowo13/weir/internal/modules/privacy"
+	"github.com/egiwibowo13/weir/internal/platform/apierror"
+	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
 
 // Steps 4 to 6 of the pipeline (plan 8.6). Nothing here may log content.

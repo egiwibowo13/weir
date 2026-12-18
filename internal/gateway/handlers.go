@@ -8,11 +8,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/weirhq/weir/internal/modules/apps"
-	"github.com/weirhq/weir/internal/modules/catalog/providers"
-	"github.com/weirhq/weir/internal/modules/policy"
-	"github.com/weirhq/weir/internal/platform/apierror"
-	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/providers"
+	"github.com/egiwibowo13/weir/internal/modules/policy"
+	"github.com/egiwibowo13/weir/internal/platform/apierror"
+	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
 
 const (

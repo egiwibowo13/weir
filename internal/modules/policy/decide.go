@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/weirhq/weir/internal/modules/catalog"
-	"github.com/weirhq/weir/internal/modules/privacy"
+	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/modules/privacy"
 )
 
 const (

@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/weirhq/weir/internal/modules/privacy/detectors"
+	"github.com/egiwibowo13/weir/internal/modules/privacy/detectors"
 )
 
 // defaultTimeout bounds one detector over all texts of a request, and is added

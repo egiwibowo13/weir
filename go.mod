@@ -1,4 +1,4 @@
-module github.com/weirhq/weir
+module github.com/egiwibowo13/weir
 
 go 1.27.5
 

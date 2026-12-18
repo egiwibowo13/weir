@@ -9,8 +9,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/weirhq/weir/internal/modules/catalog/dbgen"
-	"github.com/weirhq/weir/internal/modules/catalog/providers"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/providers"
 )
 
 // Defaults for a request that names a model instead of a route. They match the

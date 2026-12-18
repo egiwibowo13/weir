@@ -11,11 +11,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/modules/identity"
-	"github.com/weirhq/weir/internal/modules/usage/dbgen"
-	"github.com/weirhq/weir/internal/platform/apierror"
-	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/modules/identity"
+	"github.com/egiwibowo13/weir/internal/modules/usage/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/apierror"
+	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
 
 // maxLimitUSD is the most the column of a budget holds.

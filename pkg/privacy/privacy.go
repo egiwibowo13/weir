@@ -10,7 +10,7 @@ import (
 	"slices"
 	"time"
 
-	internal "github.com/weirhq/weir/internal/modules/privacy"
+	internal "github.com/egiwibowo13/weir/internal/modules/privacy"
 )
 
 // Span is one detection, with byte offsets into the text.

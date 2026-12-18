@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/weirhq/weir/internal/modules/privacy"
-	"github.com/weirhq/weir/internal/modules/reporting/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/privacy"
+	"github.com/egiwibowo13/weir/internal/modules/reporting/dbgen"
 )
 
 type service struct{ deps Deps }

@@ -14,7 +14,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/redis"
 
-	"github.com/weirhq/weir/internal/platform/cache"
+	"github.com/egiwibowo13/weir/internal/platform/cache"
 )
 
 // proxy keeps one stable address for the client, because Docker gives a

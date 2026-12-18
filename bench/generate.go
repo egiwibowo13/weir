@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/weirhq/weir/pkg/privacy"
+	"github.com/egiwibowo13/weir/pkg/privacy"
 )
 
 // Every value here is made up. Secrets are built when the program runs, so the

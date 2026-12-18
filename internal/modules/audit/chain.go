@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/weirhq/weir/internal/modules/audit/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/audit/dbgen"
 )
 
 // The hash of an event is SHA256(prev_hash || canonical_json(event without the

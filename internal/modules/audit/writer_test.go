@@ -10,7 +10,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
-	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
 )
 
 type fakeStore struct {

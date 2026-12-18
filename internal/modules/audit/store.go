@@ -13,8 +13,8 @@ import (
 	"github.com/oklog/ulid/v2"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/audit/dbgen"
-	"github.com/weirhq/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/modules/audit/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/db"
 )
 
 // pending is an event with what was fixed when it was queued.

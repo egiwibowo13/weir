@@ -11,9 +11,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/weirhq/weir/internal/modules/identity"
-	"github.com/weirhq/weir/internal/modules/policy/dbgen"
-	"github.com/weirhq/weir/internal/platform/cache"
+	"github.com/egiwibowo13/weir/internal/modules/identity"
+	"github.com/egiwibowo13/weir/internal/modules/policy/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/cache"
 )
 
 var (

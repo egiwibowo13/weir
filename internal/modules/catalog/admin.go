@@ -20,11 +20,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/modules/catalog/dbgen"
-	"github.com/weirhq/weir/internal/modules/catalog/providers"
-	"github.com/weirhq/weir/internal/modules/identity"
-	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/providers"
+	"github.com/egiwibowo13/weir/internal/modules/identity"
+	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
 
 const (

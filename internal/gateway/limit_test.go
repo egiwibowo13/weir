@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/weirhq/weir/internal/modules/catalog/providers"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/providers"
 )
 
 // A caller cannot get tokens back by leaving, or by not asking for usage.

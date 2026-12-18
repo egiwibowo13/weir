@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/weirhq/weir/internal/modules/privacy"
+	"github.com/egiwibowo13/weir/internal/modules/privacy"
 )
 
 // A request is read as a JSON tree, so that every text in it is checked,

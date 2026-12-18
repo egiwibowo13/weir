@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/weirhq/weir/pkg/privacy"
+	"github.com/egiwibowo13/weir/pkg/privacy"
 )
 
 func TestOptions(t *testing.T) {

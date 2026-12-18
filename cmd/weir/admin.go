@@ -12,11 +12,11 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/modules/identity"
-	"github.com/weirhq/weir/internal/platform/config"
-	"github.com/weirhq/weir/internal/platform/db"
-	"github.com/weirhq/weir/internal/platform/telemetry"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/modules/identity"
+	"github.com/egiwibowo13/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/platform/telemetry"
 )
 
 const adminUsage = "usage: weir admin create --email <email> --name <name> | weir admin reset --email <email>"

@@ -11,10 +11,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/weirhq/weir/internal/modules/apps"
-	"github.com/weirhq/weir/internal/modules/catalog"
-	"github.com/weirhq/weir/internal/modules/policy/dbgen"
-	"github.com/weirhq/weir/internal/modules/privacy"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/modules/policy/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/privacy"
 )
 
 // The decisions an event records, as the gateway names them.

@@ -12,7 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/weirhq/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
 )
 
 func standalone(svc Service, logs *strings.Builder) http.Handler {

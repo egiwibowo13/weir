@@ -10,7 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/weirhq/weir/internal/platform/apierror"
+	"github.com/egiwibowo13/weir/internal/platform/apierror"
 )
 
 const sensitive = "SENSITIVE-sample"

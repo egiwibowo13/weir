@@ -7,10 +7,10 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/weirhq/weir/internal/modules/policy/dbgen"
-	"github.com/weirhq/weir/internal/platform/cache"
-	"github.com/weirhq/weir/internal/platform/clock"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/modules/policy/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/cache"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 func TestSyncFiles(t *testing.T) {

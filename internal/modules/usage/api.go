@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
 )
 
 // Service is the only surface other modules may use.

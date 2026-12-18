@@ -26,7 +26,7 @@ Aturan yang tidak boleh dilanggar (juga ada di `CLAUDE.md`, bagian 13):
 
 | # | Topik | Keputusan |
 |---|---|---|
-| Q18 | Go module path dan nama GitHub org | `github.com/weirhq/weir` (placeholder, mudah diganti dengan find & replace) |
+| Q18 | Go module path dan nama GitHub org | `github.com/egiwibowo13/weir` (placeholder, mudah diganti dengan find & replace) |
 | Q19 | Styling dashboard | Tailwind CSS dengan token warna dan font dari desain |
 | Q20 | Protokol ke container NER | **HTTP JSON** (bukan gRPC). Lebih sederhana untuk MVP, latensi masih wajar di jaringan internal |
 | Q21 | Cara policy YAML dijalankan di OPA | Policy disimpan sebagai **data JSON**, dievaluasi oleh satu modul Rego generik yang ditulis tangan (bukan generate Rego per policy). Rego mentah dari user tetap bisa ditambahkan sebagai modul advanced |

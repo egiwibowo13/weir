@@ -8,8 +8,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/weirhq/weir/internal/platform/clock"
-	"github.com/weirhq/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/db"
 )
 
 // maintenanceInterval is how often partitions and retention are looked after.

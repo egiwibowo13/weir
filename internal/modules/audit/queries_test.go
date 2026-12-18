@@ -7,8 +7,8 @@ import (
 
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/audit/dbgen"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/modules/audit/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 // The batch insert uses COPY, which encodes enums and numerics differently from

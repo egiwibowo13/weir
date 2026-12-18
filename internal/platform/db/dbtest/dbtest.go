@@ -8,7 +8,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/weirhq/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/platform/db"
 )
 
 // Start runs an empty Postgres container that is removed when the test ends.

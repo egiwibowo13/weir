@@ -10,13 +10,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/weirhq/weir/internal/modules/apps"
-	"github.com/weirhq/weir/internal/modules/catalog"
-	"github.com/weirhq/weir/internal/modules/privacy"
-	"github.com/weirhq/weir/internal/modules/reporting"
-	"github.com/weirhq/weir/internal/platform/cache"
-	"github.com/weirhq/weir/internal/platform/clock"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/modules/apps"
+	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/modules/privacy"
+	"github.com/egiwibowo13/weir/internal/modules/reporting"
+	"github.com/egiwibowo13/weir/internal/platform/cache"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 type simCatalog struct{ fakeCatalog }

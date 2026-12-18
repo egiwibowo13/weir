@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/weirhq/weir/internal/modules/apps/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/apps/dbgen"
 )
 
 // Names implements Service.

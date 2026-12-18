@@ -7,7 +7,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/weirhq/weir/pkg/privacy"
+	"github.com/egiwibowo13/weir/pkg/privacy"
 )
 
 // score counts the results of one type.

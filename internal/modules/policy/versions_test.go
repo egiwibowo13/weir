@@ -8,10 +8,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/weirhq/weir/internal/modules/identity"
-	"github.com/weirhq/weir/internal/platform/cache"
-	"github.com/weirhq/weir/internal/platform/clock"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/modules/identity"
+	"github.com/egiwibowo13/weir/internal/platform/cache"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 func TestPublishAndRollback(t *testing.T) {

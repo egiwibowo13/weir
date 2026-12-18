@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/weirhq/weir/internal/platform/db"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 func countTables(t *testing.T, d *db.DB) int {

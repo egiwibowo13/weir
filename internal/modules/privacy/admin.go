@@ -14,11 +14,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/modules/identity"
-	"github.com/weirhq/weir/internal/modules/privacy/dbgen"
-	"github.com/weirhq/weir/internal/modules/privacy/detectors"
-	"github.com/weirhq/weir/internal/platform/httpx"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/modules/identity"
+	"github.com/egiwibowo13/weir/internal/modules/privacy/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/privacy/detectors"
+	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
 
 // The admin side of the detectors (plan 7.2): the list, the switches and

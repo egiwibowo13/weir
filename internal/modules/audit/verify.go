@@ -11,8 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/weirhq/weir/internal/modules/audit/dbgen"
-	"github.com/weirhq/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/modules/audit/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/db"
 )
 
 const verifyPage = 1000

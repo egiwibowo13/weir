@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/weirhq/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/platform/config"
 )
 
 // A route falls back only to a model that may receive the data as it is sent.

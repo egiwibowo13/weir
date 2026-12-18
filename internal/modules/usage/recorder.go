@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/usage/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/usage/dbgen"
 )
 
 // Requests are added up in memory and written to usage_daily from one

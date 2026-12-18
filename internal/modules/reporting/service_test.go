@@ -13,10 +13,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/audit"
-	"github.com/weirhq/weir/internal/modules/privacy"
-	"github.com/weirhq/weir/internal/platform/db"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/modules/audit"
+	"github.com/egiwibowo13/weir/internal/modules/privacy"
+	"github.com/egiwibowo13/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 var now = time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)

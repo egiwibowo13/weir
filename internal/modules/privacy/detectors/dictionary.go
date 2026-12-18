@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/weirhq/weir/detectors/packs"
+	"github.com/egiwibowo13/weir/detectors/packs"
 )
 
 // Dictionaries returns the word list detectors. HEALTH_TERMS belongs to the

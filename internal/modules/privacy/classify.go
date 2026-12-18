@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/weirhq/weir/internal/modules/privacy/dbgen"
-	"github.com/weirhq/weir/internal/platform/clock"
-	"github.com/weirhq/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/modules/privacy/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/clock"
+	"github.com/egiwibowo13/weir/internal/platform/db"
 )
 
 // classTTL is how long the data classes set by an admin are kept in memory, and

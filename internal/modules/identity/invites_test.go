@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 func TestInvitesAndAdmins(t *testing.T) {

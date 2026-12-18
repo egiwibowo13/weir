@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weirhq/weir/detectors/packs"
+	"github.com/egiwibowo13/weir/detectors/packs"
 )
 
 func init() { maps.Copy(tables, secretTables()) }

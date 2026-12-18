@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weirhq/weir/internal/modules/catalog"
-	"github.com/weirhq/weir/internal/modules/policy"
-	"github.com/weirhq/weir/internal/modules/settings/dbgen"
-	"github.com/weirhq/weir/internal/platform/config"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/modules/policy"
+	"github.com/egiwibowo13/weir/internal/modules/settings/dbgen"
+	"github.com/egiwibowo13/weir/internal/platform/config"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 )
 
 // fakeCatalog implements the one method settings uses.

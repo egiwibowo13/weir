@@ -14,10 +14,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/weirhq/weir/internal/platform/cache"
-	"github.com/weirhq/weir/internal/platform/db"
-	"github.com/weirhq/weir/internal/platform/db/dbtest"
-	"github.com/weirhq/weir/internal/platform/telemetry"
+	"github.com/egiwibowo13/weir/internal/platform/cache"
+	"github.com/egiwibowo13/weir/internal/platform/db"
+	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
+	"github.com/egiwibowo13/weir/internal/platform/telemetry"
 )
 
 var discard = slog.New(slog.DiscardHandler)

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/weirhq/weir/internal/modules/privacy/detectors"
+	"github.com/egiwibowo13/weir/internal/modules/privacy/detectors"
 )
 
 // Span is one detection, with byte offsets into the scanned text.

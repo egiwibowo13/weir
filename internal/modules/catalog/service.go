@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
-	"github.com/weirhq/weir/internal/modules/catalog/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/dbgen"
 )
 
 type service struct {

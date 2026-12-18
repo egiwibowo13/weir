@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router'
 import { ApiError, api, errorMessage, unwrap, useGatewayHealth, useOpenAlerts, useSession } from '../shared/api'
 import { ErrorState, Loading, Sidebar } from '../shared/components'
 import { paths } from '../shared/paths'
+import { SetupBanner } from './SetupBanner'
 
 /** The signed in pages: sidebar and content. */
 export function AppLayout() {
@@ -42,6 +43,7 @@ export function AppLayout() {
         />
       </div>
       <main className="box-border flex min-w-0 flex-[999_1_560px] flex-col gap-6 px-4 pt-7 pb-12 sm:px-9">
+        <SetupBanner />
         <Outlet />
       </main>
     </div>

@@ -1,6 +1,14 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router'
-import { useSetupStatus, type Schemas } from '../../shared/api'
+import {
+  ApiError,
+  setupProgressQueryKey,
+  useSession,
+  useSetupProgress,
+  useSetupStatus,
+  type Schemas,
+} from '../../shared/api'
 import { ErrorState, Loading } from '../../shared/components'
 import { cn } from '../../shared/cn'
 import { paths } from '../../shared/paths'
@@ -12,24 +20,58 @@ import { RequestStep } from './RequestStep'
 
 const steps = ['Create an account', 'Connect a provider', 'Create an application', 'Send a request']
 
-/** The first run wizard. It opens only while Weir has no admin. */
+interface Start {
+  step: number
+  provider: Schemas['Provider'] | null
+}
+
+/**
+ * The first run wizard. It opens while Weir has no admin, and again for a signed
+ * in admin whose setup is not finished, at the first step that is still open.
+ */
 export function SetupPage() {
   const status = useSetupStatus()
-  // Stays true after step 1, when Weir no longer needs setup.
-  const [open, setOpen] = useState(false)
-  if (!open && status.data?.needs_setup && !status.isFetching) setOpen(true)
+  const needsSetup = status.data?.needs_setup === true
+  const signedInCheck = status.isSuccess && !needsSetup
+  const session = useSession({ enabled: signedInCheck })
+  const progress = useSetupProgress(signedInCheck && Boolean(session.data))
+  // Kept after step 1, when Weir no longer needs setup.
+  const [start, setStart] = useState<Start | null>(null)
+  if (!start && !status.isFetching) {
+    if (needsSetup) {
+      setStart({ step: 1, provider: null })
+    } else if (session.data && progress.data && !progress.isFetching && !progress.data.complete) {
+      const { hasProvider, hasRoute, provider } = progress.data
+      setStart({ step: hasProvider && hasRoute ? 3 : 2, provider })
+    }
+  }
 
-  if (open) return <Wizard />
-  if (status.isFetching || status.data?.needs_setup) return <Loading />
+  if (start) return <Wizard start={start} />
+  if (status.isFetching || needsSetup) return <Loading />
   if (status.isError) return <ErrorState error={status.error} onRetry={() => void status.refetch()} />
-  // Without a session the dashboard sends the visitor on to Sign in.
+  if (session.error instanceof ApiError && session.error.status === 401) return <Navigate to={paths.signIn} replace />
+  if (session.isError) return <ErrorState error={session.error} onRetry={() => void session.refetch()} />
+  if (!session.data) return <Loading />
+  if (progress.isError) return <ErrorState error={progress.error} onRetry={() => void progress.refetch()} />
+  if (!progress.data || progress.isFetching) return <Loading />
   return <Navigate to={paths.overview} replace />
 }
 
-function Wizard() {
-  const [step, setStep] = useState(1)
-  const [provider, setProvider] = useState<Schemas['Provider'] | null>(null)
-  const [application, setApplication] = useState<CreatedApplication | null>(null)
+function Wizard({ start }: { start: Start }) {
+  const queryClient = useQueryClient()
+  const [step, setStep] = useState(start.step)
+  const [provider, setProviderState] = useState<Schemas['Provider'] | null>(start.provider)
+  const [application, setApplicationState] = useState<CreatedApplication | null>(null)
+  // The dashboard banner reads this, so it must not show old answers.
+  const refreshProgress = () => void queryClient.invalidateQueries({ queryKey: setupProgressQueryKey })
+  const setProvider = (next: Schemas['Provider']) => {
+    setProviderState(next)
+    refreshProgress()
+  }
+  const setApplication = (next: CreatedApplication) => {
+    setApplicationState(next)
+    refreshProgress()
+  }
   const content = useRef<HTMLElement>(null)
   const shownStep = useRef(step)
 

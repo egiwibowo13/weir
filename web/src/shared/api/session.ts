@@ -4,11 +4,12 @@ import { api, unwrap } from './client'
 /** Write the answer of sign in or setup here, so no extra request is needed. */
 export const sessionQueryKey = ['session'] as const
 
-export function useSession() {
+export function useSession({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: sessionQueryKey,
     queryFn: () => unwrap(api.GET('/admin/v1/auth/me')),
     staleTime: 60_000,
+    enabled,
   })
 }
 

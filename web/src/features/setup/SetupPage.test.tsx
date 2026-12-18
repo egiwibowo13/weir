@@ -245,9 +245,49 @@ describe('SetupPage', () => {
     expect(calls).not.toContain('POST /admin/v1/routes')
   })
 
-  it('leaves when Weir is already set up', async () => {
-    const { router } = start({ 'GET /admin/v1/setup/status': () => json({ needs_setup: false }) })
+  describe('when an admin already exists', () => {
+    const page = (data: unknown[]) => () => json({ data, next_cursor: null })
+    const signedIn: Answers = {
+      'GET /admin/v1/setup/status': () => json({ needs_setup: false }),
+      'GET /admin/v1/auth/me': () => json(me),
+      'GET /admin/v1/providers': page([]),
+      'GET /admin/v1/models': page([]),
+      'GET /admin/v1/routes': page([]),
+      'GET /admin/v1/applications': page([]),
+    }
+    const complete: Answers = {
+      'GET /admin/v1/providers': page([{ id: 'p1', kind: 'anthropic' }]),
+      'GET /admin/v1/models': page([{ id: 'm1', slug: 'sample-model', enabled: true }]),
+      'GET /admin/v1/routes': page([{ id: 'r1', name: 'chat_default', enabled: true }]),
+      'GET /admin/v1/applications': page([application]),
+    }
 
-    await waitFor(() => expect(router.state.location.pathname).toBe(paths.overview))
+    it('leaves to Overview when setup is complete', async () => {
+      const { router } = start({ ...signedIn, ...complete })
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(paths.overview))
+    })
+
+    it('goes to Sign in without a session', async () => {
+      const { router } = start({
+        ...signedIn,
+        'GET /admin/v1/auth/me': () => failure('Sign in to continue', 401),
+      })
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(paths.signIn))
+    })
+
+    it('resumes at the provider step when nothing is set up', async () => {
+      start(signedIn)
+
+      expect(await screen.findByRole('heading', { name: 'Connect your first model provider' })).toBeTruthy()
+      expect(screen.queryByLabelText('Setup token')).toBeNull()
+    })
+
+    it('resumes at the application step when a provider is ready', async () => {
+      start({ ...signedIn, ...complete, 'GET /admin/v1/applications': page([]) })
+
+      expect(await screen.findByRole('heading', { name: 'Create your first application' })).toBeTruthy()
+    })
   })
 })

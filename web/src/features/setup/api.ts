@@ -38,7 +38,13 @@ export const defaultRoute = 'chat_default'
  * and a route with the default name are used as they are, never overwritten.
  */
 async function ensureModel(providerId: string, modelName: string) {
-  const slug = modelName.toLowerCase()
+  // The server accepts lowercase letters, digits, underscores, dots, colons and dashes,
+  // starting with a letter or digit. Names such as "vendor/model" are mapped to fit.
+  const slug =
+    modelName
+      .toLowerCase()
+      .replace(/[^a-z0-9_.:-]+/g, '-')
+      .replace(/^[^a-z0-9]+/, '') || 'model'
   const models = await unwrap(api.GET('/admin/v1/models', { params: { query: { limit: 200 } } }))
   const model =
     models.data.find((item) => item.slug === slug) ??

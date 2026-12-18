@@ -21,6 +21,13 @@ const providers: { kind: ProviderKind; name: string; note: string; field: string
     field: 'Ollama address',
     placeholder: 'http://localhost:11434',
   },
+  {
+    kind: 'openai_compatible',
+    name: 'OpenAI compatible',
+    note: 'OpenRouter, Together, vLLM and similar services',
+    field: 'API key',
+    placeholder: 'Paste your key',
+  },
 ]
 
 interface ProviderStepProps {
@@ -33,10 +40,12 @@ interface ProviderStepProps {
 export function ProviderStep({ connected, onConnected, onNext }: ProviderStepProps) {
   const [kind, setKind] = useState<ProviderKind>(connected?.kind ?? 'anthropic')
   const [value, setValue] = useState('')
+  const [address, setAddress] = useState('')
   const [modelName, setModelName] = useState('')
   const connect = useConnectProvider(onConnected)
   const current = providers.find((item) => item.kind === kind) ?? providers[0]!
   const local = kind === 'ollama'
+  const compatible = kind === 'openai_compatible'
   const id = connected?.kind === kind ? connected.id : undefined
   const fields = connect.error instanceof ApiError ? connect.error.fields : {}
 
@@ -44,19 +53,23 @@ export function ProviderStep({ connected, onConnected, onNext }: ProviderStepPro
     setKind(next)
     // A key never moves over to another provider.
     setValue('')
+    setAddress('')
     connect.reset()
   }
 
   function submit(event: FormEvent) {
     event.preventDefault()
     const credential = value.trim()
+    const baseUrl = compatible ? address.trim() : local ? credential : ''
+    const apiKey = local ? '' : credential
     connect.mutate(
       {
         id,
         existing: connected?.kind === kind ? connected : undefined,
         kind,
         modelName: modelName.trim(),
-        ...(credential && (local ? { baseUrl: credential } : { apiKey: credential })),
+        ...(baseUrl && { baseUrl }),
+        ...(apiKey && { apiKey }),
       },
       { onSuccess: onNext },
     )
@@ -89,9 +102,36 @@ export function ProviderStep({ connected, onConnected, onNext }: ProviderStepPro
           </label>
         ))}
       </fieldset>
+      {compatible && (
+        <FieldShell
+          label="API address"
+          hint="The base address of the service, for example https://openrouter.ai/api/v1"
+          error={fields.base_url}
+          size="lg"
+        >
+          {(control) => (
+            <input
+              {...control}
+              className={cn(control.className, 'font-mono! text-[13px]!')}
+              type="url"
+              autoComplete="off"
+              placeholder="https://api.example.com/v1"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              required={!id}
+            />
+          )}
+        </FieldShell>
+      )}
       <FieldShell
         label={current.field}
-        hint={local ? undefined : 'Stored encrypted on this server. Never shown in logs.'}
+        hint={
+          local
+            ? undefined
+            : compatible
+              ? 'Leave it empty if the service needs no key. Stored encrypted on this server. Never shown in logs.'
+              : 'Stored encrypted on this server. Never shown in logs.'
+        }
         error={local ? fields.base_url : fields.api_key}
         size="lg"
       >
@@ -109,7 +149,7 @@ export function ProviderStep({ connected, onConnected, onNext }: ProviderStepPro
             placeholder={current.placeholder}
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            required={!id}
+            required={!id && !compatible}
           />
         )}
       </FieldShell>

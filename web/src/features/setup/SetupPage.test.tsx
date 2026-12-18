@@ -191,6 +191,46 @@ describe('SetupPage', () => {
     expect(sent['POST /admin/v1/routes']).toEqual({ name: 'chat_default', primary_model_id: 'm1' })
   })
 
+  it('connects an OpenAI compatible service with an address and a key', async () => {
+    const { sent } = start()
+
+    await createAccount()
+    await userEvent.click(await screen.findByLabelText(/OpenAI compatible/))
+    await userEvent.type(screen.getByLabelText('API address'), 'https://openrouter.ai/api/v1')
+    await userEvent.type(screen.getByLabelText('API key'), 'sample')
+    await userEvent.type(screen.getByLabelText('Model name'), 'Vendor/Some Model')
+    await click('Connect and continue')
+    await screen.findByRole('heading', { name: 'Create your first application' })
+
+    expect(sent['POST /admin/v1/providers']).toEqual({
+      slug: 'openai_compatible',
+      kind: 'openai_compatible',
+      base_url: 'https://openrouter.ai/api/v1',
+      api_key: 'sample',
+    })
+    expect(sent['POST /admin/v1/models']).toMatchObject({
+      slug: 'vendor-some-model',
+      provider_model: 'Vendor/Some Model',
+    })
+  })
+
+  it('lets an OpenAI compatible service work without a key', async () => {
+    const { sent } = start()
+
+    await createAccount()
+    await userEvent.click(await screen.findByLabelText(/OpenAI compatible/))
+    await userEvent.type(screen.getByLabelText('API address'), 'http://localhost:8000/v1')
+    await userEvent.type(screen.getByLabelText('Model name'), 'local-model')
+    await click('Connect and continue')
+    await screen.findByRole('heading', { name: 'Create your first application' })
+
+    expect(sent['POST /admin/v1/providers']).toEqual({
+      slug: 'openai_compatible',
+      kind: 'openai_compatible',
+      base_url: 'http://localhost:8000/v1',
+    })
+  })
+
   it('keeps an existing model and default route', async () => {
     const { calls } = start({
       'GET /admin/v1/models': () => json({ data: [{ id: 'm9', slug: 'sample-model' }], next_cursor: null }),

@@ -62,7 +62,7 @@ Pronounced "weer" (rhymes with "beer").
 You need Docker with Compose v2.
 
 ```sh
-git clone https://github.com/weirhq/weir.git
+git clone https://github.com/egiwibowo13/weir.git
 cd weir/deploy/compose
 cp .env.example .env
 cp weir.example.yaml weir.yaml

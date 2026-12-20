@@ -155,7 +155,7 @@ export function VersionsPage() {
         >
           <div className="flex flex-col gap-[18px]">
             <p className="m-0 text-sm text-secondary">
-              This publishes the rules of version {target.version} as a new version. Version history is kept, and your draft is not changed.
+              This publishes the policies of version {target.version} as a new version. Version history is kept, and your draft is not changed.
             </p>
             {rollback.isError && (
               <p role="alert" className="m-0 text-[13px] text-danger">

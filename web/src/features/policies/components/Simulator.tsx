@@ -35,7 +35,7 @@ function Marked({ text }: { text: string }) {
   )
 }
 
-export function Simulator() {
+export function Simulator({ unsaved }: { unsaved: boolean }) {
   const applications = useApplications()
   const simulate = useSimulate()
   const [sample, setSample] = useState(samples[0]?.id ?? '')
@@ -46,13 +46,15 @@ export function Simulator() {
   const result = simulate.data
 
   return (
-    <section aria-labelledby="sim" className="flex min-w-0 flex-col gap-3.5 rounded-xl border border-line bg-surface p-5">
+    <div className="flex min-w-0 flex-col gap-3.5">
       <div className="flex flex-col gap-1">
-        <h2 id="sim" className="m-0 text-base font-semibold">
-          Try it
-        </h2>
         <p className="m-0 text-[13px] text-muted">
-          Paste sample text to see what Weir would do, with your saved draft if there is one. Nothing is sent to a model.
+          Paste sample text to see what Weir would do. Nothing is sent to a model.
+        </p>
+        <p className={unsaved ? 'm-0 text-[13px] text-warning' : 'm-0 text-[13px] text-muted'}>
+          {unsaved
+            ? 'You have unsaved changes. This test uses the last saved draft, or the live policies if there is none.'
+            : 'This test uses your saved draft, or the live policies if there is none.'}
         </p>
       </div>
       <div role="group" aria-label="Sample" className="flex flex-wrap gap-1.5">
@@ -81,7 +83,7 @@ export function Simulator() {
       </label>
       <Textarea
         id="sample"
-        placeholder="Paste a sample message to test your rules"
+        placeholder="Paste a sample message to test your policies"
         rows={3}
         value={text}
         onChange={(event) => {
@@ -127,7 +129,7 @@ export function Simulator() {
               <DecisionChip value={result.decision} />
             </div>
             <div className="flex flex-col gap-1">
-              <span className="text-muted">Matched rule</span>
+              <span className="text-muted">Matched policy</span>
               <span className="font-mono font-medium">
                 {result.matched_rules.length > 0 ? result.matched_rules.join(', ') : 'Mode defaults'}
               </span>
@@ -153,6 +155,6 @@ export function Simulator() {
           )}
         </div>
       )}
-    </section>
+    </div>
   )
 }

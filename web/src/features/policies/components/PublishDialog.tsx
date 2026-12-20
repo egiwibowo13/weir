@@ -29,10 +29,10 @@ export function PublishDialog({ draft, activeVersion, onClose, onPublished }: Pu
     <Dialog title={`Publish version ${draft.version}`} width="lg" onClose={onClose}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-[18px]">
         <p className="m-0 -mt-3 text-[13px] text-muted">
-          Policy set default · {activeVersion ? `version ${activeVersion} is active now` : 'no version is active yet'}
+          {activeVersion ? `Version ${activeVersion} is live now. Publishing replaces it for every application.` : 'Nothing is live yet. Publishing turns these policies on for every application.'}
         </p>
         <div className="flex flex-col gap-2 rounded-[10px] border border-local/30 bg-local-soft px-4 py-3.5 text-[13px] text-local">
-          <span className="font-semibold">Tested on the last 24 hours of traffic</span>
+          <span className="font-semibold">What would change, tested on the last 24 hours of requests</span>
           {impact.isPending && <span role="status">Checking</span>}
           {impact.isError && <span role="alert">The check did not run: {errorMessage(impact.error)}</span>}
           {result && (

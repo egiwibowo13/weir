@@ -6,7 +6,7 @@ export function PoliciesPage() {
   const policySet = usePolicySet()
   return (
     <>
-      <PageHeader title="Policies" subtitle="Rules that decide what each request may send, and where" />
+      <PageHeader title="Policies" subtitle="Exceptions to the privacy mode of your applications. Each policy says what to do when a request matches, and for which applications" />
       {policySet.isPending ? (
         <Loading />
       ) : !policySet.data ? (

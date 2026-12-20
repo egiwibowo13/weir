@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addRule, applicationSlug, nameError, parseRules, setAction, setField } from './rules'
+import { addRule, applicationSlug, nameError, parseRules, removeRule, ruleSummary, scopeNote, setAction, setField } from './rules'
 
 const source = `policy_set: default
 policies:
@@ -70,5 +70,74 @@ describe('names', () => {
 
   it('writes an app name as a slug', () => {
     expect(applicationSlug('Claims Assistant')).toBe('claims_assistant')
+  })
+})
+
+describe('removeRule', () => {
+  it('takes one rule out and keeps the others', () => {
+    const two = addRule(source, { name: 'second', detection: 'EMAIL', action: 'mask' })
+    expect(parseRules(removeRule(two, 0)).rules.map((rule) => rule.name)).toEqual(['second'])
+  })
+
+  it('leaves an empty list that still parses', () => {
+    const next = removeRule(source, 0)
+    expect(parseRules(next)).toEqual({ rules: [] })
+    expect(next).toContain('policies: []')
+  })
+})
+
+describe('ruleSummary', () => {
+  const nameOf = (id: string) => (id === 'PHONE' ? 'Phone' : id)
+
+  it('reads a rule as a sentence', () => {
+    const rule = parseRules(addRule(source, { name: 'x', detection: 'PHONE', provider: 'openai', application: 'support_bot', action: 'mask' })).rules[1]
+    expect(rule && ruleSummary(rule, nameOf)).toBe('If a request has Phone, to openai')
+    expect(rule?.applications).toEqual(['support_bot'])
+  })
+
+  it('says every request when there is no condition', () => {
+    const rule = parseRules(addRule('policy_set: default\npolicies: []\n', { name: 'all', action: 'allow' })).rules[0]
+    expect(rule && ruleSummary(rule, nameOf)).toBe('Every request')
+  })
+
+  it('joins several detections with or', () => {
+    const rule = parseRules(source).rules[0]
+    expect(rule && ruleSummary(rule, nameOf)).toBe('If a request has SECRET_API_KEY or PRIVATE_KEY')
+  })
+})
+
+describe('addRule with applications', () => {
+  it('writes several applications', () => {
+    const next = addRule('policy_set: default\npolicies: []\n', { name: 'two', applications: ['a_app', 'b_app'], action: 'allow' })
+    expect(parseRules(next).rules[0]?.applications).toEqual(['a_app', 'b_app'])
+  })
+})
+
+describe('addRule with lists', () => {
+  it('writes several detections and classes', () => {
+    const next = addRule('policy_set: default\npolicies: []\n', {
+      name: 'many',
+      detections: ['A', 'B'],
+      dataClasses: ['confidential', 'restricted'],
+      action: 'block',
+      message: 'No',
+    })
+    expect(parseRules(next).rules[0]).toMatchObject({ detections: ['A', 'B'], dataClasses: ['confidential', 'restricted'], message: 'No' })
+  })
+})
+
+describe('scopeNote', () => {
+  it('says a mask about detections changes only those', () => {
+    expect(scopeNote('mask', true)).toMatch(/Only the listed detections/)
+    expect(scopeNote('allow', true)).toMatch(/follows the mode/)
+  })
+
+  it('says a block or route reaches the whole request', () => {
+    expect(scopeNote('block', true)).toMatch(/whole request/)
+    expect(scopeNote('route', true)).toMatch(/whole request/)
+  })
+
+  it('stays quiet without detections', () => {
+    expect(scopeNote('mask', false)).toBeUndefined()
   })
 })

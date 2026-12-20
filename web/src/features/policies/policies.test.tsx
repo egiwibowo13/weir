@@ -104,61 +104,223 @@ function start({ set, managed = false, validation = { valid: true, errors: [] },
 }
 
 describe('Policies', () => {
-  it('lists rules and shows the first one in the form', async () => {
+  it('lists the policies and opens one in a window', async () => {
+    const user = userEvent.setup()
     start()
-    expect(await screen.findByRole('button', { name: /block_secrets/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /restricted_stays_local/ })).toBeTruthy()
-    expect(await screen.findByText('API key or secret')).toBeTruthy()
-    expect((screen.getByLabelText('Message to the app') as HTMLInputElement).value).toBe('Request contains credentials')
-    expect(screen.getByText(/version 3/)).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /^block_secrets/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^restricted_stays_local/ })).toBeTruthy()
+    expect(screen.getByText('version 3')).toBeTruthy()
+    expect(screen.queryByLabelText('Message to the app')).toBeNull()
+    await user.click(screen.getByRole('button', { name: /^block_secrets/ }))
+    expect(((await screen.findByLabelText('Message to the app')) as HTMLInputElement).value).toBe('Request contains credentials')
+    expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
-  it('saves a visual edit as a draft', async () => {
+  it('has one list and no side panels', async () => {
+    start()
+    await screen.findByRole('button', { name: /^block_secrets/ })
+    expect(screen.queryByText('Impact of the draft')).toBeNull()
+    expect(screen.queryByText('Try it')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Test policies' })).toBeTruthy()
+  })
+
+  it('saves a visual edit as a draft by itself', async () => {
     const user = userEvent.setup()
     const writes = start()
+    await user.click(await screen.findByRole('button', { name: /^block_secrets/ }))
     const message = await screen.findByLabelText('Message to the app')
     await user.clear(message)
     await user.type(message, 'No secrets')
-    await user.click(screen.getByRole('button', { name: 'Save draft' }))
-    await waitFor(() => expect(writes.some((w) => w.path === '/policy-sets/default/draft')).toBe(true))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull()
+    await waitFor(() => expect(writes.some((w) => w.method === 'PUT')).toBe(true), { timeout: 3000 })
     const put = writes.find((w) => w.method === 'PUT')
     expect((put?.body as { source_yaml: string }).source_yaml).toMatch(/message: "?No secrets"?/)
-    expect(await screen.findByText('Draft saved as version 4')).toBeTruthy()
+    expect(await screen.findByText('Changes saved as a draft. They are not live yet.')).toBeTruthy()
   })
 
   it('adds a rule from the dialog', async () => {
     const user = userEvent.setup()
     start()
-    await user.click(await screen.findByRole('button', { name: 'Add rule' }))
-    await user.type(screen.getByLabelText('Rule name'), 'email_to_openai')
+    await user.click(await screen.findByRole('button', { name: 'Add policy' }))
+    await user.type(screen.getByLabelText('Policy name'), 'email_to_openai')
     await choose(user, screen.getByLabelText('When data contains'), 'Email address')
-    await choose(user, await screen.findByLabelText('Local route'), 'chat_private')
+    const dialog = within(screen.getByRole('dialog'))
+    await choose(user, dialog.getByLabelText('Then'), 'Keep it on a local model')
+    await choose(user, await dialog.findByLabelText('Local route'), 'chat_private')
     await user.click(screen.getByRole('button', { name: 'Add to draft' }))
-    expect(await screen.findByRole('button', { name: /email_to_openai/ })).toBeTruthy()
-    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /^email_to_openai/ })).toBeTruthy()
+    expect(screen.getByText('Saving your changes')).toBeTruthy()
+  })
+
+  it('starts a rule from an example', async () => {
+    const user = userEvent.setup()
+    const writes = start()
+    await user.click(await screen.findByRole('button', { name: 'Add policy' }))
+    await user.click(await screen.findByRole('button', { name: 'Mask phone numbers' }))
+    expect((screen.getByLabelText('Policy name') as HTMLInputElement).value).toBe('mask_phone_numbers')
+    await user.click(screen.getByRole('button', { name: 'Add to draft' }))
+    expect(await screen.findByRole('button', { name: /^mask_phone_numbers/ })).toBeTruthy()
+    expect(writes.some((write) => write.method === 'PUT')).toBe(false)
+  })
+
+  it('gives an example a free name', async () => {
+    const user = userEvent.setup()
+    start()
+    await user.click(await screen.findByRole('button', { name: 'Add policy' }))
+    await user.click(await screen.findByRole('button', { name: 'Keep restricted data local' }))
+    expect((screen.getByLabelText('Policy name') as HTMLInputElement).value).toBe('restricted_stays_local_2')
+  })
+
+  it('shows which applications a policy is for', async () => {
+    start()
+    expect((await screen.findAllByText('For: All applications')).length).toBe(2)
+  })
+
+  it('maps a policy to several applications', async () => {
+    const user = userEvent.setup()
+    start()
+    await user.click(await screen.findByRole('button', { name: 'Add policy' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText('Policy name'), 'claims_only')
+    await choose(user, dialog.getByLabelText('Add application'), 'Claims Assistant')
+    expect(dialog.getByText(/from Claims Assistant/)).toBeTruthy()
+    await user.click(dialog.getByRole('button', { name: 'Add to draft' }))
+    expect(await screen.findByText('For: Claims Assistant')).toBeTruthy()
+  })
+
+  it('removes a rule from the draft', async () => {
+    const user = userEvent.setup()
+    start()
+    await user.click(await screen.findByRole('button', { name: /^restricted_stays_local/ }))
+    await user.click(await screen.findByRole('button', { name: 'Remove policy' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove policy' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^restricted_stays_local/ })).toBeNull())
+    expect(screen.getByRole('button', { name: /^block_secrets/ })).toBeTruthy()
+    expect(screen.getByText('Saving your changes')).toBeTruthy()
+  })
+
+  it('removes a policy from its row, after a question', async () => {
+    const user = userEvent.setup()
+    const writes = start()
+    await user.click(await screen.findByRole('button', { name: 'Remove restricted_stays_local' }))
+    expect(await screen.findByText('Remove restricted_stays_local?')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Remove policy' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^restricted_stays_local/ })).toBeNull())
+    expect(screen.getByRole('button', { name: /^block_secrets/ })).toBeTruthy()
+    await waitFor(() => expect(writes.some((w) => w.method === 'PUT')).toBe(true), { timeout: 3000 })
+    expect((writes.find((w) => w.method === 'PUT')?.body as { source_yaml: string }).source_yaml).not.toContain('restricted_stays_local')
+  })
+
+  it('keeps a policy when the question is cancelled', async () => {
+    const user = userEvent.setup()
+    start()
+    await user.click(await screen.findByRole('button', { name: 'Remove block_secrets' }))
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: /^block_secrets/ })).toBeTruthy()
+  })
+
+  it('shows the live version, which cannot be changed', async () => {
+    const user = userEvent.setup()
+    start({ set: () => json({ name: 'default', managed_by_file: false, active: detail(3, 'active', yaml), draft: detail(4, 'draft', yaml.replace('block_secrets', 'draft_only')) }) })
+    expect(await screen.findByRole('button', { name: /^draft_only/ })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Live, version 3' }))
+    expect(await screen.findByRole('button', { name: /^block_secrets/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^draft_only/ })).toBeNull()
+    expect(screen.getByText(/You can look but not change it/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Add policy' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Remove block_secrets' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Draft' }))
+    expect(await screen.findByRole('button', { name: /^draft_only/ })).toBeTruthy()
+  })
+
+  it('shows the live tab even when nothing is live yet', async () => {
+    const user = userEvent.setup()
+    start({ set: () => json({ name: 'default', managed_by_file: false, active: null, draft: null }) })
+    await user.click(await screen.findByRole('button', { name: 'Live' }))
+    expect(await screen.findByText(/Nothing is live yet/)).toBeTruthy()
+    expect(screen.getByText('No live policies')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Draft' }))
+    expect(screen.queryByText('No live policies')).toBeNull()
+  })
+
+  it('shows the live version as YAML', async () => {
+    const user = userEvent.setup()
+    start()
+    await user.click(await screen.findByRole('button', { name: 'Live, version 3' }))
+    await user.click(screen.getByRole('button', { name: 'YAML' }))
+    expect(await screen.findByLabelText('Policy YAML')).toBeTruthy()
+  })
+
+  it('has one button to publish and none to save', async () => {
+    start({ set: () => json({ name: 'default', managed_by_file: false, active: detail(3, 'active', yaml), draft: detail(4, 'draft', yaml.replace('Request contains', 'Found')) }) })
+    expect(await screen.findByRole('button', { name: 'Publish' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull()
+    expect(await screen.findByText('Changes saved as a draft. They are not live yet.')).toBeTruthy()
+  })
+
+  it('says what a policy about detections covers', async () => {
+    const user = userEvent.setup()
+    start()
+    await user.click(await screen.findByRole('button', { name: /^block_secrets/ }))
+    expect(await screen.findByText('This applies to the whole request, not only the listed detections.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(screen.getByRole('button', { name: 'Add policy' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    await choose(user, dialog.getByLabelText('When data contains'), 'Email address')
+    await choose(user, dialog.getByLabelText('Then'), 'Mask, permanent')
+    expect(await dialog.findByText('Only the listed detections are changed. Other data in the request follows the mode.')).toBeTruthy()
+  })
+
+  it('explains what the modes do without rules', async () => {
+    start()
+    expect(await screen.findByText('What happens without policies')).toBeTruthy()
+    expect(screen.getByRole('table', { name: /What each mode does/ })).toBeTruthy()
+  })
+
+  it('describes each rule in a sentence', async () => {
+    start()
+    expect(await screen.findByText('If a request has API key or secret')).toBeTruthy()
+    expect(screen.getByText('If a request is restricted data')).toBeTruthy()
+  })
+
+  it('shows the message field only for a block rule', async () => {
+    const user = userEvent.setup()
+    start()
+    await user.click(await screen.findByRole('button', { name: /^block_secrets/ }))
+    expect(await screen.findByLabelText('Message to the app')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(screen.getByRole('button', { name: /^restricted_stays_local/ }))
+    await screen.findByRole('dialog')
+    expect(screen.queryByLabelText('Message to the app')).toBeNull()
   })
 
   it('does not accept a taken rule name', async () => {
     const user = userEvent.setup()
     start()
-    await user.click(await screen.findByRole('button', { name: 'Add rule' }))
-    await user.type(screen.getByLabelText('Rule name'), 'block_secrets')
+    await user.click(await screen.findByRole('button', { name: 'Add policy' }))
+    await user.type(screen.getByLabelText('Policy name'), 'block_secrets')
     await user.click(screen.getByRole('button', { name: 'Add to draft' }))
-    expect(await screen.findByText('A rule with this name exists')).toBeTruthy()
+    expect(await screen.findByText('A policy with this name exists')).toBeTruthy()
   })
 
-  it('shows problems from the server and blocks saving', async () => {
+  it('shows problems from the server and does not save', async () => {
     const user = userEvent.setup()
-    start({ validation: { valid: false, errors: [{ line: 7, message: 'unknown route' }] } })
-    const message = await screen.findByLabelText('Message to the app')
-    await user.type(message, 'x')
-    expect(await screen.findByText(/Line 7: unknown route/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Save draft' }) as HTMLButtonElement).disabled).toBe(true)
+    const writes = start({ validation: { valid: false, errors: [{ line: 7, message: 'unknown route' }] } })
+    await user.click(await screen.findByRole('button', { name: /^block_secrets/ }))
+    await user.type(await screen.findByLabelText('Message to the app'), 'x')
+    expect((await screen.findAllByText(/Line 7: unknown route/)).length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(await screen.findByText(/Fix the problems below/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    expect(writes.some((w) => w.method === 'PUT')).toBe(false)
   })
 
   it('runs a test and shows the tokenized text', async () => {
     const user = userEvent.setup()
     const writes = start()
+    await user.click(await screen.findByRole('button', { name: 'Test policies' }))
     const asApp = await screen.findByRole('combobox', { name: 'As app' })
     await waitFor(() => expect(asApp.textContent).toBe('Claims Assistant'))
     await user.click(screen.getByRole('button', { name: 'Run test' }))
@@ -167,18 +329,6 @@ describe('Policies', () => {
     expect(screen.getByText('mask_email')).toBeTruthy()
     const call = writes.find((w) => w.path === '/simulate')
     expect((call?.body as { application_id: string }).application_id).toBe('a1')
-  })
-
-  it('checks the impact of a saved draft', async () => {
-    const user = userEvent.setup()
-    start({ set: () => json({ name: 'default', managed_by_file: false, active: detail(3, 'active', yaml), draft: detail(4, 'draft', yaml) }) })
-    await user.click(await screen.findByRole('button', { name: 'Check impact' }))
-    expect(await screen.findByText('12 of 40 requests would get a different decision.')).toBeTruthy()
-  })
-
-  it('needs a draft to check impact', async () => {
-    start()
-    expect(((await screen.findByRole('button', { name: 'Check impact' })) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('shows the YAML editor', async () => {
@@ -190,15 +340,18 @@ describe('Policies', () => {
 
   it('is read only when the file manages it', async () => {
     start({ managed: true })
+    const user = userEvent.setup()
     expect(await screen.findByText(/Set in weir.yaml/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull()
-    expect((screen.getByLabelText('Message to the app') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Add policy' }) as HTMLButtonElement).disabled).toBe(true)
+    await user.click(screen.getByRole('button', { name: /^block_secrets/ }))
+    expect(((await screen.findByLabelText('Message to the app')) as HTMLInputElement).disabled).toBe(true)
   })
 
   it('shows an empty state without rules', async () => {
     start({ set: () => json({ name: 'default', managed_by_file: false, active: null, draft: null }) })
-    expect(await screen.findByText('No rules yet', { selector: 'h2' })).toBeTruthy()
-    expect(screen.getByText(/no published version yet/)).toBeTruthy()
+    expect(await screen.findByText('No policies yet', { selector: 'h2' })).toBeTruthy()
+    expect(screen.getByText('Nothing is published yet')).toBeTruthy()
   })
 
   it('shows an error with a retry', async () => {
@@ -209,12 +362,12 @@ describe('Policies', () => {
 
   it('publishes the draft with a note', async () => {
     const user = userEvent.setup()
-    const writes = start({ set: () => json({ name: 'default', managed_by_file: false, active: detail(3, 'active', yaml), draft: detail(4, 'draft', yaml) }) })
+    const writes = start({ set: () => json({ name: 'default', managed_by_file: false, active: detail(3, 'active', yaml), draft: detail(4, 'draft', yaml.replace('Request contains', 'Found')) }) })
     await user.click(await screen.findByRole('button', { name: 'Publish' }))
     expect(await screen.findByText('12 of 40 requests would get a different decision.')).toBeTruthy()
     await user.type(screen.getByLabelText('Note for this version'), 'Go live')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }))
-    expect(await screen.findByText('Version 4 is now active for all applications')).toBeTruthy()
+    expect(await screen.findByText('Version 4 is now live for all applications')).toBeTruthy()
     const call = writes.find((w) => w.path === '/policy-sets/default/publish')
     expect(call?.body).toEqual({ note: 'Go live' })
   })

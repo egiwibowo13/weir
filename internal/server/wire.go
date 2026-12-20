@@ -14,6 +14,7 @@ import (
 	"github.com/egiwibowo13/weir/internal/modules/apps"
 	"github.com/egiwibowo13/weir/internal/modules/audit"
 	"github.com/egiwibowo13/weir/internal/modules/catalog"
+	"github.com/egiwibowo13/weir/internal/modules/connect"
 	"github.com/egiwibowo13/weir/internal/modules/identity"
 	"github.com/egiwibowo13/weir/internal/modules/policy"
 	"github.com/egiwibowo13/weir/internal/modules/privacy"
@@ -102,6 +103,7 @@ func Wire(d Deps) App {
 	appsMod := apps.New(apps.Deps{DB: d.DB, Cache: d.Cache, Crypto: d.Crypto, Clock: d.Clock, Audit: auditMod.Writer(), Identity: identityMod.Service(), Projects: settingsMod.Service(), Logger: d.Logger})
 	policyMod.UseApps(appsMod.Service())
 	catalogMod.UseApplications(appsMod)
+	connectMod := connect.New(connect.Deps{Catalog: catalogMod.Service(), Apps: appsMod.Service(), Logger: d.Logger})
 	usageMod := usage.New(usage.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Apps: appsMod.Service(), Zoner: settingsMod.Service(), Logger: d.Logger})
 	reportingMod.UseBudgets(usageMod.Service())
 	catalogMod.UseTraffic(reportingMod.Service())
@@ -117,6 +119,7 @@ func Wire(d Deps) App {
 			identityMod.Routes(r)
 			appsMod.Routes(r)
 			catalogMod.Routes(r)
+			connectMod.Routes(r)
 			privacyMod.Routes(r)
 			policyMod.Routes(r)
 			settingsMod.Routes(r)

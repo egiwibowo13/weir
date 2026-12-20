@@ -47,7 +47,7 @@ var (
 )
 
 var (
-	errNotFound = errors.New("catalog: not found")
+	errNotFound = ErrNotFound
 	errManaged  = errors.New("catalog: set in weir.yaml")
 )
 

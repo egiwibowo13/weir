@@ -1,7 +1,6 @@
 package apps
 
 import (
-	"errors"
 	"log/slog"
 	"net/http"
 
@@ -23,19 +22,11 @@ func pathID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 }
 
 func (s *service) fail(w http.ResponseWriter, r *http.Request, err error) {
-	var invalid validationError
-	out := &apierror.Error{}
-	switch {
-	case errors.As(err, &invalid):
-		out.Status, out.Code, out.Message, out.Fields = http.StatusBadRequest, "validation_failed", "Check the fields", invalid
-	case errors.Is(err, errNotFound):
-		out.Status, out.Code, out.Message = http.StatusNotFound, "not_found", "Not found"
-	case errors.Is(err, errNameTaken):
-		out.Status, out.Code, out.Message = http.StatusConflict, "name_taken", "An application with this name already exists"
-	default:
+	out := clientError(err)
+	if out == nil {
 		s.deps.Logger.ErrorContext(r.Context(), "admin request failed",
 			slog.String("request_id", httpx.RequestIDFrom(r.Context())), slog.String("error", err.Error()))
-		out.Status, out.Code, out.Message = http.StatusInternalServerError, "internal_error", "Internal error"
+		out = &apierror.Error{Status: http.StatusInternalServerError, Code: "internal_error", Message: "Internal error"}
 	}
 	apierror.WriteAdmin(w, out)
 }

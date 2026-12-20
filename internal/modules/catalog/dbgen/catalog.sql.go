@@ -232,6 +232,29 @@ func (q *Queries) GetModel(ctx context.Context, id uuid.UUID) (Model, error) {
 	return i, err
 }
 
+const getModelBySlug = `-- name: GetModelBySlug :one
+select id, slug, provider_id, provider_model, display_name, max_class, price_in_per_mtok, price_out_per_mtok, enabled, managed_by_file, created_at from models where slug = $1
+`
+
+func (q *Queries) GetModelBySlug(ctx context.Context, slug string) (Model, error) {
+	row := q.db.QueryRow(ctx, getModelBySlug, slug)
+	var i Model
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.ProviderID,
+		&i.ProviderModel,
+		&i.DisplayName,
+		&i.MaxClass,
+		&i.PriceInPerMtok,
+		&i.PriceOutPerMtok,
+		&i.Enabled,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getModelTarget = `-- name: GetModelTarget :one
 select m.id, m.slug, m.provider_id, m.provider_model, m.display_name, m.max_class, m.price_in_per_mtok, m.price_out_per_mtok, m.enabled, m.managed_by_file, m.created_at, p.id, p.slug, p.kind, p.base_url, p.credentials_enc, p.location, p.zero_retention, p.training_use, p.posture_source_url, p.posture_verified_at, p.posture_verified_by, p.health, p.health_checked_at, p.health_latency_ms, p.managed_by_file, p.created_at, p.enabled
 from models m join providers p on p.id = m.provider_id
@@ -348,6 +371,56 @@ func (q *Queries) GetProvider(ctx context.Context, id uuid.UUID) (Provider, erro
 		&i.Health,
 		&i.HealthCheckedAt,
 		&i.HealthLatencyMs,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
+	)
+	return i, err
+}
+
+const getProviderBySlug = `-- name: GetProviderBySlug :one
+select id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled from providers where slug = $1
+`
+
+func (q *Queries) GetProviderBySlug(ctx context.Context, slug string) (Provider, error) {
+	row := q.db.QueryRow(ctx, getProviderBySlug, slug)
+	var i Provider
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Kind,
+		&i.BaseUrl,
+		&i.CredentialsEnc,
+		&i.Location,
+		&i.ZeroRetention,
+		&i.TrainingUse,
+		&i.PostureSourceUrl,
+		&i.PostureVerifiedAt,
+		&i.PostureVerifiedBy,
+		&i.Health,
+		&i.HealthCheckedAt,
+		&i.HealthLatencyMs,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
+	)
+	return i, err
+}
+
+const getRoute = `-- name: GetRoute :one
+select id, name, primary_model_id, fallback_model_id, timeout_ms, max_retries, managed_by_file, created_at, enabled from routes where id = $1
+`
+
+func (q *Queries) GetRoute(ctx context.Context, id uuid.UUID) (Route, error) {
+	row := q.db.QueryRow(ctx, getRoute, id)
+	var i Route
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.PrimaryModelID,
+		&i.FallbackModelID,
+		&i.TimeoutMs,
+		&i.MaxRetries,
 		&i.ManagedByFile,
 		&i.CreatedAt,
 		&i.Enabled,

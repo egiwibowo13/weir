@@ -3,6 +3,7 @@ package catalog
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 
@@ -28,7 +29,48 @@ type Service interface {
 	// RouteName returns the name of a route that can be served, or an empty
 	// string when the route is unknown or disabled.
 	RouteName(ctx context.Context, id uuid.UUID) (string, error)
+
+	// The methods below manage entities for the connect module. They check the
+	// values like the admin API does and record the same audit events. Invalid
+	// values and name conflicts come back as *apierror.Error. A missing entity
+	// is ErrNotFound.
+
+	// GetProvider reads a provider. It never carries the credential.
+	GetProvider(ctx context.Context, id uuid.UUID) (Provider, error)
+	// FindProvider reads a provider by its slug.
+	FindProvider(ctx context.Context, slug string) (Provider, error)
+	CreateProvider(ctx context.Context, in NewProvider) (Provider, error)
+	DeleteProvider(ctx context.Context, id uuid.UUID) error
+	GetModel(ctx context.Context, id uuid.UUID) (Model, error)
+	// FindModel reads a model by its slug.
+	FindModel(ctx context.Context, slug string) (Model, error)
+	CreateModel(ctx context.Context, in NewModel) (Model, error)
+	DeleteModel(ctx context.Context, id uuid.UUID) error
+	GetRoute(ctx context.Context, id uuid.UUID) (Route, error)
+	CreateRoute(ctx context.Context, in NewRoute) (Route, error)
+	DeleteRoute(ctx context.Context, id uuid.UUID) error
 }
+
+// ErrNotFound is returned for a provider, model or route that does not exist.
+var ErrNotFound = errors.New("catalog: not found")
+
+// Provider is a provider as the admin API shows it, without credentials.
+type Provider = providerView
+
+// Model is a model as the admin API shows it.
+type Model = modelView
+
+// Route is a route as the admin API shows it.
+type Route = routeView
+
+// NewProvider holds the values of a new provider.
+type NewProvider = newProvider
+
+// NewModel holds the values of a new model.
+type NewModel = newModel
+
+// NewRoute holds the values of a new route.
+type NewRoute = newRoute
 
 // RouteModel says what the primary model of a route may receive, and how its
 // provider keeps data.

@@ -258,6 +258,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect an application
+         * @description Creates the application, its route and key in one call, and the provider and model when they do not exist. A provider or model that exists is used as it is. When a step fails, what the call created is removed.
+         */
+        post: operations["createConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/applications/{id}/own-route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give an application its own route
+         * @description Copies the route of the application into a new route and points the application at it. A route that only this application uses is returned as it is.
+         */
+        post: operations["giveApplicationOwnRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/applications/{id}/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Get the setup of an application */
+        get: operations["getApplicationSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/providers": {
         parameters: {
             query?: never;
@@ -1072,6 +1133,40 @@ export interface components {
             rpm_limit?: number | null;
             /** Format: date-time */
             expires_at?: string | null;
+        };
+        /** @description Give provider_id to use a provider that exists, or provider_kind with its credentials. */
+        ConnectRequest: {
+            application_name: string;
+            /** Format: uuid */
+            provider_id?: string | null;
+            /** @enum {string} */
+            provider_kind?: "openai" | "anthropic" | "ollama" | "openai_compatible";
+            api_key?: string | null;
+            base_url?: string | null;
+            model: string;
+            /**
+             * @description Defaults to balanced.
+             * @enum {string}
+             */
+            mode?: "monitor" | "balanced" | "strict";
+        };
+        /** @description Key.key is shown once. */
+        Connection: {
+            application: components["schemas"]["Application"];
+            provider: components["schemas"]["Provider"];
+            provider_reused: boolean;
+            model: components["schemas"]["Model"];
+            route: components["schemas"]["Route"];
+            key: components["schemas"]["CreatedAPIKey"];
+        };
+        ApplicationSetup: {
+            application: components["schemas"]["Application"];
+            route: components["schemas"]["Route"] | null;
+            primary_model: components["schemas"]["Model"] | null;
+            fallback_model: components["schemas"]["Model"] | null;
+            provider: components["schemas"]["Provider"] | null;
+            /** @description Names of the other applications that use the route. */
+            route_shared_with: string[];
         };
         Posture: {
             location: string;
@@ -2099,6 +2194,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIKey"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    giveApplicationOwnRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Route"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getApplicationSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationSetup"];
                 };
             };
             default: components["responses"]["Error"];

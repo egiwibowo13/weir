@@ -96,6 +96,15 @@ select * from providers where id > sqlc.arg(after)::uuid order by id limit sqlc.
 -- name: GetProvider :one
 select * from providers where id = $1;
 
+-- name: GetProviderBySlug :one
+select * from providers where slug = $1;
+
+-- name: GetModelBySlug :one
+select * from models where slug = $1;
+
+-- name: GetRoute :one
+select * from routes where id = $1;
+
 -- name: LockProvider :one
 select * from providers where id = $1 for update;
 

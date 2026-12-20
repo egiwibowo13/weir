@@ -1,0 +1,97 @@
+ConnectRequest:
+  type: object
+  description: Give provider_id to use a provider that exists, or provider_kind with its credentials.
+  required:
+  - application_name
+  - model
+  properties:
+    application_name:
+      type: string
+    provider_id:
+      type:
+      - string
+      - 'null'
+      format: uuid
+    provider_kind:
+      type: string
+      enum:
+      - openai
+      - anthropic
+      - ollama
+      - openai_compatible
+    api_key:
+      type:
+      - string
+      - 'null'
+    base_url:
+      type:
+      - string
+      - 'null'
+    model:
+      type: string
+    mode:
+      type: string
+      enum:
+      - monitor
+      - balanced
+      - strict
+      description: Defaults to balanced.
+  additionalProperties: false
+Connection:
+  type: object
+  description: Key.key is shown once.
+  required:
+  - application
+  - provider
+  - provider_reused
+  - model
+  - route
+  - key
+  properties:
+    application:
+      $ref: apps.yaml#/Application
+    provider:
+      $ref: catalog.yaml#/Provider
+    provider_reused:
+      type: boolean
+    model:
+      $ref: catalog.yaml#/Model
+    route:
+      $ref: catalog.yaml#/Route
+    key:
+      $ref: apps.yaml#/CreatedAPIKey
+  additionalProperties: false
+ApplicationSetup:
+  type: object
+  required:
+  - application
+  - route
+  - primary_model
+  - fallback_model
+  - provider
+  - route_shared_with
+  properties:
+    application:
+      $ref: apps.yaml#/Application
+    route:
+      oneOf:
+      - $ref: catalog.yaml#/Route
+      - type: 'null'
+    primary_model:
+      oneOf:
+      - $ref: catalog.yaml#/Model
+      - type: 'null'
+    fallback_model:
+      oneOf:
+      - $ref: catalog.yaml#/Model
+      - type: 'null'
+    provider:
+      oneOf:
+      - $ref: catalog.yaml#/Provider
+      - type: 'null'
+    route_shared_with:
+      type: array
+      description: Names of the other applications that use the route.
+      items:
+        type: string
+  additionalProperties: false

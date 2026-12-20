@@ -58,6 +58,12 @@ paths:
     $ref: paths/apps.yaml#/~1admin~1v1~1applications~1%7Bid%7D~1keys
   /admin/v1/keys/{id}/revoke:
     $ref: paths/apps.yaml#/~1admin~1v1~1keys~1%7Bid%7D~1revoke
+  /admin/v1/connections:
+    $ref: paths/connect.yaml#/~1admin~1v1~1connections
+  /admin/v1/applications/{id}/own-route:
+    $ref: paths/connect.yaml#/~1admin~1v1~1applications~1%7Bid%7D~1own-route
+  /admin/v1/applications/{id}/setup:
+    $ref: paths/connect.yaml#/~1admin~1v1~1applications~1%7Bid%7D~1setup
   /admin/v1/providers:
     $ref: paths/catalog.yaml#/~1admin~1v1~1providers
   /admin/v1/providers/{id}:
@@ -230,6 +236,12 @@ components:
       $ref: schemas/apps.yaml#/APIKeyPage
     NewAPIKey:
       $ref: schemas/apps.yaml#/NewAPIKey
+    ConnectRequest:
+      $ref: schemas/connect.yaml#/ConnectRequest
+    Connection:
+      $ref: schemas/connect.yaml#/Connection
+    ApplicationSetup:
+      $ref: schemas/connect.yaml#/ApplicationSetup
     Posture:
       $ref: schemas/catalog.yaml#/Posture
     PostureInput:

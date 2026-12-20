@@ -24,7 +24,32 @@ type Service interface {
 	// Summary returns what a policy test needs to know of an application, or
 	// ErrApplicationNotFound.
 	Summary(ctx context.Context, id uuid.UUID) (Summary, error)
+
+	// The methods below manage applications for the connect module. They check
+	// the values like the admin API does and record the same audit events.
+	// Invalid values and a taken name come back as *apierror.Error. A missing
+	// application is ErrApplicationNotFound.
+
+	CreateApplication(ctx context.Context, in NewApplication) (Application, error)
+	GetApplication(ctx context.Context, id uuid.UUID) (Application, error)
+	// DeleteApplication hides the application and revokes its keys.
+	DeleteApplication(ctx context.Context, id uuid.UUID) error
+	// SetDefaultRoute points the application at a route.
+	SetDefaultRoute(ctx context.Context, id, routeID uuid.UUID) (Application, error)
+	// CreateKey makes a key. The result is the only place that holds the secret.
+	CreateKey(ctx context.Context, applicationID uuid.UUID, in NewKey) (CreatedKey, error)
+	// DefaultRouteUsers names the applications of each route.
+	DefaultRouteUsers(ctx context.Context) (map[uuid.UUID][]string, error)
 }
+
+// NewApplication holds the values of a new application.
+type NewApplication = newApplication
+
+// NewKey holds the values of a new API key.
+type NewKey = newKey
+
+// CreatedKey is a new key with its secret.
+type CreatedKey = createdKey
 
 // Summary is an application as a policy sees it.
 type Summary struct {

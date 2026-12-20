@@ -1114,6 +1114,24 @@ Tujuan: user baru hanya mengisi nama application, API key provider, dan nama mod
 - Menu Routes dipindah ke grup Advanced di sidebar, tetap bisa dibuka. Menu Providers dan Models digabung menjadi satu menu Models.
 - UI copy mengikuti `pnpm lint:copy`.
 
+**T53 · Provider dan model milik application** (P0, T50) · backend, modul `connect`, `catalog`, `apps` (diputuskan pemilik produk, 20 Desember 2026)
+- Prinsip: kredensial tidak dibagi antar application. Tiap application punya rantai sendiri: provider, model, route. Mengganti key di app A tidak mengubah app B, walau nilai key sama. Tidak ada perubahan skema DB.
+- `POST /connections`: selalu membuat provider baru milik app, slug diturunkan dari nama app dan kind (akhiran `-2`, `-3` bila bentrok), dan model baru dengan slug unik yang memuat nama app. Slug model dan nama route berbagi ruang nama di `Resolve`, jadi cek bentrok di keduanya. `provider_id` dan `provider_reused` dihapus dari request dan respons (OpenAPI dan `schema.d.ts` ikut). `provider_kind` dan `api_key` wajib kecuali untuk provider lokal yang tidak butuh key.
+- Posture (zero retention, lokasi, training use): disalin dari provider lain dengan kind yang sama bila ada, selain itu default modul `catalog`. Salinan itu tidak menandai posture sebagai terverifikasi.
+- Kepemilikan: tanpa kolom baru. Provider dan model milik app dikenali dari rantai route app (`default_route_id` ke model ke provider). Respons `GET /applications/{id}/setup` ditambah `provider_shared_with: [nama app]` (kosong untuk rantai milik sendiri) dan `model_shared_with`.
+- `POST /applications/{id}/own-provider`: untuk app lama yang berbagi provider. Menyalin provider (kredensial terenkripsi disalin di server, tidak pernah keluar), model, dan route app itu, lalu `default_route_id` menunjuk ke salinan. Jika rantai sudah milik sendiri, kembalikan yang ada. Menggantikan `own-route` untuk kasus ini; `own-route` tetap ada.
+- Hapus application: provider, model, dan route milik app ikut dihapus, kecuali yang masih dipakai app lain (data lama). Tidak boleh menghapus entitas `managed_by_file`.
+- Perbaikan dari review T50: cek nama application lebih dulu (tidak ada route sementara dan event audit sia sia pada 409). Tes tambahan: gagal di langkah key, header `no-store`, event audit created untuk tiap entitas, request gateway sungguhan dengan `model` = nama route app memakai key dari panggilan itu, `mode` tidak valid (400 dan rollback), dua app dengan kind sama tidak berbagi provider, hapus app membersihkan rantainya, hapus app tidak menghapus entitas yang masih dipakai app lain.
+- Tidak ada kredensial, key, atau nama model di log, audit, dan pesan error.
+- **Selesai jika:** dua panggilan `/connections` dengan key yang sama menghasilkan dua provider terpisah, dan PATCH kredensial provider app A tidak mengubah apa pun milik app B.
+
+**T54 · UI provider milik application** (P0, T53) · `ui-implementer`, frontend `features/setup` dan `features/applications`
+- Wizard dan dialog New application: hapus pemilihan provider yang sudah ada dan teks `provider_reused`. Form meminta key sendiri. Hapus peringatan "Used by N other apps" dari dialog ganti key, ganti dengan "This key is only used by this application."
+- Untuk app lama yang berbagi provider: tampilkan "Shared with N apps" di section Provider dan tombol "Use its own key" (`own-provider`).
+- Halaman Providers and Models: tampilkan kolom "Owned by" (nama app, atau "Shared" bila lebih dari satu). Ganti nama menu menjadi "Models".
+- Perbaikan kecil dari review: petunjuk bahwa nama route mungkin diberi angka, copy `SetupBanner` ("Connect an app"), port gateway di Quick start diambil dari satu konstanta.
+- UI copy mengikuti `pnpm lint:copy`.
+
 T49 (hardening dan rilis v0.1.0) ada di M6, dan sudah selesai sebelum M7.
 
 ---
@@ -1141,7 +1159,7 @@ M3  [x] T23 [x] T23b [x] T24 [x] T25 [x] T26 [x] T27
 M4  [x] T28 [x] T29 [x] T30 [x] T31 [x] T32 [x] T32b [x] T33 [x] T34 [x] T35 [x] T36
 M5  [x] T37 [x] T38 [x] T39 [x] T40 [x] T41 [x] T42 [x] T43 [x] T44 [x] T45
 M6  [x] T46 [x] T47 [x] T48 [x] T49
-M7  [x] T50 [x] T51 [x] T52
+M7  [x] T50 [x] T51 [x] T52 [ ] T53 [ ] T54
 ```
 
 ### 12.1 Gelombang paralel dan dependensi
@@ -1167,6 +1185,8 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | W15 | T50 |
 | W16 | T51 (ui) |
 | W17 | T52 (ui) |
+| W18 | T53 |
+| W19 | T54 (ui) |
 
 **Dependensi lengkap**
 
@@ -1195,6 +1215,7 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | T32b | T29, T32 | | | | |
 | T23b | T23, T24 | | | | |
 | T50 | T31, T32 | T51 | T50 | T52 | T50, T51 |
+| T53 | T50 | T54 | T53, T52 | | |
 
 **Jangan dijalankan bersamaan** (menyentuh file yang sama):
 - T13 dan T26 (keduanya middleware gateway)

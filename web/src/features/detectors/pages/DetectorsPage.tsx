@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useState } from 'react'
 import { Button, EmptyState, ErrorState, Loading, PageHeader } from '../../../shared/components'
 import { useDetectors } from '../api'
 import { AddCustomPattern } from '../components/AddCustomPattern'
@@ -9,21 +9,18 @@ import { PackCards } from '../components/PackCards'
 export function DetectorsPage() {
   const detectors = useDetectors()
   const list = detectors.data
-  const nameInput = useRef<HTMLInputElement>(null)
+  const [adding, setAdding] = useState(false)
 
   return (
     <>
-      <PageHeader title="Detectors" 
+      <PageHeader title="Detectors"
         subtitle="What Weir looks for, and how sensitive each finding is"
         actions={
           <Button
             variant="primary"
-            onClick={() => {
-              nameInput.current?.scrollIntoView?.({ block: 'center' })
-              nameInput.current?.focus()
-            }}
+            onClick={() => setAdding(true)}
           >
-            Add custom pattern
+            Add custom detector
           </Button>
         }
       />
@@ -42,9 +39,9 @@ export function DetectorsPage() {
             <DetectorsTable detectors={list} />
             <DataClassesPanel />
           </div>
-          <AddCustomPattern nameRef={nameInput} />
         </>
       )}
+      {adding && <AddCustomPattern onClose={() => setAdding(false)} />}
     </>
   )
 }

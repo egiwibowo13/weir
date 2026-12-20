@@ -36,14 +36,14 @@ function start(list: unknown[] | Response = detectors) {
 describe('DetectorsPage', () => {
   it('lists detectors with hits and packs', async () => {
     start()
-    expect(await screen.findByRole('rowheader', { name: 'NIK' })).toBeTruthy()
+    expect(await screen.findByRole('rowheader', { name: /^NIK/ })).toBeTruthy()
     expect(screen.getByText('1,204')).toBeTruthy()
     expect(screen.getByText('Detector packs')).toBeTruthy()
   })
 
   it('locks secret detectors on', async () => {
     start()
-    await screen.findByRole('rowheader', { name: 'AWS key' })
+    await screen.findByRole('rowheader', { name: /^AWS key/ })
     expect(screen.queryByRole('switch', { name: 'Enable AWS key' })).toBeNull()
     expect(screen.getByText('Secret detection is always on.')).toBeTruthy()
   })

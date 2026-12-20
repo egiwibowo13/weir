@@ -50,11 +50,10 @@ export function DetectorsTable({ detectors }: { detectors: Detector[] }) {
           description={detectors.length === 0 ? 'Detectors appear here once the server has loaded its packs.' : 'Try another name.'}
         />
       ) : (
-        <Table label="Detectors" minWidth={760} bordered>
+        <Table label="Detectors" minWidth={700} bordered>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[22%]">Detector</TableHead>
-              <TableHead className="w-[12%]">Pack</TableHead>
+              <TableHead className="w-[28%]">Detector</TableHead>
               <TableHead className="w-[18%]">How it checks</TableHead>
               <TableHead className="w-[16%]">Data class</TableHead>
               <TableHead className="w-[12%]">Enabled</TableHead>
@@ -70,8 +69,12 @@ export function DetectorsTable({ detectors }: { detectors: Detector[] }) {
               const busy = pendingId === item.detector_id
               return (
                 <TableRow key={item.detector_id}>
-                  <TableHead scope="row">{item.name}</TableHead>
-                  <TableCell>{item.pack === 'custom' ? <span className="text-local">Custom</span> : packNames[item.pack]}</TableCell>
+                  <TableHead scope="row">
+                    <span className="block">{item.name}</span>
+                    <span className={item.pack === 'custom' ? 'block text-xs font-normal text-local' : 'block text-xs font-normal text-muted'}>
+                      {packNames[item.pack]}
+                    </span>
+                  </TableHead>
                   <TableCell>{item.method}</TableCell>
                   <TableCell>
                     <SelectControl

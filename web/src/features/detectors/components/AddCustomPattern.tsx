@@ -1,14 +1,39 @@
-import { useEffect, useState, type FormEvent, type Ref } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, errorMessage } from '../../../shared/api'
-import { Button, Card, Field, Select } from '../../../shared/components'
-import { useCreateCustomDetector, useTestPattern, type Match, type NewCustomDetector } from '../api'
+import { Button, Dialog, Field, FieldShell, SegmentedControl, Select, Textarea } from '../../../shared/components'
+import { useCreateCustomDetector, useTestDetector, type Match, type NewCustomDetector, type Source } from '../api'
 
 const maxPattern = 500
+const maxWords = 1000
+const maxWord = 100
 
 const classOptions = [
   { value: 'confidential', label: 'Confidential' },
   { value: 'restricted', label: 'Restricted' },
   { value: 'internal', label: 'Internal' },
+]
+
+type Kind = 'pattern' | 'dictionary'
+
+const kindOptions = [
+  { value: 'pattern', label: 'Pattern' },
+  { value: 'dictionary', label: 'Word list' },
+] as const
+
+interface Example {
+  name: string
+  kind: Kind
+  /** The pattern, or the words one per line. */
+  value: string
+  sample: string
+}
+
+/** Starting points. Picking one fills the form, and everything can still be edited. */
+const examples: Example[] = [
+  { name: 'Member number', kind: 'pattern', value: '\\bMBR\\d{10}\\b', sample: 'Please check member MBR2024018233 and MBR2023000417, but not MBR24.' },
+  { name: 'Invoice number', kind: 'pattern', value: '\\bINV/\\d{4}/\\d{5}\\b', sample: 'Invoice INV/2026/00412 is paid and INV/2019/00001 is archived, but INV/26/1 is not valid.' },
+  { name: 'Employee ID', kind: 'pattern', value: '\\bEMP\\d{6}\\b', sample: 'Employee EMP004512 moved to a new team, EMP12 is a typo.' },
+  { name: 'Project names', kind: 'dictionary', value: 'Project Atlas\nProject Orion\nProject Helios', sample: 'Notes about project atlas and Project Orion, not Project Mars.' },
 ]
 
 /** The pattern has been still for this long before it is tried. */
@@ -44,68 +69,91 @@ export function pieces(sample: string, matches: Match[]): Piece[] {
   return out
 }
 
-export function AddCustomPattern({ nameRef }: { nameRef?: Ref<HTMLInputElement> }) {
+/** One word per line. Empty lines are left out. */
+export function wordsOf(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+}
+
+export function AddCustomPattern({ onClose }: { onClose: () => void }) {
   const create = useCreateCustomDetector()
+  const [kind, setKind] = useState<Kind>('pattern')
   const [name, setName] = useState('')
   const [pattern, setPattern] = useState('')
+  const [wordText, setWordText] = useState('')
   const [dataClass, setDataClass] = useState<NewCustomDetector['data_class']>('confidential')
   const [sample, setSample] = useState('')
-  const [formError, setFormError] = useState<{ name?: string; pattern?: string }>({})
+  const [formError, setFormError] = useState<{ name?: string; value?: string }>({})
 
-  const tooLong = pattern.length > maxPattern
-  const test = useTestPattern(useSettled(tooLong ? '' : pattern), useSettled(sample))
-  const testing = pattern.trim() !== '' && sample !== '' && !tooLong
+  const words = wordsOf(wordText)
+  const isPattern = kind === 'pattern'
+  const tooLong = isPattern ? pattern.length > maxPattern : words.length > maxWords || words.some((word) => word.length > maxWord)
+  const filled = isPattern ? pattern.trim() !== '' : words.length > 0
+  const source: Source | null = filled && !tooLong ? (isPattern ? { pattern } : { words }) : null
+  const test = useTestDetector(useSettled(source), useSettled(sample))
+  const testing = source !== null && sample !== ''
   const matches = testing && test.data ? test.data : []
   const testFields = test.error instanceof ApiError ? test.error.fields : {}
   const saveFields = create.error instanceof ApiError ? create.error.fields : {}
 
+  function pick(example: Example) {
+    setKind(example.kind)
+    setName(example.name)
+    if (example.kind === 'pattern') setPattern(example.value)
+    else setWordText(example.value)
+    setSample(example.sample)
+    setFormError({})
+    create.reset()
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault()
-    const next: { name?: string; pattern?: string } = {}
+    const next: { name?: string; value?: string } = {}
     if (name.trim() === '') next.name = 'Enter a name'
-    if (pattern.trim() === '') next.pattern = 'Enter a pattern'
-    else if (tooLong) next.pattern = `Use at most ${maxPattern} characters`
+    if (!filled) next.value = isPattern ? 'Enter a pattern' : 'Enter at least one word'
+    else if (tooLong) next.value = isPattern ? `Use at most ${maxPattern} characters` : `Use at most ${maxWords} words of ${maxWord} characters`
     setFormError(next)
-    if (next.name || next.pattern) return
+    if (next.name || next.value) return
     create.mutate(
-      { name: name.trim(), kind: 'pattern', pattern, data_class: dataClass },
-      {
-        onSuccess() {
-          setName('')
-          setPattern('')
-          setSample('')
-        },
-      },
+      isPattern
+        ? { name: name.trim(), kind, pattern, data_class: dataClass }
+        : { name: name.trim(), kind, words, data_class: dataClass },
+      { onSuccess: onClose },
     )
   }
 
-  const patternError = formError.pattern ?? saveFields.pattern ?? (testing ? testFields.pattern : undefined)
-  const generalError = create.isError && !saveFields.name && !saveFields.pattern ? errorMessage(create.error) : undefined
+  const valueError =
+    formError.value ??
+    (isPattern ? saveFields.pattern : saveFields.words) ??
+    (testing ? (isPattern ? testFields.pattern : testFields.words) : undefined)
+  const generalError =
+    create.isError && !saveFields.name && !saveFields.pattern && !saveFields.words ? errorMessage(create.error) : undefined
 
   return (
-    <Card title="Add custom pattern" padding="lg">
-      <p className="-mt-2 m-0 text-[13px] text-muted">For identifiers only your company uses, like member or contract numbers</p>
+    <Dialog title="Add custom detector" width="lg" onClose={onClose}>
+      <p className="-mt-2 m-0 text-[13px] text-muted">For identifiers and terms only your company uses, like member numbers or project names</p>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium">Start from an example</span>
+          <div className="flex flex-wrap gap-2">
+            {examples.map((example) => (
+              <Button key={example.name} size="sm" onClick={() => pick(example)}>
+                {example.name}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <SegmentedControl label="Detector type" size="sm" options={kindOptions} value={kind} onChange={setKind} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field
             placeholder="For example, Member number"
             label="Name"
-            ref={nameRef}
             value={name}
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
             error={formError.name ?? saveFields.name}
-          />
-          <Field
-            placeholder="For example, MBR\d+"
-            label="Pattern"
-            value={pattern}
-            spellCheck={false}
-            autoComplete="off"
-            hint="RE2 syntax, up to 500 characters"
-            className="[&_input]:font-mono"
-            onChange={(event) => setPattern(event.target.value)}
-            error={patternError}
           />
           <Select
             placeholder="Select a data class"
@@ -114,21 +162,69 @@ export function AddCustomPattern({ nameRef }: { nameRef?: Ref<HTMLInputElement> 
             options={classOptions}
             onValueChange={(value) => setDataClass(value as NewCustomDetector['data_class'])}
           />
+          {isPattern ? (
+            <FieldShell
+              label="Pattern"
+              className="sm:col-span-2"
+              hint={`RE2 syntax. ${pattern.length} of ${maxPattern} characters`}
+              error={valueError}
+            >
+              {(control) => (
+                <Textarea
+                  {...control}
+                  rows={3}
+                  value={pattern}
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder="For example, MBR\d+"
+                  className="font-mono"
+                  onChange={(event) => setPattern(event.target.value)}
+                />
+              )}
+            </FieldShell>
+          ) : (
+            <FieldShell
+              label="Words"
+              className="sm:col-span-2"
+              hint={`One word or phrase per line. ${words.length} of ${maxWords} words. Capital letters do not matter.`}
+              error={valueError}
+            >
+              {(control) => (
+                <Textarea
+                  {...control}
+                  rows={4}
+                  value={wordText}
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder={'Project Atlas\nProject Orion'}
+                  onChange={(event) => setWordText(event.target.value)}
+                />
+              )}
+            </FieldShell>
+          )}
         </div>
-        <Field
-          label="Test text"
-          value={sample}
-          maxLength={2000}
-          placeholder="Paste a sentence that should match"
-          hint="Used only to try the pattern. It is not saved."
-          onChange={(event) => setSample(event.target.value)}
-        />
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-page px-3.5 py-3">
+        <FieldShell label="Test text" hint="Used only to try the detector. It is not saved.">
+          {(control) => (
+            <Textarea
+              {...control}
+              rows={3}
+              value={sample}
+              maxLength={2000}
+              placeholder="Paste a sentence that should match"
+              onChange={(event) => setSample(event.target.value)}
+            />
+          )}
+        </FieldShell>
+        <div className="rounded-[10px] bg-page px-3.5 py-3">
           <span aria-live="polite" className="min-w-0 break-words text-[13px] text-secondary">
             {!testing ? (
-              'Enter a pattern and a test text to see the matches'
+              isPattern ? (
+                'Enter a pattern and a test text to see the matches'
+              ) : (
+                'Enter words and a test text to see the matches'
+              )
             ) : test.isError ? (
-              'The pattern cannot be tried yet'
+              'This cannot be tried yet'
             ) : (
               <>
                 Test: “
@@ -145,16 +241,19 @@ export function AddCustomPattern({ nameRef }: { nameRef?: Ref<HTMLInputElement> 
               </>
             )}
           </span>
-          <Button type="submit" variant="primary" disabled={create.isPending}>
-            {create.isPending ? 'Saving…' : 'Save pattern'}
-          </Button>
         </div>
         {generalError && (
           <p role="alert" className="m-0 text-[13px] text-danger">
             {generalError}
           </p>
         )}
+        <div className="flex flex-wrap justify-end gap-2.5">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={create.isPending}>
+            {create.isPending ? 'Saving…' : 'Save detector'}
+          </Button>
+        </div>
       </form>
-    </Card>
+    </Dialog>
   )
 }

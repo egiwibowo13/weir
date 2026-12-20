@@ -42,13 +42,18 @@ export function useDeleteCustomDetector() {
   })
 }
 
-/** Tries a pattern on a sample, without saving anything. Offsets are UTF 8 bytes. */
-export function useTestPattern(pattern: string, sample: string) {
+/** What a detector looks for: one pattern, or a list of words. */
+export interface Source {
+  pattern?: string
+  words?: string[]
+}
+
+/** Tries a pattern or a word list on a sample, without saving anything. Offsets are UTF 8 bytes. */
+export function useTestDetector(source: Source | null, sample: string) {
   return useQuery({
-    queryKey: ['detectors', 'test', pattern, sample] as const,
-    queryFn: async () =>
-      (await unwrap(api.POST('/admin/v1/detectors/custom/test', { body: { pattern, sample } }))).matches,
-    enabled: pattern.trim() !== '' && sample !== '',
+    queryKey: ['detectors', 'test', source, sample] as const,
+    queryFn: async () => (await unwrap(api.POST('/admin/v1/detectors/custom/test', { body: { ...source, sample } }))).matches,
+    enabled: source !== null && sample !== '',
     placeholderData: keepPreviousData,
     retry: false,
     staleTime: Infinity,

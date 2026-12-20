@@ -136,6 +136,38 @@ func TestMaskAndOverlap(t *testing.T) {
 	}
 }
 
+func TestHide(t *testing.T) {
+	text := "mail rina@x.io tel 0812 3456 7890 ip 10.0.0.1"
+	spans := []Span{
+		whole(text, "EMAIL", "rina@x.io"),
+		whole(text, "PHONE", "0812 3456 7890"),
+		whole(text, "IP_ADDRESS", "10.0.0.1"),
+	}
+	how := func(kind string) string {
+		switch kind {
+		case "EMAIL":
+			return HideTokenize
+		case "PHONE":
+			return HideMask
+		}
+		return ""
+	}
+	m := Mapping{}
+	got := Hide(text, spans, how, []byte("secret"), m)
+	if !strings.Contains(got, "[PHONE]") || !strings.Contains(got, "ip 10.0.0.1") || strings.Contains(got, "rina@x.io") || strings.Contains(got, "0812") {
+		t.Errorf("%q", got)
+	}
+	if !strings.Contains(got, "<<EMAIL_") || len(m) != 1 {
+		t.Errorf("%q, %d tokens", got, len(m))
+	}
+	if restored, _ := (tokenizer{}).Restore(got, m); !strings.Contains(restored, "rina@x.io") || !strings.Contains(restored, "[PHONE]") {
+		t.Errorf("restored %q", restored)
+	}
+	if kept := Hide(text, spans, func(string) string { return "" }, nil, Mapping{}); kept != text {
+		t.Errorf("nothing to hide: %q", kept)
+	}
+}
+
 func TestMappingPrintsNoValues(t *testing.T) {
 	m := Mapping{"<<EMAIL_2c91a0f3>>": "rina@x.io"}
 	var log strings.Builder

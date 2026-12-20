@@ -3,6 +3,8 @@ package policy
 import (
 	"context"
 	"fmt"
+	"iter"
+	"maps"
 	"slices"
 
 	"github.com/egiwibowo13/weir/internal/modules/catalog"
@@ -41,11 +43,8 @@ func (s *service) decide(ctx context.Context, active *compiled, in Input, routes
 	if err != nil {
 		return Decision{}, err
 	}
-
-	var out Decision
-	if len(matched) > 0 {
-		out = strongest(matched)
-	} else if out, err = byMode(ctx, in, routes); err != nil {
+	out, err := s.combine(ctx, in, matched, routes)
+	if err != nil {
 		return Decision{}, err
 	}
 	if in.Direction != DirectionOutput {
@@ -58,6 +57,106 @@ func (s *service) decide(ctx context.Context, active *compiled, in Input, routes
 		out.Warnings = append(out.Warnings, WarningCheckFailed)
 	}
 	return out, nil
+}
+
+// combine joins the policies that match with the rules of the mode.
+//
+// A policy that lists detections and allows, masks or tokenizes is about those
+// types only. The other types of the request follow the policies that are about
+// the whole request, and without any, the mode. A block or a route always
+// applies to the whole request, as one request cannot go two ways.
+func (s *service) combine(ctx context.Context, in Input, matched []rule, routes *routes) (Decision, error) {
+	if len(matched) == 0 {
+		return byMode(ctx, in, routes)
+	}
+	var scoped, whole []rule
+	for _, r := range matched {
+		if len(r.When.Detection) > 0 && slices.Contains(typeActions, r.Then.Action) {
+			scoped = append(scoped, r)
+		} else {
+			whole = append(whole, r)
+		}
+	}
+	overrides := overridesOf(scoped, in.Detections)
+
+	var base Decision
+	switch {
+	case len(whole) > 0:
+		base = strongest(whole)
+	case len(overrides) == 0 || hasRest(in, overrides):
+		var err error
+		if base, err = byMode(ctx, in, routes); err != nil {
+			return Decision{}, err
+		}
+	default:
+		// Everything that was found is covered, and nothing else is known of.
+		base = Decision{Action: highest(maps.Values(overrides))}
+	}
+	base.MatchedRules = names(matched)
+	if len(overrides) == 0 || base.Action == ActionBlock || base.Action == ActionRoute {
+		return base, nil
+	}
+	base.Rest = base.Action
+	base.Overrides = overrides
+	base.Action = highest(slices.Values([]string{base.Action, highest(maps.Values(overrides))}))
+	return base, nil
+}
+
+// typeActions are the actions of a policy that can be about one type.
+var typeActions = []string{ActionAllow, ActionMask, ActionTokenize}
+
+// overridesOf returns the action per type that the policies give to what was
+// detected. Of two policies about one type the stronger action wins.
+func overridesOf(scoped []rule, detected []string) map[string]string {
+	out := map[string]string{}
+	for _, r := range scoped {
+		for _, kind := range r.When.Detection {
+			if !slices.Contains(detected, kind) {
+				continue
+			}
+			if old, ok := out[kind]; !ok || rank(r.Then.Action) > rank(old) {
+				out[kind] = r.Then.Action
+			}
+		}
+	}
+	return out
+}
+
+// hasRest reports whether the request holds anything the overrides do not
+// cover: another detected type, a class the caller declared, or a check that
+// did not run. The mode decides about that.
+func hasRest(in Input, overrides map[string]string) bool {
+	if in.CheckFailed || (in.DeclaredClass != "" && in.DeclaredClass != string(privacy.ClassPublic)) {
+		return true
+	}
+	for _, kind := range in.Detections {
+		if _, ok := overrides[kind]; !ok {
+			return true
+		}
+	}
+	return false
+}
+
+// rank orders the actions. A logged only decision ranks below all of them.
+func rank(action string) int { return slices.Index(actions, action) }
+
+// highest returns the strongest of the actions.
+func highest(list iter.Seq[string]) string {
+	best := ""
+	for action := range list {
+		if best == "" || rank(action) > rank(best) {
+			best = action
+		}
+	}
+	return best
+}
+
+func names(matched []rule) []string {
+	out := make([]string, len(matched))
+	for i, r := range matched {
+		out[i] = r.Name
+	}
+	return out
 }
 
 // strongest takes the highest action, and of equal ones the first in the file.
@@ -114,7 +213,8 @@ func withinMaxClass(ctx context.Context, in Input, d Decision, routes *routes) (
 	case ActionBlock:
 		return d, nil
 	case ActionTokenize, ActionMask:
-		if len(in.Detections) > 0 && sent.Above(privacy.ClassInternal) {
+		// Only when every detected value is hidden does the data count as internal.
+		if len(in.Detections) > 0 && d.hidesAll(in.Detections) && sent.Above(privacy.ClassInternal) {
 			sent = privacy.ClassInternal
 			if declared := privacy.DataClass(in.DeclaredClass); declared.Above(sent) {
 				sent = declared

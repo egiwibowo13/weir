@@ -378,3 +378,132 @@ func BenchmarkEvaluate50(b *testing.B) {
 	times := evaluationTimes(b, s, b.N)
 	b.ReportMetric(float64(times[len(times)*95/100].Microseconds()), "p95-us")
 }
+
+// TestScopedPolicies holds what a policy about detections does: it governs those
+// types alone, and the rest of the request follows the mode.
+func TestScopedPolicies(t *testing.T) {
+	const phoneOnly = `
+policies:
+  - {name: mask_phone, when: {detection: [PHONE]}, then: {action: mask}}
+`
+	const phoneAndEmail = `
+policies:
+  - {name: mask_phone, when: {detection: [PHONE]}, then: {action: mask}}
+  - {name: keep_email, when: {detection: [EMAIL]}, then: {action: allow}}
+`
+	input := func(mode, class, maxClass string, detections ...string) Input {
+		return Input{
+			Mode: mode, DataClass: class, MaxClass: maxClass, Detections: detections,
+			Posture: Posture{ZeroRetention: "not_set", TrainingUse: "unknown"},
+		}
+	}
+	type effect struct{ phone, email string }
+	for name, tt := range map[string]struct {
+		policies string
+		in       Input
+		action   string
+		want     effect
+		matched  []string
+	}{
+		"phone only": {
+			phoneOnly, input("balanced", "confidential", "restricted", "PHONE"),
+			"mask", effect{phone: "mask"}, []string{"mask_phone"},
+		},
+		"the rest follows the mode": {
+			phoneOnly, input("balanced", "confidential", "restricted", "PHONE", "EMAIL"),
+			"tokenize", effect{phone: "mask", email: "tokenize"}, []string{"mask_phone"},
+		},
+		"strict relaxes only the phone": {
+			phoneOnly, input("strict", "confidential", "restricted", "PHONE"),
+			"mask", effect{phone: "mask"}, []string{"mask_phone"},
+		},
+		"monitor hides only the phone": {
+			phoneOnly, input("monitor", "confidential", "restricted", "PHONE", "EMAIL"),
+			"mask", effect{phone: "mask", email: "logged_only"}, []string{"mask_phone"},
+		},
+		"a declared class is not covered": {
+			phoneOnly, func() Input {
+				in := input("balanced", "confidential", "restricted", "PHONE")
+				in.DeclaredClass = "confidential"
+				return in
+			}(),
+			"tokenize", effect{phone: "mask"}, []string{"mask_phone"},
+		},
+		"an unrelated policy changes nothing": {
+			phoneOnly, input("balanced", "confidential", "restricted", "EMAIL"),
+			"tokenize", effect{email: "tokenize"}, nil,
+		},
+		"both about a type, stronger wins": {
+			`
+policies:
+  - {name: mask_email, when: {detection: [EMAIL]}, then: {action: mask}}
+  - {name: tokenize_email, when: {detection: [EMAIL]}, then: {action: tokenize}}
+`, input("balanced", "confidential", "restricted", "EMAIL"),
+			"tokenize", effect{email: "tokenize"}, []string{"mask_email", "tokenize_email"},
+		},
+		"all covered, one left in the clear": {
+			phoneAndEmail, input("balanced", "confidential", "restricted", "PHONE", "EMAIL"),
+			"mask", effect{phone: "mask", email: "allow"}, []string{"mask_phone", "keep_email"},
+		},
+	} {
+		d := evaluate(t, evaluatorOf(t, tt.policies, testRoutes), tt.in)
+		// Only the types that are in the request are asked about.
+		var got effect
+		if slices.Contains(tt.in.Detections, "PHONE") {
+			got.phone = d.For("PHONE")
+		}
+		if slices.Contains(tt.in.Detections, "EMAIL") {
+			got.email = d.For("EMAIL")
+		}
+		if d.Action != tt.action || got != tt.want || !slices.Equal(d.MatchedRules, tt.matched) {
+			t.Errorf("%s: %s %+v matched %v, want %s %+v matched %v", name, d.Action, got, d.MatchedRules, tt.action, tt.want, tt.matched)
+		}
+	}
+
+	t.Run("a request goes one way", func(t *testing.T) {
+		// A card is restricted, so the mode keeps the request local, and the
+		// phone policy does not change that.
+		d := evaluate(t, evaluatorOf(t, phoneOnly, testRoutes), input("balanced", "restricted", "restricted", "PHONE", "CREDIT_CARD"))
+		if summary(d) != "route c_local" || len(d.Overrides) != 0 {
+			t.Errorf("%s %v", summary(d), d.Overrides)
+		}
+	})
+
+	t.Run("a block still blocks the whole request", func(t *testing.T) {
+		source := `
+policies:
+  - {name: mask_phone, when: {detection: [PHONE]}, then: {action: mask}}
+  - {name: no_keys, when: {detection: [SECRET_API_KEY]}, then: {action: block, message: "No credentials"}}
+`
+		d := evaluate(t, evaluatorOf(t, source, testRoutes), input("balanced", "confidential", "restricted", "PHONE", "SECRET_API_KEY"))
+		if summary(d) != "block blocked_by_policy" || len(d.Overrides) != 0 {
+			t.Errorf("%s %v", summary(d), d.Overrides)
+		}
+	})
+
+	t.Run("a whole request policy covers the other types", func(t *testing.T) {
+		source := `
+policies:
+  - {name: mask_phone, when: {detection: [PHONE]}, then: {action: tokenize}}
+  - {name: support_allows, when: {application: [support]}, then: {action: allow}}
+`
+		in := input("balanced", "confidential", "restricted", "PHONE", "EMAIL")
+		in.Application = "support"
+		d := evaluate(t, evaluatorOf(t, source, testRoutes), in)
+		if d.Action != "tokenize" || d.For("PHONE") != "tokenize" || d.For("EMAIL") != "allow" {
+			t.Errorf("%s phone %s email %s", d.Action, d.For("PHONE"), d.For("EMAIL"))
+		}
+	})
+
+	t.Run("data left in the clear keeps its class", func(t *testing.T) {
+		// The model takes internal data. Hiding the phone is not enough when the
+		// email stays, so the model may not have it.
+		in := input("balanced", "confidential", "internal", "PHONE", "EMAIL")
+		if got := summary(evaluate(t, evaluatorOf(t, phoneAndEmail, testRoutes), in)); got != "block model_not_allowed_for_data" {
+			t.Errorf("email kept: %q", got)
+		}
+		if got := summary(evaluate(t, evaluatorOf(t, phoneOnly, testRoutes), in)); got != "tokenize" {
+			t.Errorf("all hidden: %q", got)
+		}
+	})
+}

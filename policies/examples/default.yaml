@@ -1,7 +1,8 @@
 # Example policy set. Point policies.files in weir.yaml at a copy of this file.
 # Without a matching policy the rules of the privacy mode apply. A policy that
-# matches replaces them, so an allow, mask or tokenize policy can be more
-# lenient than having none.
+# lists detections and allows, masks or tokenizes governs those types only, and
+# the other types of the request follow the mode. A block or a route policy
+# applies to the whole request.
 policy_set: default
 policies:
   - name: block_secrets

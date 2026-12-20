@@ -172,7 +172,7 @@ func (s *service) simulate(ctx context.Context, body simulateBody) (simulateView
 		}
 		local = model.Primary.ZeroRetention == zeroRetentionLocal
 	}
-	out.Decision = outcomeOf(verdict.Action, string(classified.Class), len(spans) > 0, local)
+	out.Decision = outcomeOf(verdict.Action, string(classified.Class), verdict.hidesAny(classified.Types), local)
 	if model != nil && verdict.Action != ActionBlock {
 		name := model.Primary.DisplayName
 		if name == "" {
@@ -182,15 +182,21 @@ func (s *service) simulate(ctx context.Context, body simulateBody) (simulateView
 	}
 	switch verdict.Action {
 	case ActionBlock:
-	case ActionTokenize:
+	case ActionTokenize, ActionMask:
 		secret := make([]byte, 32)
 		if _, err := rand.Read(secret); err != nil {
 			return simulateView{}, fmt.Errorf("policy: token secret: %w", err)
 		}
-		text := s.deps.Privacy.Tokenize(body.Text, spans, secret, privacy.Mapping{})
-		out.TransformedText = &text
-	case ActionMask:
-		text := privacy.Mask(body.Text, spans)
+		how := func(kind string) string {
+			switch verdict.For(kind) {
+			case ActionTokenize:
+				return privacy.HideTokenize
+			case ActionMask:
+				return privacy.HideMask
+			}
+			return ""
+		}
+		text := privacy.Hide(body.Text, spans, how, secret, privacy.Mapping{})
 		out.TransformedText = &text
 	default:
 		text := body.Text
@@ -372,7 +378,7 @@ func (s *service) impact(ctx context.Context) (impactView, error) {
 					return impactView{}, err
 				}
 			}
-			results[i] = outcomeOf(verdict.Action, sh.DataClass, len(sh.Types) > 0, local)
+			results[i] = outcomeOf(verdict.Action, sh.DataClass, verdict.hidesAny(sh.Types), local)
 		}
 		out.Evaluated += sh.Count
 		if results[0] != results[1] {

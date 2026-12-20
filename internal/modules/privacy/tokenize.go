@@ -38,6 +38,28 @@ func Mask(text string, spans []Span) string {
 	return replace(text, spans, func(kind, _ string) string { return "[" + kind + "]" })
 }
 
+// What Hide does with the spans of a type. Any other answer leaves them as they are.
+const (
+	HideTokenize = "tokenize"
+	HideMask     = "mask"
+)
+
+// Hide rewrites the spans of text, one type at a time: how says HideTokenize
+// to swap a value for a token, HideMask to swap it for its type, and anything
+// else to leave it. Tokens are made with secret and recorded in m.
+func Hide(text string, spans []Span, how func(kind string) string, secret []byte, m Mapping) string {
+	return replace(text, spans, func(kind, value string) string {
+		switch how(kind) {
+		case HideTokenize:
+			return tokenFor(kind, value, secret, m)
+		case HideMask:
+			return "[" + kind + "]"
+		default:
+			return value
+		}
+	})
+}
+
 // replace rewrites the spans of text from left to right. Of spans that overlap,
 // the later one covers only what is left, so no byte of a span stays.
 func replace(text string, spans []Span, with func(kind, value string) string) string {

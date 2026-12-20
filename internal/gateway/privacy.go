@@ -202,7 +202,7 @@ func (g *Gateway) transform(ctx context.Context, ex *exchange) error {
 	case policy.ActionLoggedOnly:
 		ex.decision = decisionLogged
 	case policy.ActionTokenize, policy.ActionMask:
-		changed, err := g.hide(ex, verdict.Action)
+		changed, err := g.hide(ex)
 		if err != nil {
 			return err
 		}
@@ -280,28 +280,37 @@ func (g *Gateway) allowFallback(ctx context.Context, ex *exchange) {
 	ex.target.FallbackAllowed = func(m catalog.ModelTarget) bool { return m.ModelID == fallback.ModelID }
 }
 
-// hide swaps the detected values for tokens or their type.
-func (g *Gateway) hide(ex *exchange, action string) (changed bool, err error) {
-	if action == policy.ActionTokenize {
+// hide swaps the detected values for tokens or their type, as the verdict says
+// for each type. Values of a type that the verdict leaves alone stay as they are.
+func (g *Gateway) hide(ex *exchange) (changed bool, err error) {
+	verdict := ex.privacy.verdict
+	if verdict.Action == policy.ActionTokenize {
 		if len(ex.principal.TokenSecret) == 0 {
 			return false, fmt.Errorf("gateway: application has no token secret")
 		}
 		ex.privacy.mapping = privacy.Mapping{}
 	}
+	how := func(kind string) string {
+		switch verdict.For(kind) {
+		case policy.ActionTokenize:
+			return privacy.HideTokenize
+		case policy.ActionMask:
+			return privacy.HideMask
+		}
+		return ""
+	}
 	for i, l := range ex.privacy.collector.leaves {
 		spans := ex.privacy.found.Texts[i]
-		if len(spans) == 0 {
+		hidden := slices.ContainsFunc(spans, func(s privacy.Span) bool { return how(s.Type) != "" })
+		if !hidden {
 			continue
 		}
 		changed = true
-		switch {
-		case l.remove != nil:
+		if l.remove != nil {
 			l.remove()
-		case action == policy.ActionTokenize:
-			l.set(g.deps.Privacy.Tokenize(l.value(), spans, ex.principal.TokenSecret, ex.privacy.mapping))
-		default:
-			l.set(privacy.Mask(l.value(), spans))
+			continue
 		}
+		l.set(privacy.Hide(l.value(), spans, how, ex.principal.TokenSecret, ex.privacy.mapping))
 	}
 	return changed, nil
 }

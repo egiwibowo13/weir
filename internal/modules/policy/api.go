@@ -63,11 +63,18 @@ type Input struct {
 }
 
 // Decision is what to do with a request.
+//
+// A policy that lists detections and only allows, masks or tokenizes governs
+// those types alone. Overrides holds what such policies say per type, and Rest
+// what happens to the other types, which follow the rules of the mode or a
+// policy that is not about one type. Action is then the strongest of them all.
 type Decision struct {
 	Action       string
-	TargetRoute  string // for ActionRoute
-	Message      string // for ActionBlock, safe to show the caller
-	Code         string // for ActionBlock
+	Rest         string            // for the types not in Overrides, empty when it is Action
+	Overrides    map[string]string // type to ActionAllow, ActionMask or ActionTokenize
+	TargetRoute  string            // for ActionRoute
+	Message      string            // for ActionBlock, safe to show the caller
+	Code         string            // for ActionBlock
 	MatchedRules []string
 	Warnings     []string
 	Version      int // of the default policy set
@@ -97,4 +104,35 @@ type Problem struct {
 // ValidationError lists every mistake found.
 type ValidationError struct {
 	Problems []Problem
+}
+
+// For returns what happens to the values of one detection type.
+func (d Decision) For(kind string) string {
+	if action, ok := d.Overrides[kind]; ok {
+		return action
+	}
+	if d.Rest != "" {
+		return d.Rest
+	}
+	return d.Action
+}
+
+// hidesAll reports whether every one of the types is masked or tokenized.
+func (d Decision) hidesAll(kinds []string) bool {
+	for _, kind := range kinds {
+		if action := d.For(kind); action != ActionMask && action != ActionTokenize {
+			return false
+		}
+	}
+	return true
+}
+
+// hidesAny reports whether any of the types is masked or tokenized.
+func (d Decision) hidesAny(kinds []string) bool {
+	for _, kind := range kinds {
+		if action := d.For(kind); action == ActionMask || action == ActionTokenize {
+			return true
+		}
+	}
+	return false
 }

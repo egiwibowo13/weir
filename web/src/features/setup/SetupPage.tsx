@@ -1,9 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router'
 import {
   ApiError,
-  setupProgressQueryKey,
   useSession,
   useSetupProgress,
   useSetupStatus,
@@ -13,12 +11,11 @@ import { ErrorState, Loading } from '../../shared/components'
 import { cn } from '../../shared/cn'
 import { paths } from '../../shared/paths'
 import { AccountStep } from './AccountStep'
-import type { CreatedApplication } from './api'
-import { ApplicationStep } from './ApplicationStep'
-import { ProviderStep } from './ProviderStep'
+import type { Connection } from './api'
+import { ConnectStep } from './ConnectStep'
 import { RequestStep } from './RequestStep'
 
-const steps = ['Create an account', 'Connect a provider', 'Create an application', 'Send a request']
+const steps = ['Create an account', 'Connect an app', 'Send a request']
 
 interface Start {
   step: number
@@ -41,8 +38,7 @@ export function SetupPage() {
     if (needsSetup) {
       setStart({ step: 1, provider: null })
     } else if (session.data && progress.data && !progress.isFetching && !progress.data.complete) {
-      const { hasProvider, hasRoute, provider } = progress.data
-      setStart({ step: hasProvider && hasRoute ? 3 : 2, provider })
+      setStart({ step: 2, provider: progress.data.provider })
     }
   }
 
@@ -58,20 +54,8 @@ export function SetupPage() {
 }
 
 function Wizard({ start }: { start: Start }) {
-  const queryClient = useQueryClient()
   const [step, setStep] = useState(start.step)
-  const [provider, setProviderState] = useState<Schemas['Provider'] | null>(start.provider)
-  const [application, setApplicationState] = useState<CreatedApplication | null>(null)
-  // The dashboard banner reads this, so it must not show old answers.
-  const refreshProgress = () => void queryClient.invalidateQueries({ queryKey: setupProgressQueryKey })
-  const setProvider = (next: Schemas['Provider']) => {
-    setProviderState(next)
-    refreshProgress()
-  }
-  const setApplication = (next: CreatedApplication) => {
-    setApplicationState(next)
-    refreshProgress()
-  }
+  const [connection, setConnection] = useState<{ value: Connection; typedKey: boolean } | null>(null)
   const content = useRef<HTMLElement>(null)
   const shownStep = useRef(step)
 
@@ -97,7 +81,7 @@ function Wizard({ start }: { start: Start }) {
         <span className="text-[13px] text-muted">About 3 minutes</span>
       </header>
 
-      <ol aria-label="Steps" className="m-0 grid w-full max-w-[760px] list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4">
+      <ol aria-label="Steps" className="m-0 grid w-full max-w-[760px] list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3">
         {steps.map((label, index) => (
           <li key={label} aria-current={index + 1 === step ? 'step' : undefined} className="flex flex-col gap-2">
             <span aria-hidden="true" className={cn('h-1 rounded-sm', index < step ? 'bg-primary' : 'bg-input')} />
@@ -110,16 +94,16 @@ function Wizard({ start }: { start: Start }) {
 
       <main ref={content} className="box-border w-full max-w-[760px] rounded-2xl border border-line bg-surface p-5 sm:p-8">
         {step === 1 && <AccountStep onDone={() => setStep(2)} />}
-        {step === 2 && <ProviderStep connected={provider} onConnected={setProvider} onNext={() => setStep(3)} />}
-        {step === 3 && (
-          <ApplicationStep
-            application={application}
-            onSaved={setApplication}
-            onBack={() => setStep(2)}
-            onNext={() => setStep(4)}
+        {step === 2 && (
+          <ConnectStep
+            existing={start.provider}
+            onConnected={(value, typedKey) => {
+              setConnection({ value, typedKey })
+              setStep(3)
+            }}
           />
         )}
-        {step === 4 && application && <RequestStep application={application} onBack={() => setStep(3)} />}
+        {step === 3 && connection && <RequestStep connection={connection.value} typedKey={connection.typedKey} />}
       </main>
     </div>
   )

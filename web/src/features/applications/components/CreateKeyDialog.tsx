@@ -102,7 +102,7 @@ export function CreateKeyDialog({ application, onClose }: { application: Applica
 }
 
 /** The only time the key is shown. */
-function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => void }) {
+export function NewKey({ created, onDone }: { created: CreatedApiKey; onDone: () => void }) {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
   const copyButton = useRef<HTMLButtonElement>(null)
 

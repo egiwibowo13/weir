@@ -1,47 +1,88 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { Dialog, Field, Select, type PrivacyMode } from '../../../shared/components'
-import { useCreateApplication, type Application } from '../api'
-import { formErrors, limitError, parseLimit } from '../format'
-import { FormFooter, modeOptions, RouteSelect } from './FormParts'
+import { paths } from '../../../shared/paths'
+import { useConnectApplication, useProviders, type Application } from '../api'
+import { formErrors } from '../format'
+import { NewKey } from './CreateKeyDialog'
+import { FormFooter, modeOptions } from './FormParts'
 
 interface NewApplicationDialogProps {
   onClose: () => void
+  /** Called when the key has been seen and the dialog is done. */
   onCreated: (application: Application) => void
 }
 
 export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialogProps) {
-  const create = useCreateApplication()
+  const providers = useProviders()
+  const create = useConnectApplication()
   const [name, setName] = useState('')
+  const [providerId, setProviderId] = useState('')
+  const [model, setModel] = useState('')
   const [mode, setMode] = useState<PrivacyMode>('balanced')
-  const [route, setRoute] = useState('')
-  const [rpm, setRpm] = useState('')
-  const [tpm, setTpm] = useState('')
   const [local, setLocal] = useState<Record<string, string>>({})
 
   const server = formErrors(create.error)
   const errors = { ...server.fields, ...local }
+  const created = create.data
+  const list = providers.data ?? []
+  // The first provider is chosen until the user picks another.
+  const selected = providerId || list[0]?.id || ''
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const rpmLimit = parseLimit(rpm)
-    const tpmLimit = parseLimit(tpm)
     const invalid: Record<string, string> = {}
-    if (!name.trim()) invalid.name = 'Enter a name'
-    if (rpmLimit === undefined) invalid.rpm_limit = limitError
-    if (tpmLimit === undefined) invalid.tpm_limit = limitError
+    if (!name.trim()) invalid.application_name = 'Enter a name'
+    if (!selected) invalid.provider_id = 'Choose a provider'
+    if (!model.trim()) invalid.model = 'Enter a model name'
     setLocal(invalid)
     if (Object.keys(invalid).length > 0) return
-    create.mutate(
-      { name: name.trim(), mode, default_route_id: route || null, rpm_limit: rpmLimit, tpm_limit: tpmLimit },
-      { onSuccess: onCreated },
-    )
+    create.mutate({ application_name: name.trim(), provider_id: selected, model: model.trim(), mode })
   }
 
   return (
-    <Dialog title="New application" width="lg" onClose={onClose}>
-      <form noValidate onSubmit={submit} className="flex flex-col gap-[18px]">
-        <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <Dialog
+      title={created ? 'Your new key' : 'New application'}
+      subtitle={created ? `${created.key.name} · ${created.application.name}` : undefined}
+      width="lg"
+      onClose={onClose}
+      // The answer holds the only copy of the key, so it must not get lost.
+      dismiss={create.isPending ? 'none' : created ? 'button' : 'any'}
+    >
+      {created ? (
+        <div className="flex flex-col gap-[18px]">
+          <p role="status" className="m-0 text-[13px] text-secondary">
+            {created.provider_reused
+              ? `Weir created the route ${created.route.name} on the provider ${created.provider.slug}. Its saved credentials were kept.`
+              : `Weir created the route ${created.route.name} on the provider ${created.provider.slug}.`}
+          </p>
+          <NewKey created={created.key} onDone={() => onCreated(created.application)} />
+        </div>
+      ) : (
+        <form noValidate onSubmit={submit} className="flex flex-col gap-[18px]">
+          <Field
+            label="Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            error={errors.application_name ?? errors.name}
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Select
+              label="Provider"
+              value={selected}
+              onChange={(e) => setProviderId(e.target.value)}
+              options={list.map((provider) => ({ value: provider.id, label: provider.slug }))}
+              error={errors.provider_id}
+              hint={providers.isError ? 'Providers could not be loaded' : providers.isPending ? 'Loading providers…' : undefined}
+            />
+            <Field
+              label="Model name"
+              hint="As the provider names it"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              error={errors.model}
+            />
+          </div>
           <Select
             label="Privacy mode"
             value={mode}
@@ -49,37 +90,23 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
             options={modeOptions}
             error={errors.mode}
           />
-          <RouteSelect value={route} onChange={setRoute} error={errors.default_route_id} />
-        </div>
-        <fieldset className="m-0 flex flex-col gap-3 rounded-xl border border-line p-4">
-          <legend className="px-1.5 text-[13px] font-semibold">Rate limit</legend>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field
-              label="Requests per minute"
-              inputMode="numeric"
-              placeholder="No limit"
-              value={rpm}
-              onChange={(e) => setRpm(e.target.value)}
-              error={errors.rpm_limit}
-            />
-            <Field
-              label="Tokens per minute"
-              inputMode="numeric"
-              placeholder="No limit"
-              value={tpm}
-              onChange={(e) => setTpm(e.target.value)}
-              error={errors.tpm_limit}
-            />
-          </div>
-          <span className="text-xs text-muted">Applies to all keys of this app. Each key can set a lower limit.</span>
-        </fieldset>
-        <FormFooter
-          submitLabel="Create application"
-          pending={create.isPending}
-          onCancel={onClose}
-          message={server.message}
-        />
-      </form>
+          {providers.isSuccess && list.length === 0 && (
+            <p className="m-0 text-[13px] text-secondary">
+              No provider yet. <Link to={paths.providers}>Add a provider</Link> first, or use Finish setup.
+            </p>
+          )}
+          <span className="text-xs text-muted">
+            Weir adds a route named after the application and a first key. You can change both on the application page.
+          </span>
+          <FormFooter
+            submitLabel="Create application"
+            pending={create.isPending}
+            disabled={providers.isPending}
+            onCancel={onClose}
+            message={server.message}
+          />
+        </form>
+      )}
     </Dialog>
   )
 }

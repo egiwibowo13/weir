@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, unwrap, type Schemas } from '../../shared/api'
+import { api, setupProgressQueryKey, unwrap, type Schemas } from '../../shared/api'
 
 export type Application = Schemas['Application']
 export type ApiKey = Schemas['APIKey']
 export type CreatedApiKey = Schemas['CreatedAPIKey']
-export type NewApplication = Schemas['NewApplication']
 export type ApplicationPatch = Schemas['ApplicationPatch']
 export type NewApiKey = Schemas['NewAPIKey']
 export type Route = Schemas['Route']
+export type Provider = Schemas['Provider']
+export type Connection = Schemas['Connection']
+export type ConnectRequest = Schemas['ConnectRequest']
 
 export const queryKeys = {
   all: ['applications'] as const,
@@ -15,6 +17,7 @@ export const queryKeys = {
   keys: (applicationId: string) => ['applications', 'keys', applicationId] as const,
   usage: ['applications', 'usage', '24h'] as const,
   routes: ['applications', 'routes'] as const,
+  providers: ['applications', 'providers'] as const,
 }
 
 interface Page<T> {
@@ -66,6 +69,14 @@ export function useRoutes() {
   })
 }
 
+export function useProviders() {
+  return useQuery({
+    queryKey: queryKeys.providers,
+    queryFn: () =>
+      allPages((cursor) => unwrap(api.GET('/admin/v1/providers', { params: { query: { limit: 200, cursor } } }))),
+  })
+}
+
 /** Request counts of the last 24 hours. The page works without them. */
 export function useUsage() {
   return useQuery({
@@ -74,11 +85,20 @@ export function useUsage() {
   })
 }
 
-export function useCreateApplication() {
+/**
+ * Creates the application with its route and first key on a provider that exists.
+ * The answer holds the key, so it is dropped as soon as the dialog closes.
+ */
+export function useConnectApplication() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: NewApplication) => unwrap(api.POST('/admin/v1/applications', { body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.list }),
+    gcTime: 0,
+    mutationFn: (body: ConnectRequest) => unwrap(api.POST('/admin/v1/connections', { body })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.list })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.routes })
+      void queryClient.invalidateQueries({ queryKey: setupProgressQueryKey })
+    },
   })
 }
 

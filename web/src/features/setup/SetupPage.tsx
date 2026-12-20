@@ -55,7 +55,7 @@ export function SetupPage() {
 
 function Wizard({ start }: { start: Start }) {
   const [step, setStep] = useState(start.step)
-  const [connection, setConnection] = useState<{ value: Connection; typedKey: boolean } | null>(null)
+  const [connection, setConnection] = useState<Connection | null>(null)
   const content = useRef<HTMLElement>(null)
   const shownStep = useRef(step)
 
@@ -97,13 +97,13 @@ function Wizard({ start }: { start: Start }) {
         {step === 2 && (
           <ConnectStep
             existing={start.provider}
-            onConnected={(value, typedKey) => {
-              setConnection({ value, typedKey })
+            onConnected={(value) => {
+              setConnection(value)
               setStep(3)
             }}
           />
         )}
-        {step === 3 && connection && <RequestStep connection={connection.value} typedKey={connection.typedKey} />}
+        {step === 3 && connection && <RequestStep connection={connection} />}
       </main>
     </div>
   )

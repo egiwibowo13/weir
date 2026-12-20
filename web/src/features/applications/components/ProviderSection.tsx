@@ -2,9 +2,10 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button, Card, Chip, type ChipTone } from '../../../shared/components'
 import { paths } from '../../../shared/paths'
-import type { ApplicationSetup, Provider } from '../api'
-import { date, kindLabels, providerName, retentionLabels, trainingLabels } from '../format'
+import { useOwnProvider, type ApplicationSetup, type Provider } from '../api'
+import { date, formErrors, kindLabels, providerName, retentionLabels, trainingLabels } from '../format'
 import { Facts, Hint } from './Facts'
+import { FormError } from './FormParts'
 import { ProviderKeyDialog } from './ProviderKeyDialog'
 
 const healthTone: Record<Provider['health'], [string, ChipTone]> = {
@@ -15,8 +16,10 @@ const healthTone: Record<Provider['health'], [string, ChipTone]> = {
 }
 
 export function ProviderSection({ setup }: { setup: ApplicationSetup }) {
-  const { provider, application } = setup
+  const { provider, application, provider_shared_with: sharedWith } = setup
   const [changing, setChanging] = useState(false)
+  const own = useOwnProvider(application.id)
+  const shared = sharedWith.length
 
   if (!provider) {
     return (
@@ -66,10 +69,24 @@ export function ProviderSection({ setup }: { setup: ApplicationSetup }) {
           <Chip tone="blue">Set in weir.yaml</Chip>
         </div>
       )}
+      {shared > 0 && (
+        <div role="status" className="flex flex-col gap-2 rounded-[10px] bg-warning-soft px-3.5 py-3 text-[13px] text-warning">
+          <span className="font-semibold">Shared with {shared} {shared === 1 ? 'app' : 'apps'}</span>
+          <span>{sharedWith.join(', ')} also use this provider. A change to its key applies to all of them.</span>
+          {!provider.managed_by_file && (
+            <div>
+              <Button size="sm" disabled={own.isPending} onClick={() => own.mutate(undefined)}>
+                Use its own key
+              </Button>
+            </div>
+          )}
+          {own.isError && <FormError message={formErrors(own.error).message ?? 'The provider was not created'} />}
+        </div>
+      )}
       <Hint>
-        The provider is shared. Edit its data posture on <Link to={paths.providers}>Providers and Models</Link>.
+        {shared === 0 && 'This key is only used by this application. '}Edit the data posture on <Link to={paths.providers}>Models</Link>.
       </Hint>
-      {changing && <ProviderKeyDialog provider={provider} application={application} onClose={() => setChanging(false)} />}
+      {changing && <ProviderKeyDialog provider={provider} sharedWith={sharedWith} onClose={() => setChanging(false)} />}
     </Card>
   )
 }

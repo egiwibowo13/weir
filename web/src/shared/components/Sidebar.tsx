@@ -7,7 +7,7 @@ import { Logo } from './Logo'
 const items = [
   { label: 'Overview', to: paths.overview },
   { label: 'Applications', to: paths.applications },
-  { label: 'Providers and Models', to: paths.providers },
+  { label: 'Models', to: paths.providers },
   { label: 'Policies', to: paths.policies },
   { label: 'Detectors', to: paths.detectors },
   { label: 'Activity', to: paths.activity },

@@ -1,9 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { Dialog, Field, Select, type PrivacyMode } from '../../../shared/components'
-import { paths } from '../../../shared/paths'
-import { useConnectApplication, useProviders, type Application } from '../api'
-import { formErrors } from '../format'
+import { useConnectApplication, type Application, type Provider } from '../api'
+import { formErrors, kindLabels } from '../format'
 import { NewKey } from './CreateKeyDialog'
 import { FormFooter, modeOptions } from './FormParts'
 
@@ -13,11 +11,16 @@ interface NewApplicationDialogProps {
   onCreated: (application: Application) => void
 }
 
+type Kind = Provider['kind']
+
+const kindOptions = (Object.keys(kindLabels) as Kind[]).map((value) => ({ value, label: kindLabels[value] }))
+
 export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialogProps) {
-  const providers = useProviders()
   const create = useConnectApplication()
   const [name, setName] = useState('')
-  const [providerId, setProviderId] = useState('')
+  const [kind, setKind] = useState<Kind>('anthropic')
+  const [apiKey, setApiKey] = useState('')
+  const [address, setAddress] = useState('')
   const [model, setModel] = useState('')
   const [mode, setMode] = useState<PrivacyMode>('balanced')
   const [local, setLocal] = useState<Record<string, string>>({})
@@ -25,21 +28,37 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
   const server = formErrors(create.error)
   const errors = { ...server.fields, ...local }
   const created = create.data
-  const list = providers.data ?? []
-  // The first provider is chosen until the user picks another.
-  const selected = providerId || list[0]?.id || ''
-  const provider = list.find((item) => item.id === selected)
+  const isLocal = kind === 'ollama'
+  const compatible = kind === 'openai_compatible'
+  const needsAddress = isLocal || compatible
+  const needsKey = !isLocal && !compatible
+
+  function pick(next: Kind) {
+    setKind(next)
+    // A key never moves over to another provider.
+    setApiKey('')
+    setAddress('')
+    setLocal({})
+    create.reset()
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault()
     const invalid: Record<string, string> = {}
     if (!name.trim()) invalid.application_name = 'Enter a name'
-    if (!provider) invalid.provider_id = 'Choose a provider'
+    if (needsKey && !apiKey.trim()) invalid.api_key = 'Enter the API key'
+    if (needsAddress && !address.trim()) invalid.base_url = 'Enter the address'
     if (!model.trim()) invalid.model = 'Enter a model name'
     setLocal(invalid)
     if (Object.keys(invalid).length > 0) return
-    // T54 replaces this with a form that asks for the key of the application.
-    create.mutate({ application_name: name.trim(), provider_kind: provider!.kind, model: model.trim(), mode })
+    create.mutate({
+      application_name: name.trim(),
+      provider_kind: kind,
+      model: model.trim(),
+      mode,
+      ...(needsAddress && { base_url: address.trim() }),
+      ...(!isLocal && apiKey.trim() && { api_key: apiKey.trim() }),
+    })
   }
 
   return (
@@ -54,7 +73,7 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
       {created ? (
         <div className="flex flex-col gap-[18px]">
           <p role="status" className="m-0 text-[13px] text-secondary">
-            {`Weir created the route ${created.route.name} on the provider ${created.provider.slug}.`}
+            {`Weir created the route ${created.route.name} with its own provider.`}
           </p>
           <NewKey created={created.key} onDone={() => onCreated(created.application)} />
         </div>
@@ -69,11 +88,10 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
               label="Provider"
-              value={selected}
-              onChange={(e) => setProviderId(e.target.value)}
-              options={list.map((provider) => ({ value: provider.id, label: provider.slug }))}
-              error={errors.provider_id}
-              hint={providers.isError ? 'Providers could not be loaded' : providers.isPending ? 'Loading providers…' : undefined}
+              value={kind}
+              onChange={(e) => pick(e.target.value as Kind)}
+              options={kindOptions}
+              error={errors.provider_kind}
             />
             <Field
               label="Model name"
@@ -83,6 +101,32 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
               error={errors.model}
             />
           </div>
+          {needsAddress && (
+            <Field
+              label="API address"
+              type="url"
+              autoComplete="off"
+              hint={isLocal ? 'For example http://localhost:11434' : 'For example https://openrouter.ai/api/v1'}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              error={errors.base_url}
+            />
+          )}
+          {!isLocal && (
+            <Field
+              label="API key"
+              type="password"
+              autoComplete="off"
+              hint={
+                compatible
+                  ? 'Leave it empty if the service needs no key. Stored encrypted. Only this application uses it.'
+                  : 'Stored encrypted. Only this application uses it.'
+              }
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              error={errors.api_key}
+            />
+          )}
           <Select
             label="Privacy mode"
             value={mode}
@@ -90,21 +134,11 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
             options={modeOptions}
             error={errors.mode}
           />
-          {providers.isSuccess && list.length === 0 && (
-            <p className="m-0 text-[13px] text-secondary">
-              No provider yet. <Link to={paths.providers}>Add a provider</Link> first, or use Finish setup.
-            </p>
-          )}
           <span className="text-xs text-muted">
-            Weir adds a route named after the application and a first key. You can change both on the application page.
+            Weir adds a provider, a route named after the application and a first key. If the route name is taken, Weir
+            adds a number. You can change all of it on the application page.
           </span>
-          <FormFooter
-            submitLabel="Create application"
-            pending={create.isPending}
-            disabled={providers.isPending}
-            onCancel={onClose}
-            message={server.message}
-          />
+          <FormFooter submitLabel="Create application" pending={create.isPending} onCancel={onClose} message={server.message} />
         </form>
       )}
     </Dialog>

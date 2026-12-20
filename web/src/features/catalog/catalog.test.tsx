@@ -98,6 +98,18 @@ describe('providers and models', () => {
     expect(within(models).getByText('Up to Internal')).toBeTruthy()
   })
 
+  it('shows who owns a model', async () => {
+    start(paths.providers)
+    const one = within(await screen.findByRole('table', { name: 'Models' }))
+    await waitFor(() => expect(one.getByText('Support Copilot')).toBeTruthy())
+  })
+
+  it('shows a model used by several apps as shared', async () => {
+    start(paths.providers, { routes: [{ ...route, used_by: ['Support Copilot', 'Claims'] }] })
+    const table = within(await screen.findByRole('table', { name: 'Models' }))
+    await waitFor(() => expect(table.getByText('Shared')).toBeTruthy())
+  })
+
   it('shows empty states', async () => {
     start(paths.providers, { providers: [], models: [] })
     expect(await screen.findByText('No providers yet')).toBeTruthy()

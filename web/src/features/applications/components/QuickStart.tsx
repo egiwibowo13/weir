@@ -1,6 +1,6 @@
 import { Card, CodeBlock } from '../../../shared/components'
 import type { ApplicationSetup } from '../api'
-import { gatewayUrl } from '../format'
+import { gatewayUrl } from '../../../shared/gateway'
 import { Hint } from './Facts'
 
 function sample(model: string) {

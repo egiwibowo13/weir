@@ -13,11 +13,11 @@ export function SetupBanner() {
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary bg-primary-tint px-4 py-3"
     >
       <p className="m-0 text-sm text-secondary">
-        <strong className="font-semibold text-ink">Setup is not finished.</strong> Connect a provider and create an
-        application to start using Weir.
+        <strong className="font-semibold text-ink">Setup is not finished.</strong> Connect an app with its own
+        provider key to start using Weir.
       </p>
       <Link to={paths.setup} className={buttonClass('primary', 'sm')}>
-        Finish setup
+        Connect an app
       </Link>
     </section>
   )

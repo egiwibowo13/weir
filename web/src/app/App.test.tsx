@@ -28,7 +28,7 @@ describe('App', () => {
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Overview',
       'Applications',
-      'Providers and Models',
+      'Models',
       'Policies',
       'Detectors',
       'Activity',

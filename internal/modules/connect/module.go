@@ -38,5 +38,6 @@ func (m *Module) Service() Service {
 func (m *Module) Routes(r chi.Router) {
 	r.Post("/connections", m.svc.handleConnect)
 	r.Post("/applications/{id}/own-route", m.svc.handleOwnRoute)
+	r.Post("/applications/{id}/own-provider", m.svc.handleOwnProvider)
 	r.Get("/applications/{id}/setup", m.svc.handleSetup)
 }

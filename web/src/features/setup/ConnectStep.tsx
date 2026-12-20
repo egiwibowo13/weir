@@ -88,15 +88,14 @@ export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
     const credential = value.trim()
     const baseUrl = compatible ? address.trim() : local ? credential : ''
     const apiKey = local ? '' : credential
-    typedKey.current = Boolean(apiKey) && !reuse
+    typedKey.current = Boolean(apiKey)
     connect.mutate({
       applicationName: name.trim(),
       model: model.trim(),
       mode,
       kind,
-      ...(reuse && { providerId: reuse.id }),
-      ...(!reuse && baseUrl && { baseUrl }),
-      ...(!reuse && apiKey && { apiKey }),
+      ...(baseUrl && { baseUrl }),
+      ...(apiKey && { apiKey }),
     })
   }
 

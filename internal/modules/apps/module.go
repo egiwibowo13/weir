@@ -46,6 +46,12 @@ func New(deps Deps) *Module {
 	}}
 }
 
+// UseCleaner connects the owner of what an application sets up, which is built
+// after this module. It is told when the admin API deletes an application.
+func (m *Module) UseCleaner(c Cleaner) {
+	m.svc.cleaner = c
+}
+
 // Service returns the module service.
 func (m *Module) Service() Service {
 	return m.svc

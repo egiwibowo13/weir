@@ -12,6 +12,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const applicationNameExists = `-- name: ApplicationNameExists :one
+select exists (select 1 from applications where name = $1 and deleted_at is null)
+`
+
+func (q *Queries) ApplicationNameExists(ctx context.Context, name string) (bool, error) {
+	row := q.db.QueryRow(ctx, applicationNameExists, name)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const countActiveKeys = `-- name: CountActiveKeys :one
 select count(*)::int from api_keys where application_id = $1 and revoked_at is null
 `

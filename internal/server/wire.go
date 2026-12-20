@@ -104,6 +104,7 @@ func Wire(d Deps) App {
 	policyMod.UseApps(appsMod.Service())
 	catalogMod.UseApplications(appsMod)
 	connectMod := connect.New(connect.Deps{Catalog: catalogMod.Service(), Apps: appsMod.Service(), Logger: d.Logger})
+	appsMod.UseCleaner(connectMod.Service())
 	usageMod := usage.New(usage.Deps{DB: d.DB, Cache: d.Cache, Clock: d.Clock, Audit: auditMod.Writer(), Apps: appsMod.Service(), Zoner: settingsMod.Service(), Logger: d.Logger})
 	reportingMod.UseBudgets(usageMod.Service())
 	catalogMod.UseTraffic(reportingMod.Service())

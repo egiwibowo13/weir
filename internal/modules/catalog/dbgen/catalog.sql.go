@@ -378,6 +378,36 @@ func (q *Queries) GetProvider(ctx context.Context, id uuid.UUID) (Provider, erro
 	return i, err
 }
 
+const getProviderByKind = `-- name: GetProviderByKind :one
+select id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled from providers where kind = $1 order by posture_verified_at is null, id limit 1
+`
+
+// A provider of this kind, a verified posture first.
+func (q *Queries) GetProviderByKind(ctx context.Context, kind ProviderKind) (Provider, error) {
+	row := q.db.QueryRow(ctx, getProviderByKind, kind)
+	var i Provider
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Kind,
+		&i.BaseUrl,
+		&i.CredentialsEnc,
+		&i.Location,
+		&i.ZeroRetention,
+		&i.TrainingUse,
+		&i.PostureSourceUrl,
+		&i.PostureVerifiedAt,
+		&i.PostureVerifiedBy,
+		&i.Health,
+		&i.HealthCheckedAt,
+		&i.HealthLatencyMs,
+		&i.ManagedByFile,
+		&i.CreatedAt,
+		&i.Enabled,
+	)
+	return i, err
+}
+
 const getProviderBySlug = `-- name: GetProviderBySlug :one
 select id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled from providers where slug = $1
 `
@@ -531,6 +561,48 @@ func (q *Queries) ListProviders(ctx context.Context) ([]Provider, error) {
 			&i.ManagedByFile,
 			&i.CreatedAt,
 			&i.Enabled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRouteChains = `-- name: ListRouteChains :many
+select r.id as route_id, r.primary_model_id, r.fallback_model_id,
+  pm.provider_id as primary_provider_id, fm.provider_id as fallback_provider_id
+from routes r
+join models pm on pm.id = r.primary_model_id
+left join models fm on fm.id = r.fallback_model_id
+`
+
+type ListRouteChainsRow struct {
+	RouteID            uuid.UUID
+	PrimaryModelID     uuid.UUID
+	FallbackModelID    *uuid.UUID
+	PrimaryProviderID  uuid.UUID
+	FallbackProviderID *uuid.UUID
+}
+
+func (q *Queries) ListRouteChains(ctx context.Context) ([]ListRouteChainsRow, error) {
+	rows, err := q.db.Query(ctx, listRouteChains)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRouteChainsRow
+	for rows.Next() {
+		var i ListRouteChainsRow
+		if err := rows.Scan(
+			&i.RouteID,
+			&i.PrimaryModelID,
+			&i.FallbackModelID,
+			&i.PrimaryProviderID,
+			&i.FallbackProviderID,
 		); err != nil {
 			return nil, err
 		}

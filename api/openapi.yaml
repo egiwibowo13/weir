@@ -62,6 +62,8 @@ paths:
     $ref: paths/connect.yaml#/~1admin~1v1~1connections
   /admin/v1/applications/{id}/own-route:
     $ref: paths/connect.yaml#/~1admin~1v1~1applications~1%7Bid%7D~1own-route
+  /admin/v1/applications/{id}/own-provider:
+    $ref: paths/connect.yaml#/~1admin~1v1~1applications~1%7Bid%7D~1own-provider
   /admin/v1/applications/{id}/setup:
     $ref: paths/connect.yaml#/~1admin~1v1~1applications~1%7Bid%7D~1setup
   /admin/v1/providers:
@@ -240,6 +242,8 @@ components:
       $ref: schemas/connect.yaml#/ConnectRequest
     Connection:
       $ref: schemas/connect.yaml#/Connection
+    OwnedChain:
+      $ref: schemas/connect.yaml#/OwnedChain
     ApplicationSetup:
       $ref: schemas/connect.yaml#/ApplicationSetup
     Posture:

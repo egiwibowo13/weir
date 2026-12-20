@@ -99,6 +99,17 @@ select * from providers where id = $1;
 -- name: GetProviderBySlug :one
 select * from providers where slug = $1;
 
+-- name: GetProviderByKind :one
+-- A provider of this kind, a verified posture first.
+select * from providers where kind = $1 order by posture_verified_at is null, id limit 1;
+
+-- name: ListRouteChains :many
+select r.id as route_id, r.primary_model_id, r.fallback_model_id,
+  pm.provider_id as primary_provider_id, fm.provider_id as fallback_provider_id
+from routes r
+join models pm on pm.id = r.primary_model_id
+left join models fm on fm.id = r.fallback_model_id;
+
 -- name: GetModelBySlug :one
 select * from models where slug = $1;
 

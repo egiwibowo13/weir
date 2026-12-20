@@ -28,16 +28,18 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
   const list = providers.data ?? []
   // The first provider is chosen until the user picks another.
   const selected = providerId || list[0]?.id || ''
+  const provider = list.find((item) => item.id === selected)
 
   function submit(event: FormEvent) {
     event.preventDefault()
     const invalid: Record<string, string> = {}
     if (!name.trim()) invalid.application_name = 'Enter a name'
-    if (!selected) invalid.provider_id = 'Choose a provider'
+    if (!provider) invalid.provider_id = 'Choose a provider'
     if (!model.trim()) invalid.model = 'Enter a model name'
     setLocal(invalid)
     if (Object.keys(invalid).length > 0) return
-    create.mutate({ application_name: name.trim(), provider_id: selected, model: model.trim(), mode })
+    // T54 replaces this with a form that asks for the key of the application.
+    create.mutate({ application_name: name.trim(), provider_kind: provider!.kind, model: model.trim(), mode })
   }
 
   return (
@@ -52,9 +54,7 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
       {created ? (
         <div className="flex flex-col gap-[18px]">
           <p role="status" className="m-0 text-[13px] text-secondary">
-            {created.provider_reused
-              ? `Weir created the route ${created.route.name} on the provider ${created.provider.slug}. Its saved credentials were kept.`
-              : `Weir created the route ${created.route.name} on the provider ${created.provider.slug}.`}
+            {`Weir created the route ${created.route.name} on the provider ${created.provider.slug}.`}
           </p>
           <NewKey created={created.key} onDone={() => onCreated(created.application)} />
         </div>

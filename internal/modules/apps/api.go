@@ -40,6 +40,16 @@ type Service interface {
 	CreateKey(ctx context.Context, applicationID uuid.UUID, in NewKey) (CreatedKey, error)
 	// DefaultRouteUsers names the applications of each route.
 	DefaultRouteUsers(ctx context.Context) (map[uuid.UUID][]string, error)
+	// NameTaken says whether an application with this name exists.
+	NameTaken(ctx context.Context, name string) (bool, error)
+}
+
+// Cleaner removes what belonged to an application. The connect module
+// implements it.
+type Cleaner interface {
+	// ApplicationDeleted runs after the admin API deleted an application. It is
+	// best effort: a failure does not undo the deletion.
+	ApplicationDeleted(ctx context.Context, app Application)
 }
 
 // NewApplication holds the values of a new application.

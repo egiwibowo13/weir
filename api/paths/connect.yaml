@@ -4,9 +4,11 @@
     operationId: createConnection
     summary: Connect an application
     description: >-
-      Creates the application, its route and key in one call, and the provider
-      and model when they do not exist. A provider or model that exists is used
-      as it is. When a step fails, what the call created is removed.
+      Creates the application, its key, and its own provider, model and route in
+      one call. Nothing is shared with other applications, so a key that is
+      changed for one application changes nothing for another. When a step
+      fails, what the call created is removed. A name that is taken returns 409
+      before anything is created.
     tags:
     - connect
     security:
@@ -54,6 +56,36 @@
           application/json:
             schema:
               $ref: ../schemas/catalog.yaml#/Route
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/applications/{id}/own-provider:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  post:
+    operationId: giveApplicationOwnProvider
+    summary: Give an application its own provider
+    description: >-
+      Copies the provider, model and route of the application, and points the
+      application at the copies. The encrypted credential is copied inside the
+      server and never returned. A chain that only this application uses is
+      returned as it is.
+    tags:
+    - connect
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/connect.yaml#/OwnedChain
       default:
         $ref: ../openapi.yaml#/components/responses/Error
 /admin/v1/applications/{id}/setup:

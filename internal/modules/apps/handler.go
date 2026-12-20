@@ -95,9 +95,20 @@ func (s *service) handleDeleteApplication(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
+	var app Application
+	if s.cleaner != nil {
+		var err error
+		if app, err = s.getApplication(r.Context(), id); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
 	if err := s.deleteApplication(r.Context(), id); err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	if s.cleaner != nil {
+		s.cleaner.ApplicationDeleted(r.Context(), app)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

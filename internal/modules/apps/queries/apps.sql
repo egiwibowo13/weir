@@ -6,6 +6,9 @@ returning *;
 -- name: GetApplication :one
 select * from applications where id = $1 and deleted_at is null;
 
+-- name: ApplicationNameExists :one
+select exists (select 1 from applications where name = $1 and deleted_at is null);
+
 -- name: LockApplication :one
 select * from applications where id = $1 and deleted_at is null for update;
 

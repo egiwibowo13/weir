@@ -14,7 +14,6 @@ const application = { id: 'app1', name: 'Support Copilot', mode: 'monitor' }
 const connection = {
   application,
   provider: { id: 'p1', slug: 'anthropic', kind: 'anthropic' },
-  provider_reused: false,
   model: { id: 'm1', slug: 'sample-model' },
   route: { id: 'r1', name: 'support-copilot' },
   key: { id: 'k1', key: 'wr_live_sample' },
@@ -201,19 +200,6 @@ describe('SetupPage', () => {
     })
   })
 
-  it('says when an existing provider was used and the typed key was not', async () => {
-    start({ 'POST /admin/v1/connections': () => json({ ...connection, provider_reused: true }, 201) })
-
-    await createAccount()
-    await connectApp()
-
-    expect(
-      await screen.findByText(
-        'Weir used your existing provider anthropic. Its saved credentials were kept and the key you typed was not used.',
-      ),
-    ).toBeTruthy()
-  })
-
   describe('when an admin already exists', () => {
     const page = (data: unknown[]) => () => json({ data, next_cursor: null })
     const signedIn: Answers = {
@@ -251,26 +237,6 @@ describe('SetupPage', () => {
 
       expect(await screen.findByRole('heading', { name: 'Connect an app' })).toBeTruthy()
       expect(screen.queryByLabelText('Setup token')).toBeNull()
-    })
-
-    it('resumes with the provider that exists and keeps its credentials', async () => {
-      const { sent } = start({ ...signedIn, ...complete, 'GET /admin/v1/applications': page([]) })
-
-      expect(await screen.findByRole('heading', { name: 'Connect an app' })).toBeTruthy()
-      expect(screen.getByText('Weir already has this provider. Its saved credentials are kept.')).toBeTruthy()
-      expect(screen.queryByLabelText('Anthropic API key')).toBeNull()
-
-      await userEvent.type(screen.getByLabelText('Application name'), application.name)
-      await userEvent.type(screen.getByLabelText('Model name'), 'Sample-Model')
-      await click('Connect and get a key')
-      await screen.findByRole('region', { name: 'Sample request' })
-
-      expect(sent['POST /admin/v1/connections']).toEqual({
-        application_name: 'Support Copilot',
-        provider_id: 'p1',
-        model: 'Sample-Model',
-        mode: 'monitor',
-      })
     })
   })
 })

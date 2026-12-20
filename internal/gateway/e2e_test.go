@@ -24,6 +24,7 @@ import (
 	"github.com/egiwibowo13/weir/internal/platform/clock"
 	"github.com/egiwibowo13/weir/internal/platform/config"
 	"github.com/egiwibowo13/weir/internal/platform/crypto"
+	"github.com/egiwibowo13/weir/internal/platform/db"
 	"github.com/egiwibowo13/weir/internal/platform/db/dbtest"
 	"github.com/egiwibowo13/weir/internal/platform/httpx"
 )
@@ -88,6 +89,7 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type env struct {
+	db   *db.DB
 	url  string
 	key  string
 	mock *upstream
@@ -132,8 +134,9 @@ func setup(t *testing.T) *env {
 			"dead": {Kind: "openai_compatible", BaseURL: "http://127.0.0.1:1", Posture: config.Posture{ZeroRetention: "not_set", TrainingUse: "unknown"}},
 		},
 		Models: map[string]config.Model{
-			"m":    {Provider: "mock", Model: "vendor-model", DisplayName: "M", MaxClass: "internal"},
-			"gone": {Provider: "dead", Model: "x", DisplayName: "Gone", MaxClass: "internal"},
+			"m":     {Provider: "mock", Model: "vendor-model", DisplayName: "M", MaxClass: "internal"},
+			"gone":  {Provider: "dead", Model: "x", DisplayName: "Gone", MaxClass: "internal"},
+			"extra": {Provider: "mock", Model: "extra-model", DisplayName: "Extra", MaxClass: "internal"},
 		},
 		Routes: map[string]config.Route{
 			"chat_default": {Primary: "m", TimeoutMS: &timeout, MaxRetries: &retries},
@@ -171,7 +174,7 @@ func setup(t *testing.T) *env {
 	r.Route("/v1", g.Routes)
 	server := httptest.NewServer(r)
 	t.Cleanup(server.Close)
-	return &env{url: server.URL + "/v1", key: key["key"].(string), mock: mock, logs: logs}
+	return &env{db: database, url: server.URL + "/v1", key: key["key"].(string), mock: mock, logs: logs}
 }
 
 func (e *env) client() openai.Client {
@@ -212,12 +215,6 @@ func TestEndToEnd(t *testing.T) {
 		// The provider gets its own key and model name, never the Weir key.
 		if e.mock.auth != "Bearer sk-provider" || !strings.Contains(e.mock.body, `"model":"vendor-model"`) || strings.Contains(e.mock.body, e.key) {
 			t.Errorf("upstream got %s %s", e.mock.auth, e.mock.body)
-		}
-	})
-
-	t.Run("model slug", func(t *testing.T) {
-		if _, err := client.Chat.Completions.New(ctx, params("m", "hi")); err != nil {
-			t.Error(err)
 		}
 	})
 
@@ -267,6 +264,65 @@ func TestEndToEnd(t *testing.T) {
 		if strings.Join(ids, ",") != "chat_dead,chat_default" {
 			t.Errorf("models %v", ids)
 		}
+	})
+
+	t.Run("a model the application was not given", func(t *testing.T) {
+		// No default route and no models: auto and every model name are refused.
+		for _, name := range []string{"auto", "m", "vendor-model", "extra", "extra-model"} {
+			_, err := client.Chat.Completions.New(ctx, params(name, "hi"))
+			_ = apiError(t, err, 404, "route_not_found")
+		}
+		// A route name still works, as before.
+		if _, err := client.Chat.Completions.New(ctx, params("chat_default", "hi")); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("auto and the models of an application", func(t *testing.T) {
+		// A new environment, because the key of the first one is cached.
+		other := setup(t)
+		if _, err := other.db.Pool.Exec(ctx, `update applications set default_route_id = (select id from routes where name = 'chat_default')`); err != nil {
+			t.Fatal(err)
+		}
+		client := other.client()
+		sends := map[string]string{
+			"auto": "vendor-model", "chat_default": "vendor-model", // the default route
+			"m": "vendor-model", "vendor-model": "vendor-model", // its model, without being given
+		}
+		for name, want := range sends {
+			other.mock.body = ""
+			if _, err := client.Chat.Completions.New(ctx, params(name, "hi")); err != nil {
+				t.Fatalf("model %q: %v", name, err)
+			}
+			if !strings.Contains(other.mock.body, `"model":"`+want+`"`) {
+				t.Errorf("model %q: upstream got %s", name, other.mock.body)
+			}
+		}
+		// Another model is refused until it is given, and a typo never matches.
+		for _, name := range []string{"extra", "extra-model", "autoo"} {
+			_, err := client.Chat.Completions.New(ctx, params(name, "hi"))
+			_ = apiError(t, err, 404, "route_not_found")
+		}
+	})
+
+	t.Run("a model that was given", func(t *testing.T) {
+		given := setup(t)
+		if _, err := given.db.Pool.Exec(ctx, `insert into application_models (application_id, model_id) select a.id, m.id from applications a, models m where m.slug = 'extra'`); err != nil {
+			t.Fatal(err)
+		}
+		givenClient := given.client()
+		for _, name := range []string{"extra", "extra-model"} {
+			given.mock.body = ""
+			if _, err := givenClient.Chat.Completions.New(ctx, params(name, "hi")); err != nil {
+				t.Fatalf("model %q: %v", name, err)
+			}
+			if !strings.Contains(given.mock.body, `"model":"extra-model"`) {
+				t.Errorf("model %q: upstream got %s", name, given.mock.body)
+			}
+		}
+		// A model that was not given stays out of reach.
+		_, err := givenClient.Chat.Completions.New(ctx, params("vendor-model", "hi"))
+		_ = apiError(t, err, 404, "route_not_found")
 	})
 
 	t.Run("errors", func(t *testing.T) {

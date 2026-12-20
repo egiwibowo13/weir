@@ -16,6 +16,14 @@ returning *;
 -- name: ListProviders :many
 select * from providers order by slug;
 
+-- name: ProviderAddressTaken :one
+-- Whether a provider of this kind has this address, ignoring case and a closing slash.
+select exists (
+  select 1 from providers
+  where kind = $1 and base_url is not null
+    and lower(rtrim(base_url, '/')) = lower(rtrim(sqlc.arg(base_url)::text, '/'))
+);
+
 -- name: SetProviderHealth :exec
 update providers set health = $2, health_checked_at = $3, health_latency_ms = $4 where id = $1;
 
@@ -64,6 +72,21 @@ where m.id = $1 and m.enabled and p.enabled;
 select sqlc.embed(m), sqlc.embed(p)
 from models m join providers p on p.id = m.provider_id
 where m.slug = $1 and m.enabled and p.enabled;
+
+-- name: GetModelTargetForApplication :one
+-- A model by slug or by the name its provider uses, among the models an
+-- application was given and the models of its default route. The slug wins.
+select sqlc.embed(m), sqlc.embed(p)
+from models m join providers p on p.id = m.provider_id
+where (m.slug = sqlc.arg(name)::text or m.provider_model = sqlc.arg(name)::text)
+  and m.enabled and p.enabled
+  and (
+    m.id = any(sqlc.arg(allowed)::uuid[])
+    or m.id in (select r.primary_model_id from routes r where r.id = sqlc.narg(route)::uuid)
+    or m.id in (select r.fallback_model_id from routes r where r.id = sqlc.narg(route)::uuid)
+  )
+order by (m.slug = sqlc.arg(name)::text) desc, m.created_at, m.slug
+limit 1;
 
 -- name: ListRouteNames :many
 -- Only routes that can be served.

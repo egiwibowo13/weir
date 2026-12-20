@@ -92,9 +92,12 @@ type Principal struct {
 	Application    string
 	Mode           string
 	DefaultRouteID *uuid.UUID
-	AppRPMLimit    *int32
-	AppTPMLimit    *int32
-	KeyRPMLimit    *int32
+	// ModelIDs are the models the application was given. The models of its
+	// default route may be used as well.
+	ModelIDs    []uuid.UUID
+	AppRPMLimit *int32
+	AppTPMLimit *int32
+	KeyRPMLimit *int32
 	// TokenSecret keys the tokenization HMAC. Never log it.
 	TokenSecret []byte
 }

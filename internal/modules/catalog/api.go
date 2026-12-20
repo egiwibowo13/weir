@@ -18,6 +18,10 @@ type Service interface {
 	// Resolve finds where requests for a route name, or else a model slug, go.
 	// It returns ErrRouteNotFound when neither is usable.
 	Resolve(ctx context.Context, name string) (*Target, error)
+	// ResolveFor is Resolve for a client of an application. A route name works
+	// as before. A model works by its slug or by the name its provider uses,
+	// but only if the application was given it or its default route uses it.
+	ResolveFor(ctx context.Context, name string, allowed []uuid.UUID, defaultRoute *uuid.UUID) (*Target, error)
 	// RouteNames lists the routes that can be served.
 	RouteNames(ctx context.Context) ([]string, error)
 	// Routes lists the servable routes by name, with the model each starts

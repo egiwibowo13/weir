@@ -30,6 +30,10 @@ func (o oneTarget) Resolve(context.Context, string) (*catalog.Target, error) {
 	return &target, nil
 }
 
+func (o oneTarget) ResolveFor(ctx context.Context, name string, _ []uuid.UUID, _ *uuid.UUID) (*catalog.Target, error) {
+	return o.Resolve(ctx, name)
+}
+
 type findsNothing struct{ privacy.Service }
 
 func (findsNothing) Scan(_ context.Context, texts []string) (privacy.ScanResult, error) {

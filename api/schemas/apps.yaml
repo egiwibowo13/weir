@@ -283,3 +283,14 @@ NewAPIKey:
       - 'null'
       format: date-time
   additionalProperties: false
+ApplicationModels:
+  type: object
+  required:
+  - model_ids
+  properties:
+    model_ids:
+      type: array
+      items:
+        type: string
+        format: uuid
+  additionalProperties: false

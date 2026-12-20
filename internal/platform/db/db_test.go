@@ -27,19 +27,19 @@ func countTables(t *testing.T, d *db.DB) int {
 func TestMigrateAndTransactions(t *testing.T) {
 	ctx := context.Background()
 	d := dbtest.Start(t)
-	// 18 tables from plan section 6 plus the default audit partition.
-	const wantTables = 19
+	// 18 tables from plan section 6, one more for the models of an application, and the default audit partition.
+	const wantTables = 20
 
 	for round := range 2 {
 		applied, err := d.MigrateUp(ctx)
-		if err != nil || applied != 3 {
+		if err != nil || applied != 4 {
 			t.Fatalf("round %d up: applied %d, err %v", round, applied, err)
 		}
 		if n := countTables(t, d); n != wantTables {
 			t.Fatalf("round %d: %d tables, want %d", round, n, wantTables)
 		}
 		statuses, err := d.MigrationStatus(ctx)
-		if err != nil || len(statuses) != 3 || !statuses[2].Applied {
+		if err != nil || len(statuses) != 4 || !statuses[3].Applied {
 			t.Fatalf("round %d status: %+v, err %v", round, statuses, err)
 		}
 		if round == 0 {

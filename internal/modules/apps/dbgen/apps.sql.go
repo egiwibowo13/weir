@@ -12,6 +12,20 @@ import (
 	"github.com/google/uuid"
 )
 
+const addApplicationModel = `-- name: AddApplicationModel :exec
+insert into application_models (application_id, model_id) values ($1, $2) on conflict do nothing
+`
+
+type AddApplicationModelParams struct {
+	ApplicationID uuid.UUID
+	ModelID       uuid.UUID
+}
+
+func (q *Queries) AddApplicationModel(ctx context.Context, arg AddApplicationModelParams) error {
+	_, err := q.db.Exec(ctx, addApplicationModel, arg.ApplicationID, arg.ModelID)
+	return err
+}
+
 const applicationNameExists = `-- name: ApplicationNameExists :one
 select exists (select 1 from applications where name = $1 and deleted_at is null)
 `
@@ -276,6 +290,30 @@ func (q *Queries) ListAPIKeys(ctx context.Context, arg ListAPIKeysParams) ([]Api
 	return items, nil
 }
 
+const listApplicationModelIDs = `-- name: ListApplicationModelIDs :many
+select model_id from application_models where application_id = $1 order by created_at, model_id
+`
+
+func (q *Queries) ListApplicationModelIDs(ctx context.Context, applicationID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listApplicationModelIDs, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var model_id uuid.UUID
+		if err := rows.Scan(&model_id); err != nil {
+			return nil, err
+		}
+		items = append(items, model_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listApplications = `-- name: ListApplications :many
 select a.id, a.project_id, a.name, a.mode, a.default_route_id, a.rpm_limit, a.tpm_limit, a.tags, a.token_secret_enc, a.token_secret_rotated_at, a.deleted_at, a.created_at, a.updated_at,
   (select count(*) from api_keys k where k.application_id = a.id and k.revoked_at is null)::int as key_count
@@ -418,6 +456,20 @@ where default_route_id = $1::uuid and deleted_at is not null
 // A deleted application must not keep a route from being removed.
 func (q *Queries) ReleaseDeletedDefaultRoute(ctx context.Context, routeID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, releaseDeletedDefaultRoute, routeID)
+	return err
+}
+
+const removeApplicationModel = `-- name: RemoveApplicationModel :exec
+delete from application_models where application_id = $1 and model_id = $2
+`
+
+type RemoveApplicationModelParams struct {
+	ApplicationID uuid.UUID
+	ModelID       uuid.UUID
+}
+
+func (q *Queries) RemoveApplicationModel(ctx context.Context, arg RemoveApplicationModelParams) error {
+	_, err := q.db.Exec(ctx, removeApplicationModel, arg.ApplicationID, arg.ModelID)
 	return err
 }
 

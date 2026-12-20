@@ -185,6 +185,14 @@ func TestAdminAPI(t *testing.T) {
 		t.Errorf("duplicate: %s", code)
 	}
 
+	// The same kind and address cannot be added twice, whatever the case or the closing slash.
+	_, taken := errorOf(call(http.MethodPost, "/providers",
+		obj{"slug": "again", "kind": "openai_compatible", "base_url": strings.ToUpper(upstream.URL) + "/", "api_key": key},
+		http.StatusBadRequest))
+	if taken["base_url"] == nil {
+		t.Errorf("no error for a taken address: %v", taken)
+	}
+
 	testPath := "/providers/" + id(provider) + "/test"
 	if got := call(http.MethodPost, testPath, nil, http.StatusOK); got["ok"] != true || got["latency_ms"] == nil {
 		t.Errorf("test: %v", got)

@@ -345,3 +345,52 @@ func TestRevocationReachesOtherInstances(t *testing.T) {
 	cancel()
 	<-done
 }
+
+func TestApplicationModels(t *testing.T) {
+	ctx := context.Background()
+	e := setup(t)
+	provider, model := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	if _, err := e.db.Pool.Exec(ctx, `insert into providers (id, slug, kind) values ($1, 'p', 'openai')`, provider); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.Pool.Exec(ctx, `insert into models (id, slug, provider_id, provider_model, display_name) values ($1, 'm', $2, 'gpt', 'M')`, model, provider); err != nil {
+		t.Fatal(err)
+	}
+	app, other := e.newApp(t, "Support"), e.newApp(t, "Claims")
+	key := e.newKey(t, app, `{"name":"k","kind":"live"}`)
+	base := "/applications/" + app.ID.String() + "/models"
+
+	var list applicationModels
+	e.call(t, "GET", base, "", 200, &list)
+	if len(list.ModelIDs) != 0 {
+		t.Errorf("new application has models %v", list.ModelIDs)
+	}
+
+	// The same model can serve two applications.
+	e.call(t, "PUT", base+"/"+model.String(), "", 204, nil)
+	e.call(t, "PUT", base+"/"+model.String(), "", 204, nil)
+	e.call(t, "PUT", "/applications/"+other.ID.String()+"/models/"+model.String(), "", 204, nil)
+	e.call(t, "GET", base, "", 200, &list)
+	if len(list.ModelIDs) != 1 || list.ModelIDs[0] != model {
+		t.Errorf("models %v", list.ModelIDs)
+	}
+
+	// The key sees it on the next request, without waiting for the cache.
+	principal, err := e.module.Service().Verify(ctx, key.Key)
+	if err != nil || len(principal.ModelIDs) != 1 {
+		t.Fatalf("principal %v %v", principal.ModelIDs, err)
+	}
+	e.call(t, "DELETE", base+"/"+model.String(), "", 204, nil)
+	if principal, err = e.module.Service().Verify(ctx, key.Key); err != nil || len(principal.ModelIDs) != 0 {
+		t.Errorf("after removal %v %v", principal.ModelIDs, err)
+	}
+	e.call(t, "GET", "/applications/"+other.ID.String()+"/models", "", 200, &list)
+	if len(list.ModelIDs) != 1 {
+		t.Errorf("another application lost the model: %v", list.ModelIDs)
+	}
+
+	// Unknown model and unknown application.
+	e.call(t, "PUT", base+"/"+uuid.NewString(), "", 400, nil)
+	e.call(t, "PUT", "/applications/"+uuid.NewString()+"/models/"+model.String(), "", 404, nil)
+	e.call(t, "PUT", base+"/not-an-id", "", 404, nil)
+}

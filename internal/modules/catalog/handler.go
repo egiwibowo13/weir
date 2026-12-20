@@ -113,7 +113,7 @@ func (s *service) handleTestProvider(w http.ResponseWriter, r *http.Request) {
 
 func (s *service) routes(r chi.Router) {
 	r.Get("/providers", list(s, s.listProviders, func(p providerView) uuid.UUID { return p.ID }))
-	r.Post("/providers", create(s, s.createProvider))
+	r.Post("/providers", create(s, s.addProvider))
 	r.Patch("/providers/{id}", update(s, s.updateProvider))
 	r.Delete("/providers/{id}", remove(s, s.deleteProvider))
 	r.Post("/providers/{id}/test", s.handleTestProvider)

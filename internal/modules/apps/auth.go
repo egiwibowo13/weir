@@ -86,10 +86,14 @@ func (s *service) load(ctx context.Context, hash []byte, now time.Time) (entry, 
 		return entry{}, fmt.Errorf("apps: token secret: %w", err)
 	}
 	app, key := row.Application, row.ApiKey
+	modelIDs, err := s.queries().ListApplicationModelIDs(ctx, app.ID)
+	if err != nil {
+		return entry{}, fmt.Errorf("apps: list models: %w", err)
+	}
 	return entry{
 		principal: Principal{
 			ApplicationID: app.ID, ProjectID: app.ProjectID, APIKeyID: key.ID, Application: app.Name,
-			Mode: string(app.Mode), DefaultRouteID: app.DefaultRouteID, AppRPMLimit: app.RpmLimit,
+			Mode: string(app.Mode), DefaultRouteID: app.DefaultRouteID, ModelIDs: modelIDs, AppRPMLimit: app.RpmLimit,
 			AppTPMLimit: app.TpmLimit, KeyRPMLimit: key.RpmLimit, TokenSecret: secret,
 		},
 		expiresAt: key.ExpiresAt, loadedAt: now,

@@ -29,11 +29,36 @@ type adapterKey struct {
 
 // Resolve implements Service.
 func (s *service) Resolve(ctx context.Context, name string) (*Target, error) {
+	return s.resolve(ctx, name, func(q *dbgen.Queries) (*Target, error) { return s.resolveModel(ctx, q, name) })
+}
+
+// ResolveFor implements Service.
+func (s *service) ResolveFor(ctx context.Context, name string, allowed []uuid.UUID, defaultRoute *uuid.UUID) (*Target, error) {
+	return s.resolve(ctx, name, func(q *dbgen.Queries) (*Target, error) {
+		if allowed == nil {
+			allowed = []uuid.UUID{}
+		}
+		row, err := q.GetModelTargetForApplication(ctx, dbgen.GetModelTargetForApplicationParams{
+			Name: name, Allowed: allowed, Route: defaultRoute,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrRouteNotFound
+		}
+		if err != nil {
+			return nil, fmt.Errorf("catalog: find model: %w", err)
+		}
+		return s.directTarget(name, row.Model, row.Provider)
+	})
+}
+
+// resolve finds a route by its name. Without one, other finds what the name
+// means as a model.
+func (s *service) resolve(ctx context.Context, name string, other func(*dbgen.Queries) (*Target, error)) (*Target, error) {
 	q := dbgen.New(s.deps.DB.Pool)
 	route, err := q.GetRouteByName(ctx, name)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return s.resolveModel(ctx, q, name)
+		return other(q)
 	case err != nil:
 		return nil, fmt.Errorf("catalog: find route: %w", err)
 	}
@@ -67,11 +92,16 @@ func (s *service) resolveModel(ctx context.Context, q *dbgen.Queries, slug strin
 	if err != nil {
 		return nil, fmt.Errorf("catalog: find model: %w", err)
 	}
-	model, err := s.build(row.Model, row.Provider)
+	return s.directTarget(slug, row.Model, row.Provider)
+}
+
+// directTarget is a request for one model, with no route around it.
+func (s *service) directTarget(name string, m dbgen.Model, p dbgen.Provider) (*Target, error) {
+	model, err := s.build(m, p)
 	if err != nil {
 		return nil, err
 	}
-	return &Target{Name: slug, Primary: *model, Timeout: directTimeout, MaxRetries: directRetries, wait: s.wait}, nil
+	return &Target{Name: name, Primary: *model, Timeout: directTimeout, MaxRetries: directRetries, wait: s.wait}, nil
 }
 
 func (s *service) modelTarget(ctx context.Context, q *dbgen.Queries, id uuid.UUID) (*ModelTarget, error) {

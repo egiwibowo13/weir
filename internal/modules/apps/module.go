@@ -66,5 +66,8 @@ func (m *Module) Routes(r chi.Router) {
 	r.Delete("/applications/{id}", m.svc.handleDeleteApplication)
 	r.Get("/applications/{id}/keys", m.svc.handleListKeys)
 	r.Post("/applications/{id}/keys", m.svc.handleCreateKey)
+	r.Get("/applications/{id}/models", m.svc.handleListModels)
+	r.Put("/applications/{id}/models/{modelId}", m.svc.handleAddModel)
+	r.Delete("/applications/{id}/models/{modelId}", m.svc.handleRemoveModel)
 	r.Post("/keys/{id}/revoke", m.svc.handleRevokeKey)
 }

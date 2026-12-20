@@ -349,6 +349,69 @@ func (q *Queries) GetModelTargetBySlug(ctx context.Context, slug string) (GetMod
 	return i, err
 }
 
+const getModelTargetForApplication = `-- name: GetModelTargetForApplication :one
+select m.id, m.slug, m.provider_id, m.provider_model, m.display_name, m.max_class, m.price_in_per_mtok, m.price_out_per_mtok, m.enabled, m.managed_by_file, m.created_at, p.id, p.slug, p.kind, p.base_url, p.credentials_enc, p.location, p.zero_retention, p.training_use, p.posture_source_url, p.posture_verified_at, p.posture_verified_by, p.health, p.health_checked_at, p.health_latency_ms, p.managed_by_file, p.created_at, p.enabled
+from models m join providers p on p.id = m.provider_id
+where (m.slug = $1::text or m.provider_model = $1::text)
+  and m.enabled and p.enabled
+  and (
+    m.id = any($2::uuid[])
+    or m.id in (select r.primary_model_id from routes r where r.id = $3::uuid)
+    or m.id in (select r.fallback_model_id from routes r where r.id = $3::uuid)
+  )
+order by (m.slug = $1::text) desc, m.created_at, m.slug
+limit 1
+`
+
+type GetModelTargetForApplicationParams struct {
+	Name    string
+	Allowed []uuid.UUID
+	Route   *uuid.UUID
+}
+
+type GetModelTargetForApplicationRow struct {
+	Model    Model
+	Provider Provider
+}
+
+// A model by slug or by the name its provider uses, among the models an
+// application was given and the models of its default route. The slug wins.
+func (q *Queries) GetModelTargetForApplication(ctx context.Context, arg GetModelTargetForApplicationParams) (GetModelTargetForApplicationRow, error) {
+	row := q.db.QueryRow(ctx, getModelTargetForApplication, arg.Name, arg.Allowed, arg.Route)
+	var i GetModelTargetForApplicationRow
+	err := row.Scan(
+		&i.Model.ID,
+		&i.Model.Slug,
+		&i.Model.ProviderID,
+		&i.Model.ProviderModel,
+		&i.Model.DisplayName,
+		&i.Model.MaxClass,
+		&i.Model.PriceInPerMtok,
+		&i.Model.PriceOutPerMtok,
+		&i.Model.Enabled,
+		&i.Model.ManagedByFile,
+		&i.Model.CreatedAt,
+		&i.Provider.ID,
+		&i.Provider.Slug,
+		&i.Provider.Kind,
+		&i.Provider.BaseUrl,
+		&i.Provider.CredentialsEnc,
+		&i.Provider.Location,
+		&i.Provider.ZeroRetention,
+		&i.Provider.TrainingUse,
+		&i.Provider.PostureSourceUrl,
+		&i.Provider.PostureVerifiedAt,
+		&i.Provider.PostureVerifiedBy,
+		&i.Provider.Health,
+		&i.Provider.HealthCheckedAt,
+		&i.Provider.HealthLatencyMs,
+		&i.Provider.ManagedByFile,
+		&i.Provider.CreatedAt,
+		&i.Provider.Enabled,
+	)
+	return i, err
+}
+
 const getProvider = `-- name: GetProvider :one
 select id, slug, kind, base_url, credentials_enc, location, zero_retention, training_use, posture_source_url, posture_verified_at, posture_verified_by, health, health_checked_at, health_latency_ms, managed_by_file, created_at, enabled from providers where id = $1
 `
@@ -935,6 +998,27 @@ func (q *Queries) PageRoutes(ctx context.Context, arg PageRoutesParams) ([]Route
 		return nil, err
 	}
 	return items, nil
+}
+
+const providerAddressTaken = `-- name: ProviderAddressTaken :one
+select exists (
+  select 1 from providers
+  where kind = $1 and base_url is not null
+    and lower(rtrim(base_url, '/')) = lower(rtrim($2::text, '/'))
+)
+`
+
+type ProviderAddressTakenParams struct {
+	Kind    ProviderKind
+	BaseUrl string
+}
+
+// Whether a provider of this kind has this address, ignoring case and a closing slash.
+func (q *Queries) ProviderAddressTaken(ctx context.Context, arg ProviderAddressTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, providerAddressTaken, arg.Kind, arg.BaseUrl)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const routeNameExists = `-- name: RouteNameExists :one

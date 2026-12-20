@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -78,10 +79,33 @@ func (g *Gateway) run(ctx context.Context, ex *exchange) error {
 }
 
 func (g *Gateway) resolve(ctx context.Context, ex *exchange) error {
-	target, err := g.deps.Catalog.Resolve(ctx, ex.model)
+	target, err := g.target(ctx, ex.principal, ex.model)
 	if err != nil {
 		return err
 	}
 	ex.target = target
 	return nil
+}
+
+// modelAuto asks for the model that the application has set in the dashboard.
+// The key already says which application it is, so a developer needs to know
+// no route name and no model name.
+const modelAuto = "auto"
+
+// target finds where a request for model goes. A route of that name, or a
+// model the application may use, comes first. Else "auto" means the default
+// route of the application.
+func (g *Gateway) target(ctx context.Context, principal apps.Principal, model string) (*catalog.Target, error) {
+	target, err := g.deps.Catalog.ResolveFor(ctx, model, principal.ModelIDs, principal.DefaultRouteID)
+	if !errors.Is(err, catalog.ErrRouteNotFound) || model != modelAuto || principal.DefaultRouteID == nil {
+		return target, err
+	}
+	name, err := g.deps.Catalog.RouteName(ctx, *principal.DefaultRouteID)
+	if err != nil {
+		return nil, err
+	}
+	if name == "" {
+		return nil, catalog.ErrRouteNotFound
+	}
+	return g.deps.Catalog.Resolve(ctx, name)
 }

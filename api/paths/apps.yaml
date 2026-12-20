@@ -195,3 +195,69 @@
               $ref: ../schemas/apps.yaml#/APIKey
       default:
         $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/applications/{id}/models:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  get:
+    operationId: listApplicationModels
+    summary: List the models given to an application
+    description: The models of its default route may be used as well.
+    tags:
+    - apps
+    security:
+    - session: []
+    responses:
+      '200':
+        description: Success
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/apps.yaml#/ApplicationModels
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+/admin/v1/applications/{id}/models/{modelId}:
+  parameters:
+  - name: id
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: modelId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  put:
+    operationId: addApplicationModel
+    summary: Give a model to an application
+    description: Does nothing if the application has it already.
+    tags:
+    - apps
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error
+  delete:
+    operationId: removeApplicationModel
+    summary: Take a model away from an application
+    tags:
+    - apps
+    security:
+    - session: []
+      csrf: []
+    responses:
+      '204':
+        description: Success
+      default:
+        $ref: ../openapi.yaml#/components/responses/Error

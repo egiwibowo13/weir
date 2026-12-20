@@ -438,6 +438,25 @@ func (s *service) createProvider(ctx context.Context, in newProvider) (providerV
 	return toProvider(row), nil
 }
 
+// addProvider is createProvider for the admin API. An address that a provider of
+// the same kind has already is refused, so the person picks that provider and
+// adds a model to it. Other modules keep using createProvider, because an
+// application may need a provider of its own with its own key.
+func (s *service) addProvider(ctx context.Context, in newProvider) (providerView, error) {
+	if address := trimmed(in.BaseURL); address != nil {
+		taken, err := s.queries().ProviderAddressTaken(ctx, dbgen.ProviderAddressTakenParams{
+			Kind: dbgen.ProviderKind(in.Kind), BaseUrl: *address,
+		})
+		if err != nil {
+			return providerView{}, fmt.Errorf("catalog: check address: %w", err)
+		}
+		if taken {
+			return providerView{}, validationError{"base_url": "A provider with this address exists. Choose it from the list"}
+		}
+	}
+	return s.createProvider(ctx, in)
+}
+
 // copyProvider makes a provider with the settings and the encrypted credential of
 // another one. The credential is copied as it is and never decrypted. The posture
 // is not marked as verified.

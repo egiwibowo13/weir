@@ -56,6 +56,10 @@ paths:
     $ref: paths/apps.yaml#/~1admin~1v1~1applications~1%7Bid%7D
   /admin/v1/applications/{id}/keys:
     $ref: paths/apps.yaml#/~1admin~1v1~1applications~1%7Bid%7D~1keys
+  /admin/v1/applications/{id}/models:
+    $ref: paths/apps.yaml#/~1admin~1v1~1applications~1%7Bid%7D~1models
+  /admin/v1/applications/{id}/models/{modelId}:
+    $ref: paths/apps.yaml#/~1admin~1v1~1applications~1%7Bid%7D~1models~1%7BmodelId%7D
   /admin/v1/keys/{id}/revoke:
     $ref: paths/apps.yaml#/~1admin~1v1~1keys~1%7Bid%7D~1revoke
   /admin/v1/connections:
@@ -236,6 +240,8 @@ components:
       $ref: schemas/apps.yaml#/CreatedAPIKey
     APIKeyPage:
       $ref: schemas/apps.yaml#/APIKeyPage
+    ApplicationModels:
+      $ref: schemas/apps.yaml#/ApplicationModels
     NewAPIKey:
       $ref: schemas/apps.yaml#/NewAPIKey
     ConnectRequest:

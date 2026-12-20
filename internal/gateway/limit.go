@@ -75,7 +75,7 @@ func (g *Gateway) countAgainst(ex *exchange, model string) {
 	if g.deps.Usage == nil || model == "" {
 		return
 	}
-	if target, err := g.deps.Catalog.Resolve(ex.req.Context(), model); err == nil {
+	if target, err := g.target(ex.req.Context(), ex.principal, model); err == nil {
 		ex.target = target
 	}
 }

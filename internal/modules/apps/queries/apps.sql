@@ -77,3 +77,12 @@ order by name;
 -- A deleted application must not keep a route from being removed.
 update applications set default_route_id = null
 where default_route_id = sqlc.arg(route_id)::uuid and deleted_at is not null;
+
+-- name: ListApplicationModelIDs :many
+select model_id from application_models where application_id = $1 order by created_at, model_id;
+
+-- name: AddApplicationModel :exec
+insert into application_models (application_id, model_id) values ($1, $2) on conflict do nothing;
+
+-- name: RemoveApplicationModel :exec
+delete from application_models where application_id = $1 and model_id = $2;

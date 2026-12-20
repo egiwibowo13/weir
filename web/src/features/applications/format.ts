@@ -109,3 +109,55 @@ export function formErrors(error: unknown): { fields: Record<string, string>; me
   if (Object.keys(error.fields).length > 0) return { fields: error.fields }
   return { fields: {}, message: error.message }
 }
+
+/** Reads a timeout such as "30 s" as milliseconds, or undefined. */
+export function parseTimeout(value: string): number | undefined {
+  const match = /^(\d+(?:\.\d{1,3})?)\s*s?$/i.exec(value.trim())
+  if (!match) return undefined
+  const ms = Math.round(Number(match[1]) * 1000)
+  return ms >= 1 && ms <= 3_600_000 ? ms : undefined
+}
+
+export function parseRetries(value: string): number | undefined {
+  const text = value.trim()
+  return /^\d+$/.test(text) && Number(text) <= 10 ? Number(text) : undefined
+}
+
+export const timeoutError = 'Enter seconds, up to 3600'
+export const retriesError = 'Enter a number from 0 to 10'
+export const formatSeconds = (ms: number) => `${ms / 1000} s`
+
+export const classOptions: { value: Schemas['Model']['max_class']; label: string }[] = [
+  { value: 'public', label: 'Up to Public' },
+  { value: 'internal', label: 'Up to Internal' },
+  { value: 'confidential', label: 'Up to Confidential' },
+  { value: 'restricted', label: 'All, including Restricted' },
+]
+
+export const kindLabels: Record<Schemas['Provider']['kind'], string> = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  ollama: 'Ollama',
+  openai_compatible: 'OpenAI compatible',
+}
+
+export const providerName = (provider: Pick<Schemas['Provider'], 'slug' | 'kind'>) =>
+  provider.slug === provider.kind ? kindLabels[provider.kind] : provider.slug
+
+export const retentionLabels: Record<Schemas['Posture']['zero_retention'], string> = {
+  not_set: 'Retention not set',
+  enabled: 'Zero retention',
+  not_available: 'No zero retention',
+  local_only: 'Local only',
+}
+
+export const trainingLabels: Record<Schemas['Posture']['training_use'], string> = {
+  yes: 'Trains on data',
+  no: 'No training',
+  unknown: 'Training unknown',
+}
+
+export const others = (n: number) => `${n} other ${n === 1 ? 'app' : 'apps'}`
+
+/** The gateway listens on its own port, next to the dashboard. */
+export const gatewayUrl = () => `${window.location.protocol}//${window.location.hostname}:8080/v1`

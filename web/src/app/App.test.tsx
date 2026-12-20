@@ -29,12 +29,12 @@ describe('App', () => {
       'Overview',
       'Applications',
       'Providers and Models',
-      'Routes',
       'Policies',
       'Detectors',
       'Activity',
       'Usage',
       'Settings',
+      'Routes',
     ])
     expect(within(nav).getByRole('link', { name: 'Policies' }).getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull()

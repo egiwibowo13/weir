@@ -8,13 +8,14 @@ const items = [
   { label: 'Overview', to: paths.overview },
   { label: 'Applications', to: paths.applications },
   { label: 'Providers and Models', to: paths.providers },
-  { label: 'Routes', to: paths.routes },
   { label: 'Policies', to: paths.policies },
   { label: 'Detectors', to: paths.detectors },
   { label: 'Activity', to: paths.activity },
   { label: 'Usage', to: paths.usage },
   { label: 'Settings', to: paths.settings },
 ]
+
+const advanced = [{ label: 'Routes', to: paths.routes }]
 
 const health: Record<GatewayHealth, { label: string; text: string; dot: string }> = {
   checking: { label: 'Checking gateway', text: 'text-nav-muted', dot: 'bg-nav-label' },
@@ -33,6 +34,55 @@ interface SidebarProps {
   signOutError?: string
 }
 
+interface NavItem {
+  label: string
+  to: string
+}
+
+function NavGroup({ title, items, alerts }: { title: string; items: NavItem[]; alerts: number }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="px-3 pb-1.5 text-[11px] tracking-[1px] text-nav-label uppercase">{title}</span>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {items.map((item) => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              end={item.to === paths.overview}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm no-underline',
+                  isActive
+                    ? 'bg-nav-active font-semibold text-white hover:text-white'
+                    : 'text-nav-text hover:text-white',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={cn('size-1.5 rounded-full', isActive ? 'bg-accent' : 'bg-nav-dot')}
+                  />
+                  <span>{item.label}</span>
+                  {item.to === paths.overview && alerts > 0 && (
+                    <span
+                      aria-label={`${alerts} open ${alerts === 1 ? 'alert' : 'alerts'}`}
+                      className="ml-auto rounded-full bg-danger px-2 py-0.5 text-[11px] font-semibold text-white"
+                    >
+                      {alerts > 99 ? '99+' : alerts}
+                    </span>
+                  )}
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export function Sidebar({ status, project, alerts = 0, onSignOut, signingOut, signOutError }: SidebarProps) {
   const state = health[status]
   return (
@@ -45,45 +95,8 @@ export function Sidebar({ status, project, alerts = 0, onSignOut, signingOut, si
         </div>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <span className="px-3 pb-1.5 text-[11px] tracking-[1px] text-nav-label uppercase">Workspace</span>
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {items.map((item) => (
-            <li key={item.to}>
-              <NavLink
-                to={item.to}
-                end={item.to === paths.overview}
-                className={({ isActive }) =>
-                  cn(
-                    'flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm no-underline',
-                    isActive
-                      ? 'bg-nav-active font-semibold text-white hover:text-white'
-                      : 'text-nav-text hover:text-white',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className={cn('size-1.5 rounded-full', isActive ? 'bg-accent' : 'bg-nav-dot')}
-                    />
-                    <span>{item.label}</span>
-                    {item.to === paths.overview && alerts > 0 && (
-                      <span
-                        aria-label={`${alerts} open ${alerts === 1 ? 'alert' : 'alerts'}`}
-                        className="ml-auto rounded-full bg-danger px-2 py-0.5 text-[11px] font-semibold text-white"
-                      >
-                        {alerts > 99 ? '99+' : alerts}
-                      </span>
-                    )}
-                  </>
-                )}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <NavGroup title="Workspace" items={items} alerts={alerts} />
+      <NavGroup title="Advanced" items={advanced} alerts={alerts} />
 
       <div className="mt-auto flex flex-col gap-2">
         <div className="flex flex-col gap-3 rounded-[10px] bg-nav-panel px-3 py-3.5">

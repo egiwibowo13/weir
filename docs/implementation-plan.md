@@ -1084,6 +1084,38 @@ Untuk semua task dashboard: ikuti file desain yang disebut, gunakan data dari AP
 
 **T49 · Hardening dan rilis v0.1.0** (P0, semua) · `govulncheck`, `pnpm audit`, uji beban sederhana (`k6` atau `vegeta`) untuk target p95 overhead < 20 ms dan ≥ 500 RPS, changelog, tag, rilis image.
 
+### M7 · Alur setup yang sederhana (diputuskan pemilik produk, 20 Desember 2026)
+
+Tujuan: user baru hanya mengisi nama application, API key provider, dan nama model. Sisanya default yang bisa dilihat dan diubah di halaman detail application. Tidak ada perubahan skema DB.
+
+**T50 · Endpoint connections dan route per application** (P0, T32, T31) · backend, modul baru `connect` (orkestrasi)
+- Modul `connect` hanya memanggil `catalog.Service` dan `apps.Service` lewat root package. Kedua Service ditambah method yang dibutuhkan (buat dan hapus provider, model, route, application, key). Tidak ada tabel baru, tidak ada akses tabel modul lain.
+- `POST /admin/v1/connections` `{application_name, provider_id | {provider_kind, api_key?, base_url?}, model, mode?}` → `{application, provider, model, route, key}`. `key` ditampilkan sekali, seperti di 7.3.
+  - Provider: jika `provider_id` diberikan atau provider dengan slug yang sama (kind) sudah ada, dipakai apa adanya, kredensialnya tidak ditimpa. Respons memberi `provider_reused: true`.
+  - Model: slug diturunkan dari nama model (aturan sama dengan `ensureModel` di `web/src/features/setup/api.ts`), `max_class` default `internal`. Model dengan slug sama dipakai apa adanya.
+  - Route: selalu baru, satu per application, bernama sama dengan slug nama application (akhiran `-2`, `-3` bila bentrok), primary model itu, tanpa fallback, `timeout_ms` dan `max_retries` default dari config atau nilai bawaan route. `applications.default_route_id` diisi route itu.
+  - Gagal di tengah: hapus yang dibuat di panggilan ini, urutan terbalik. Provider dan model yang sudah ada sebelumnya tidak disentuh. Panggilan yang sama diulang tidak membuat duplikat application.
+  - Error memakai format 7.4. Tidak ada nama model, key, atau kredensial di log, audit, atau pesan error.
+- `POST /admin/v1/applications/{id}/own-route` → route baru berisi salinan route default application itu, lalu `default_route_id` menunjuk ke sana. Dipakai untuk app lama yang berbagi route. Jika route sudah hanya dipakai app itu, kembalikan route yang ada.
+- `GET /admin/v1/applications/{id}/setup` → `{application, route, primary_model, fallback_model, provider, route_shared_with: [nama app]}` agar halaman detail memakai satu panggilan. Provider tidak membawa kredensial.
+- Audit event untuk tiap entitas yang dibuat, sama seperti endpoint biasa. OpenAPI dan `schema.d.ts` diperbarui.
+- **Selesai jika:** satu panggilan pada server kosong menghasilkan application, route, key yang bisa dipakai untuk request ke gateway dengan `model` = nama route. Tes: gagal di langkah ke 3 tidak meninggalkan route atau application, provider yang sudah ada tetap utuh.
+- Catatan: gateway memilih route dari field `model` di request. `default_route_id` hanya dipakai simulator. Contoh request di UI memakai nama route application.
+
+**T51 · Setup wizard dua langkah** (P0, T50) · `ui-implementer`, frontend `features/setup`
+- Wizard jadi: Create an account, lalu satu form Connect an app (nama application, provider dan API key, model), lalu kirim request tes dan tampilkan key dan contoh request. Memakai `POST /connections`. Hapus `ensureModel` dan pembuatan route dari frontend.
+- Bagian "Advanced defaults" menampilkan default (max class, privacy mode, route) sebagai teks, boleh diubah. Progress dan banner Finish setup tetap bekerja untuk wizard yang terhenti.
+- Dialog New application memakai `POST /connections` dengan pilihan provider yang sudah ada.
+
+**T52 · Detail application sebagai pusat setup** (P0, T50, T51) · `ui-implementer`, frontend `features/applications`
+- Halaman detail memakai `GET /applications/{id}/setup`. Section: Overview (nama, tag), Model (model utama, fallback, timeout, retry, edit route milik app ini), Provider (badge posture, ganti API key dengan peringatan "Dipakai N app lain"), Privacy (mode, max class model), API keys, Limits (RPM, TPM), Quick start (contoh request dengan nama route app).
+- Route yang dipakai app lain: tampilkan "Shared with N apps" dan tombol "Use its own route" (`own-route`).
+- Route `managed_by_file` read only, dengan label "Set in weir.yaml".
+- Menu Routes dipindah ke grup Advanced di sidebar, tetap bisa dibuka. Menu Providers dan Models digabung menjadi satu menu Models.
+- UI copy mengikuti `pnpm lint:copy`.
+
+T49 (hardening dan rilis v0.1.0) ada di M6, dan sudah selesai sebelum M7.
+
 ---
 
 ## 11. Quality gates
@@ -1109,6 +1141,7 @@ M3  [x] T23 [x] T23b [x] T24 [x] T25 [x] T26 [x] T27
 M4  [x] T28 [x] T29 [x] T30 [x] T31 [x] T32 [x] T32b [x] T33 [x] T34 [x] T35 [x] T36
 M5  [x] T37 [x] T38 [x] T39 [x] T40 [x] T41 [x] T42 [x] T43 [x] T44 [x] T45
 M6  [x] T46 [x] T47 [x] T48 [x] T49
+M7  [ ] T50 [ ] T51 [ ] T52
 ```
 
 ### 12.1 Gelombang paralel dan dependensi
@@ -1131,6 +1164,9 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | W12 | T46 |
 | W13 | T47, T48 |
 | W14 | T49 |
+| W15 | T50 |
+| W16 | T51 (ui) |
+| W17 | T52 (ui) |
 
 **Dependensi lengkap**
 
@@ -1158,6 +1194,7 @@ Dipakai oleh `/wave`. Sebuah task **siap** jika semua dependensinya sudah dicent
 | T22c | T22b | | | | |
 | T32b | T29, T32 | | | | |
 | T23b | T23, T24 | | | | |
+| T50 | T31, T32 | T51 | T50 | T52 | T50, T51 |
 
 **Jangan dijalankan bersamaan** (menyentuh file yang sama):
 - T13 dan T26 (keduanya middleware gateway)

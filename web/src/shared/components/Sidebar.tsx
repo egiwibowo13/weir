@@ -7,7 +7,6 @@ import { Logo } from './Logo'
 const items = [
   { label: 'Overview', to: paths.overview },
   { label: 'Applications', to: paths.applications },
-  { label: 'Models', to: paths.providers },
   { label: 'Policies', to: paths.policies },
   { label: 'Detectors', to: paths.detectors },
   { label: 'Activity', to: paths.activity },
@@ -15,7 +14,10 @@ const items = [
   { label: 'Settings', to: paths.settings },
 ]
 
-const advanced = [{ label: 'Routes', to: paths.routes }]
+const advanced = [
+  { label: 'Models', to: paths.providers },
+  { label: 'Routes', to: paths.routes },
+]
 
 const health: Record<GatewayHealth, { label: string; text: string; dot: string }> = {
   checking: { label: 'Checking gateway', text: 'text-nav-muted', dot: 'bg-nav-label' },

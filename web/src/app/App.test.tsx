@@ -28,12 +28,12 @@ describe('App', () => {
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Overview',
       'Applications',
-      'Models',
       'Policies',
       'Detectors',
       'Activity',
       'Usage',
       'Settings',
+      'Models',
       'Routes',
     ])
     expect(within(nav).getByRole('link', { name: 'Policies' }).getAttribute('aria-current')).toBe('page')

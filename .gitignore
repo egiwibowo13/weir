@@ -17,6 +17,7 @@ coverage.out
 # Frontend
 web/node_modules/
 web/dist/
+web/*.tsbuildinfo
 internal/web/dist/*
 !internal/web/dist/.gitkeep
 

@@ -68,6 +68,7 @@ function start({ apps = [app], keys = [key], usage: usageAnswer = () => json(usa
     if (path === '/applications') return page(apps)
     if (path === '/applications/app1/keys') return page(keys)
     if (path === '/routes') return page([{ id: 'r1', name: 'chat_default' }])
+    if (path === '/providers') return page([{ id: 'prov1', slug: 'anthropic', kind: 'anthropic' }])
     if (path === '/usage') return usageAnswer()
     return notFound()
   })
@@ -128,41 +129,54 @@ describe('Applications', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 
-  it('creates an application and opens it', async () => {
-    const { writes, router, user } = start({
-      write: () => json({ ...app, id: 'app2', name: 'Claims' }, 201),
-    })
+  it('connects an application to a provider and opens it after the key is seen', async () => {
+    const connection = {
+      application: { ...app, id: 'app2', name: 'Claims' },
+      provider: { id: 'prov1', slug: 'anthropic', kind: 'anthropic' },
+      provider_reused: true,
+      model: { id: 'm1', slug: 'claude' },
+      route: { id: 'r2', name: 'claims' },
+      key: { id: 'k2', name: 'Default', kind: 'live', prefix: 'wr_live_aa', key: 'wr_live_aa_secret' },
+    }
+    const { writes, router, user } = start({ write: () => json(connection, 201) })
     await user.click(await screen.findByRole('button', { name: 'New application' }))
     const dialog = within(screen.getByRole('dialog', { name: 'New application' }))
 
     await user.click(dialog.getByRole('button', { name: 'Create application' }))
     expect(dialog.getByText('Enter a name')).toBeTruthy()
+    expect(dialog.getByText('Enter a model name')).toBeTruthy()
     expect(writes).toHaveLength(0)
 
     await user.type(dialog.getByLabelText('Name'), 'Claims')
+    await waitFor(() => expect((dialog.getByLabelText('Provider') as HTMLSelectElement).value).toBe('prov1'))
+    await user.type(dialog.getByLabelText('Model name'), 'claude-sonnet')
     await user.selectOptions(dialog.getByLabelText('Privacy mode'), 'strict')
-    await user.type(dialog.getByLabelText('Tokens per minute'), '400,000')
     await user.click(dialog.getByRole('button', { name: 'Create application' }))
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/applications/app2'))
+    const shown = within(await screen.findByRole('dialog', { name: 'Your new key' }))
+    expect(shown.getByText('wr_live_aa_secret')).toBeTruthy()
+    expect(shown.getByText(/saved credentials were kept/)).toBeTruthy()
     expect(writes[0]).toEqual({
       method: 'POST',
-      path: '/applications',
-      body: { name: 'Claims', mode: 'strict', default_route_id: null, rpm_limit: null, tpm_limit: 400000 },
+      path: '/connections',
+      body: { application_name: 'Claims', provider_id: 'prov1', model: 'claude-sonnet', mode: 'strict' },
     })
+    await user.click(shown.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/applications/app2'))
   })
 
-  it('shows a taken name on the name field', async () => {
+  it('shows a failed connection on the dialog', async () => {
     const { user } = start({
-      write: () => json({ error: { code: 'name_taken', message: 'An application with this name already exists' } }, 409),
+      write: () => json({ error: { code: 'conflict', message: 'The provider could not be used' } }, 409),
     })
     await user.click(await screen.findByRole('button', { name: 'New application' }))
     const dialog = within(screen.getByRole('dialog'))
     await user.type(dialog.getByLabelText('Name'), 'Support Copilot')
+    await waitFor(() => expect((dialog.getByLabelText('Provider') as HTMLSelectElement).value).toBe('prov1'))
+    await user.type(dialog.getByLabelText('Model name'), 'claude')
     await user.click(dialog.getByRole('button', { name: 'Create application' }))
 
-    expect(await dialog.findByText('An application with this name already exists')).toBeTruthy()
-    expect(dialog.getByLabelText('Name').getAttribute('aria-invalid')).toBe('true')
+    expect((await dialog.findByRole('alert')).textContent).toBe('The provider could not be used')
   })
 
   it('sends only the changed settings', async () => {

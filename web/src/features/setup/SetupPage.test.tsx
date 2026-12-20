@@ -11,6 +11,14 @@ import { routes } from './routes'
 
 const me = { id: 'a', email: 'a@b.co', name: 'A', is_owner: true, csrf_token: 't' }
 const application = { id: 'app1', name: 'Support Copilot', mode: 'monitor' }
+const connection = {
+  application,
+  provider: { id: 'p1', slug: 'anthropic', kind: 'anthropic' },
+  provider_reused: false,
+  model: { id: 'm1', slug: 'sample-model' },
+  route: { id: 'r1', name: 'support-copilot' },
+  key: { id: 'k1', key: 'wr_live_sample' },
+}
 const failure = (message: string, status: number) => json({ error: { code: 'failed', message } }, status)
 
 type Answers = Partial<Record<string, () => Response>>
@@ -20,14 +28,7 @@ function start(answers: Answers = {}) {
   const all: Answers = {
     'GET /admin/v1/setup/status': () => json({ needs_setup: true }),
     'POST /admin/v1/setup': () => json(me, 201),
-    'POST /admin/v1/providers': () => json({ id: 'p1', kind: 'anthropic' }, 201),
-    'POST /admin/v1/applications': () => json(application, 201),
-    'POST /admin/v1/applications/app1/keys': () => json({ key: 'wr_test_sample' }, 201),
-    'PATCH /admin/v1/applications/app1': () => json(application),
-    'GET /admin/v1/models': () => json({ data: [], next_cursor: null }),
-    'POST /admin/v1/models': () => json({ id: 'm1', slug: 'sample-model' }, 201),
-    'POST /admin/v1/routes': () => json({ id: 'r1', name: 'chat_default' }, 201),
-    'GET /admin/v1/routes': () => json({ data: [{ name: 'fast_route', enabled: true }], next_cursor: null }),
+    'POST /admin/v1/connections': () => json(connection, 201),
     'GET /admin/v1/events': () => json({ data: [], next_cursor: null }),
     ...answers,
   }
@@ -61,31 +62,37 @@ async function createAccount() {
   await click('Create account and continue')
 }
 
-async function connectProvider() {
-  await userEvent.type(await screen.findByLabelText('Anthropic API key'), 'sample')
-  await userEvent.type(screen.getByLabelText('Model name'), 'Sample-Model')
-  await click('Connect and continue')
-}
-
-async function createApplication() {
+async function connectApp() {
   await userEvent.type(await screen.findByLabelText('Application name'), application.name)
-  await click('Create and get a key')
+  await userEvent.type(screen.getByLabelText('Anthropic API key'), 'sample')
+  await userEvent.type(screen.getByLabelText('Model name'), 'Sample-Model')
+  await click('Connect and get a key')
 }
 
 describe('SetupPage', () => {
   it('leads from the account to the first request', async () => {
     let received = false
     const event = { kind: 'request', decision: 'logged_only', detections: [{ type: 'EMAIL', count: 1 }] }
-    start({ 'GET /admin/v1/events': () => json({ data: received ? [event] : [], next_cursor: null }) })
+    const { sent, calls } = start({
+      'GET /admin/v1/events': () => json({ data: received ? [event] : [], next_cursor: null }),
+    })
 
     await createAccount()
-    await connectProvider()
-    await createApplication()
+    await connectApp()
 
     const code = await screen.findByRole('region', { name: 'Sample request' })
-    expect(code.textContent).toContain('api_key="wr_test_sample"')
-    expect(code.textContent).toContain('model="fast_route"')
+    expect(code.textContent).toContain('api_key="wr_live_sample"')
+    expect(code.textContent).toContain('model="support-copilot"')
     expect(screen.getByText('Waiting for your first request…')).toBeTruthy()
+    expect(sent['POST /admin/v1/connections']).toEqual({
+      application_name: 'Support Copilot',
+      provider_kind: 'anthropic',
+      api_key: 'sample',
+      model: 'Sample-Model',
+      mode: 'monitor',
+    })
+    expect(calls).not.toContain('POST /admin/v1/models')
+    expect(calls).not.toContain('POST /admin/v1/routes')
 
     received = true
     expect(
@@ -108,8 +115,7 @@ describe('SetupPage', () => {
     const message = 'Weir cannot check for your request right now. It keeps trying.'
 
     await createAccount()
-    await connectProvider()
-    await createApplication()
+    await connectApp()
     await screen.findByText(message)
 
     const texts = new Set<string>()
@@ -130,7 +136,7 @@ describe('SetupPage', () => {
     expect(document.activeElement).toBe(document.body)
     await createAccount()
 
-    const heading = await screen.findByRole('heading', { name: 'Connect your first model provider' })
+    const heading = await screen.findByRole('heading', { name: 'Connect an app' })
     await waitFor(() => expect(document.activeElement).toBe(heading))
   })
 
@@ -143,106 +149,69 @@ describe('SetupPage', () => {
     expect(screen.getByRole('heading', { name: 'Create your admin account' })).toBeTruthy()
   })
 
-  it('lets a failed provider connection be skipped', async () => {
-    start({ 'POST /admin/v1/providers': () => failure('This provider already exists', 409) })
-
-    await createAccount()
-    expect(screen.queryByRole('button', { name: 'Skip for now' })).toBeNull()
-    await connectProvider()
-    await click('Skip for now')
-
-    expect(await screen.findByRole('heading', { name: 'Create your first application' })).toBeTruthy()
-  })
-
-  it('does not create the application again after a failed key or a step back', async () => {
+  it('shows the chosen mode and lets a failed connection be retried or skipped', async () => {
     let attempts = 0
-    const { calls } = start({
-      'POST /admin/v1/applications/app1/keys': () =>
-        attempts++ === 0 ? failure('Something broke', 500) : json({ key: 'wr_test_sample' }, 201),
+    const { calls, sent } = start({
+      'POST /admin/v1/connections': () => (attempts++ === 0 ? failure('Something broke', 500) : json(connection, 201)),
     })
 
     await createAccount()
-    await connectProvider()
-    await createApplication()
-    await screen.findByRole('alert')
-    await click('Create and get a key')
-    await click('Back')
-    await click('Create and get a key')
+    expect(screen.queryByRole('link', { name: 'Skip for now' })).toBeNull()
+    await userEvent.click(await screen.findByText('Advanced defaults'))
+    await userEvent.click(screen.getByLabelText(/Strict/))
+    await connectApp()
+    expect((await screen.findByRole('alert')).textContent).toBe('Something broke')
+    expect(screen.getByRole('link', { name: 'Skip for now' }).getAttribute('href')).toBe(paths.overview)
 
+    await click('Connect and get a key')
     await screen.findByRole('region', { name: 'Sample request' })
-    expect(calls.filter((call) => call === 'POST /admin/v1/applications')).toHaveLength(1)
-    expect(calls.filter((call) => call === 'POST /admin/v1/applications/app1/keys')).toHaveLength(2)
+    expect(calls.filter((call) => call === 'POST /admin/v1/connections')).toHaveLength(2)
+    expect(sent['POST /admin/v1/connections']).toMatchObject({ mode: 'strict' })
   })
 
-  it('creates the model and the default route after the provider', async () => {
-    const { sent } = start()
+  it('shows the route name that the application gets', async () => {
+    start()
 
     await createAccount()
-    await connectProvider()
-    await screen.findByRole('heading', { name: 'Create your first application' })
+    await userEvent.type(await screen.findByLabelText('Application name'), 'Claims Assistant')
+    await userEvent.click(screen.getByText('Advanced defaults'))
 
-    expect(sent['POST /admin/v1/models']).toEqual({
-      slug: 'sample-model',
-      provider_id: 'p1',
-      provider_model: 'Sample-Model',
-      display_name: 'Sample-Model',
-      max_class: 'internal',
-    })
-    expect(sent['POST /admin/v1/routes']).toEqual({ name: 'chat_default', primary_model_id: 'm1' })
+    expect(screen.getByText('claims-assistant')).toBeTruthy()
   })
 
   it('connects an OpenAI compatible service with an address and a key', async () => {
     const { sent } = start()
 
     await createAccount()
-    await userEvent.click(await screen.findByLabelText(/OpenAI compatible/))
+    await userEvent.type(await screen.findByLabelText('Application name'), 'Support')
+    await userEvent.click(screen.getByLabelText(/OpenAI compatible/))
     await userEvent.type(screen.getByLabelText('API address'), 'https://openrouter.ai/api/v1')
     await userEvent.type(screen.getByLabelText('API key'), 'sample')
     await userEvent.type(screen.getByLabelText('Model name'), 'Vendor/Some Model')
-    await click('Connect and continue')
-    await screen.findByRole('heading', { name: 'Create your first application' })
+    await click('Connect and get a key')
+    await screen.findByRole('region', { name: 'Sample request' })
 
-    expect(sent['POST /admin/v1/providers']).toEqual({
-      slug: 'openai_compatible',
-      kind: 'openai_compatible',
+    expect(sent['POST /admin/v1/connections']).toEqual({
+      application_name: 'Support',
+      provider_kind: 'openai_compatible',
       base_url: 'https://openrouter.ai/api/v1',
       api_key: 'sample',
-    })
-    expect(sent['POST /admin/v1/models']).toMatchObject({
-      slug: 'vendor-some-model',
-      provider_model: 'Vendor/Some Model',
+      model: 'Vendor/Some Model',
+      mode: 'monitor',
     })
   })
 
-  it('lets an OpenAI compatible service work without a key', async () => {
-    const { sent } = start()
+  it('says when an existing provider was used and the typed key was not', async () => {
+    start({ 'POST /admin/v1/connections': () => json({ ...connection, provider_reused: true }, 201) })
 
     await createAccount()
-    await userEvent.click(await screen.findByLabelText(/OpenAI compatible/))
-    await userEvent.type(screen.getByLabelText('API address'), 'http://localhost:8000/v1')
-    await userEvent.type(screen.getByLabelText('Model name'), 'local-model')
-    await click('Connect and continue')
-    await screen.findByRole('heading', { name: 'Create your first application' })
+    await connectApp()
 
-    expect(sent['POST /admin/v1/providers']).toEqual({
-      slug: 'openai_compatible',
-      kind: 'openai_compatible',
-      base_url: 'http://localhost:8000/v1',
-    })
-  })
-
-  it('keeps an existing model and default route', async () => {
-    const { calls } = start({
-      'GET /admin/v1/models': () => json({ data: [{ id: 'm9', slug: 'sample-model' }], next_cursor: null }),
-      'GET /admin/v1/routes': () => json({ data: [{ name: 'chat_default', enabled: true }], next_cursor: null }),
-    })
-
-    await createAccount()
-    await connectProvider()
-    await screen.findByRole('heading', { name: 'Create your first application' })
-
-    expect(calls).not.toContain('POST /admin/v1/models')
-    expect(calls).not.toContain('POST /admin/v1/routes')
+    expect(
+      await screen.findByText(
+        'Weir used your existing provider anthropic. Its saved credentials were kept and the key you typed was not used.',
+      ),
+    ).toBeTruthy()
   })
 
   describe('when an admin already exists', () => {
@@ -277,17 +246,31 @@ describe('SetupPage', () => {
       await waitFor(() => expect(router.state.location.pathname).toBe(paths.signIn))
     })
 
-    it('resumes at the provider step when nothing is set up', async () => {
+    it('resumes at the connect step when nothing is set up', async () => {
       start(signedIn)
 
-      expect(await screen.findByRole('heading', { name: 'Connect your first model provider' })).toBeTruthy()
+      expect(await screen.findByRole('heading', { name: 'Connect an app' })).toBeTruthy()
       expect(screen.queryByLabelText('Setup token')).toBeNull()
     })
 
-    it('resumes at the application step when a provider is ready', async () => {
-      start({ ...signedIn, ...complete, 'GET /admin/v1/applications': page([]) })
+    it('resumes with the provider that exists and keeps its credentials', async () => {
+      const { sent } = start({ ...signedIn, ...complete, 'GET /admin/v1/applications': page([]) })
 
-      expect(await screen.findByRole('heading', { name: 'Create your first application' })).toBeTruthy()
+      expect(await screen.findByRole('heading', { name: 'Connect an app' })).toBeTruthy()
+      expect(screen.getByText('Weir already has this provider. Its saved credentials are kept.')).toBeTruthy()
+      expect(screen.queryByLabelText('Anthropic API key')).toBeNull()
+
+      await userEvent.type(screen.getByLabelText('Application name'), application.name)
+      await userEvent.type(screen.getByLabelText('Model name'), 'Sample-Model')
+      await click('Connect and get a key')
+      await screen.findByRole('region', { name: 'Sample request' })
+
+      expect(sent['POST /admin/v1/connections']).toEqual({
+        application_name: 'Support Copilot',
+        provider_id: 'p1',
+        model: 'Sample-Model',
+        mode: 'monitor',
+      })
     })
   })
 })

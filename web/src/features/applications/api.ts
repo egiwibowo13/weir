@@ -10,10 +10,17 @@ export type Route = Schemas['Route']
 export type Provider = Schemas['Provider']
 export type Connection = Schemas['Connection']
 export type ConnectRequest = Schemas['ConnectRequest']
+export type ApplicationSetup = Schemas['ApplicationSetup']
+export type Model = Schemas['Model']
+export type RoutePatch = Schemas['RoutePatch']
+export type ModelPatch = Schemas['ModelPatch']
+export type ProviderPatch = Schemas['ProviderPatch']
 
 export const queryKeys = {
   all: ['applications'] as const,
   list: ['applications', 'list'] as const,
+  setup: (applicationId: string) => ['applications', 'setup', applicationId] as const,
+  models: ['applications', 'models'] as const,
   keys: (applicationId: string) => ['applications', 'keys', applicationId] as const,
   usage: ['applications', 'usage', '24h'] as const,
   routes: ['applications', 'routes'] as const,
@@ -77,6 +84,49 @@ export function useProviders() {
   })
 }
 
+export function useModels() {
+  return useQuery({
+    queryKey: queryKeys.models,
+    queryFn: () =>
+      allPages((cursor) => unwrap(api.GET('/admin/v1/models', { params: { query: { limit: 200, cursor } } }))),
+  })
+}
+
+/** Everything the detail page shows, in one call. */
+export function useApplicationSetup(applicationId: string) {
+  return useQuery({
+    queryKey: queryKeys.setup(applicationId),
+    queryFn: () => unwrap(api.GET('/admin/v1/applications/{id}/setup', { params: { path: { id: applicationId } } })),
+  })
+}
+
+/** A change to the setup, after which the detail and the lists are read again. */
+function useChange<Input, Result>(change: (input: Input) => Promise<Result>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: change,
+    // Inputs can hold a provider key, so they are not kept.
+    gcTime: 0,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.all })
+      // The catalog pages read the same routes, models and providers.
+      void queryClient.invalidateQueries({ queryKey: ['catalog'] })
+    },
+  })
+}
+
+export const useUpdateRoute = (id: string) =>
+  useChange((body: RoutePatch) => unwrap(api.PATCH('/admin/v1/routes/{id}', { params: { path: { id } }, body })))
+
+export const useUpdateModel = (id: string) =>
+  useChange((body: ModelPatch) => unwrap(api.PATCH('/admin/v1/models/{id}', { params: { path: { id } }, body })))
+
+export const useUpdateProvider = (id: string) =>
+  useChange((body: ProviderPatch) => unwrap(api.PATCH('/admin/v1/providers/{id}', { params: { path: { id } }, body })))
+
+export const useOwnRoute = (applicationId: string) =>
+  useChange(() => unwrap(api.POST('/admin/v1/applications/{id}/own-route', { params: { path: { id: applicationId } } })))
+
 /** Request counts of the last 24 hours. The page works without them. */
 export function useUsage() {
   return useQuery({
@@ -107,7 +157,10 @@ export function useUpdateApplication(id: string) {
   return useMutation({
     mutationFn: (body: ApplicationPatch) =>
       unwrap(api.PATCH('/admin/v1/applications/{id}', { params: { path: { id } }, body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.list }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.setup(id) })
+      return queryClient.invalidateQueries({ queryKey: queryKeys.list })
+    },
   })
 }
 
@@ -117,6 +170,7 @@ export function useDeleteApplication(id: string) {
     mutationFn: () => unwrap(api.DELETE('/admin/v1/applications/{id}', { params: { path: { id } } })),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: queryKeys.keys(id) })
+      queryClient.removeQueries({ queryKey: queryKeys.setup(id) })
       return queryClient.invalidateQueries({ queryKey: queryKeys.list })
     },
   })

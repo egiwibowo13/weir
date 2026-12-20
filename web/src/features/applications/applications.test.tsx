@@ -44,6 +44,59 @@ const usage = {
   models: [],
 }
 
+const provider = {
+  id: 'prov1',
+  slug: 'anthropic',
+  kind: 'anthropic',
+  base_url: null,
+  has_credentials: true,
+  posture: { location: 'US', zero_retention: 'enabled', training_use: 'no', source_url: null, verified_at: null, verified_by: null },
+  health: 'healthy',
+  health_checked_at: null,
+  health_latency_ms: null,
+  enabled: true,
+  managed_by_file: false,
+}
+
+const model = {
+  id: 'm1',
+  slug: 'claude',
+  provider_id: 'prov1',
+  provider_model: 'claude-sonnet',
+  display_name: 'Claude Sonnet',
+  max_class: 'internal',
+  price_in_per_mtok: null,
+  price_out_per_mtok: null,
+  latency_p95_ms: null,
+  enabled: true,
+  managed_by_file: false,
+}
+
+const fallbackModel = { ...model, id: 'm2', slug: 'haiku', provider_model: 'claude-haiku', display_name: 'Claude Haiku' }
+
+const route = {
+  id: 'r1',
+  name: 'support-copilot',
+  primary_model_id: 'm1',
+  fallback_model_id: null,
+  timeout_ms: 30000,
+  max_retries: 2,
+  used_by: ['Support Copilot'],
+  requests_24h: 0,
+  enabled: true,
+  managed_by_file: false,
+}
+
+const setupOf = (over: Record<string, unknown> = {}) => ({
+  application: app,
+  route,
+  primary_model: model,
+  fallback_model: null,
+  provider,
+  route_shared_with: [],
+  ...over,
+})
+
 const notFound = () => json({ error: { code: 'not_found', message: 'Not found' } }, 404)
 const page = (data: unknown[]) => json({ data, next_cursor: null })
 
@@ -51,11 +104,22 @@ interface Server {
   apps?: unknown[]
   keys?: unknown[]
   usage?: () => Response
+  setup?: () => Response
+  routes?: unknown[]
+  path?: string
   write?: (method: string, path: string, body: unknown) => Response | Promise<Response>
 }
 
 /** Renders the page against a fake admin API and records what it changes. */
-function start({ apps = [app], keys = [key], usage: usageAnswer = () => json(usage), write }: Server = {}) {
+function start({
+  apps = [app],
+  keys = [key],
+  usage: usageAnswer = () => json(usage),
+  setup = () => json(setupOf()),
+  routes: routeList = [route],
+  path: startPath = '/applications/app1',
+  write,
+}: Server = {}) {
   const writes: { method: string; path: string; body: unknown }[] = []
   stubFetch(async (request) => {
     const path = new URL(request.url).pathname.replace('/admin/v1', '')
@@ -67,12 +131,14 @@ function start({ apps = [app], keys = [key], usage: usageAnswer = () => json(usa
     }
     if (path === '/applications') return page(apps)
     if (path === '/applications/app1/keys') return page(keys)
-    if (path === '/routes') return page([{ id: 'r1', name: 'chat_default' }])
-    if (path === '/providers') return page([{ id: 'prov1', slug: 'anthropic', kind: 'anthropic' }])
+    if (path === '/applications/app1/setup') return setup()
+    if (path === '/routes') return page(routeList)
+    if (path === '/models') return page([model, fallbackModel])
+    if (path === '/providers') return page([provider])
     if (path === '/usage') return usageAnswer()
     return notFound()
   })
-  const router = createMemoryRouter(routes, { initialEntries: ['/applications'] })
+  const router = createMemoryRouter(routes, { initialEntries: [startPath] })
   const queryClient = createQueryClient()
   render(
     <QueryClientProvider client={queryClient}>
@@ -84,7 +150,7 @@ function start({ apps = [app], keys = [key], usage: usageAnswer = () => json(usa
 
 describe('Applications', () => {
   it('lists applications with their traffic and keys', async () => {
-    start()
+    start({ path: '/applications' })
 
     const row = (await screen.findByRole('link', { name: 'Support Copilot' })).closest('tr')!
     expect(row.textContent).toContain('Balanced')
@@ -92,12 +158,16 @@ describe('Applications', () => {
     await waitFor(() => expect(row.textContent).toContain('220'))
     // 36 of the 200 requests that were not rate limited.
     expect(row.textContent).toContain('18%')
+  })
+
+  it('shows the keys of an application with their traffic', async () => {
+    start()
     expect(await screen.findByText('wr_live_••••3f9a')).toBeTruthy()
-    expect(screen.getByText('220 requests in 24 h · never used')).toBeTruthy()
+    expect(await screen.findByText('220 requests in 24 h · never used')).toBeTruthy()
   })
 
   it('shows no share for an application without traffic', async () => {
-    start({ usage: () => json({ ...usage, keys: [] }) })
+    start({ path: '/applications', usage: () => json({ ...usage, keys: [] }) })
 
     const row = (await screen.findByRole('link', { name: 'Support Copilot' })).closest('tr')!
     await waitFor(() => expect(row.textContent).toContain('No data'))
@@ -105,15 +175,14 @@ describe('Applications', () => {
   })
 
   it('works without usage numbers', async () => {
-    start({ usage: notFound })
+    start({ path: '/applications', usage: notFound })
 
     const row = (await screen.findByRole('link', { name: 'Support Copilot' })).closest('tr')!
     await waitFor(() => expect(row.textContent).toContain('Not available'))
-    expect(await screen.findByText('Never used')).toBeTruthy()
   })
 
   it('shows an empty state', async () => {
-    start({ apps: [] })
+    start({ apps: [], path: '/applications' })
     expect(await screen.findByText('No applications yet')).toBeTruthy()
   })
 
@@ -138,7 +207,7 @@ describe('Applications', () => {
       route: { id: 'r2', name: 'claims' },
       key: { id: 'k2', name: 'Default', kind: 'live', prefix: 'wr_live_aa', key: 'wr_live_aa_secret' },
     }
-    const { writes, router, user } = start({ write: () => json(connection, 201) })
+    const { writes, router, user } = start({ path: '/applications', write: () => json(connection, 201) })
     await user.click(await screen.findByRole('button', { name: 'New application' }))
     const dialog = within(screen.getByRole('dialog', { name: 'New application' }))
 
@@ -167,6 +236,7 @@ describe('Applications', () => {
 
   it('shows a failed connection on the dialog', async () => {
     const { user } = start({
+      path: '/applications',
       write: () => json({ error: { code: 'conflict', message: 'The provider could not be used' } }, 409),
     })
     await user.click(await screen.findByRole('button', { name: 'New application' }))
@@ -183,12 +253,11 @@ describe('Applications', () => {
     const { writes, user } = start({ write: () => json(app) })
     await user.click(await screen.findByRole('button', { name: 'Edit settings' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Edit Support Copilot' }))
-    const rpm = dialog.getByLabelText('Requests per minute')
-    await user.clear(rpm)
+    await user.clear(dialog.getByLabelText('Tag requests with'))
     await user.click(dialog.getByRole('button', { name: 'Save changes' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(writes).toEqual([{ method: 'PATCH', path: '/applications/app1', body: { rpm_limit: null } }])
+    expect(writes).toEqual([{ method: 'PATCH', path: '/applications/app1', body: { tags: {} } }])
   })
 
   it('asks again before it deletes', async () => {
@@ -282,5 +351,126 @@ describe('Applications', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(writes).toEqual([{ method: 'POST', path: '/keys/key1/revoke', body: undefined }])
+  })
+
+  it('shows every section of the setup with the route name as the model', async () => {
+    start({ setup: () => json(setupOf({ fallback_model: fallbackModel, route: { ...route, fallback_model_id: 'm2' } })) })
+
+    expect(await screen.findByRole('heading', { name: 'Support Copilot' })).toBeTruthy()
+    for (const title of ['Overview', 'Privacy', 'Model', 'Provider', 'API keys', 'Limits', 'Quick start']) {
+      expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+    }
+    const model = screen.getByRole('region', { name: 'Model' })
+    expect(within(model).getByText('Claude Haiku (claude-haiku)')).toBeTruthy()
+    expect(within(model).getByText('30 s')).toBeTruthy()
+    const limits = screen.getByRole('region', { name: 'Limits' })
+    expect(within(limits).getByText('600')).toBeTruthy()
+    expect(within(limits).getByText('1,000,000')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Sample request' }).textContent).toContain('model="support-copilot"')
+    expect(screen.getByText(/Weir adds a number/)).toBeTruthy()
+  })
+
+  it('offers a retry when the setup cannot be loaded', async () => {
+    start({ setup: notFound })
+    expect((await screen.findByRole('alert')).textContent).toContain('Not found')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
+  it('changes the route of the application', async () => {
+    const { writes, user } = start({ write: () => json(route) })
+    await user.click(await screen.findByRole('button', { name: 'Edit model settings' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Route support-copilot' }))
+    await waitFor(() => expect(dialog.getByLabelText('Fallback')).toBeTruthy())
+    await user.selectOptions(dialog.getByLabelText('Fallback'), 'm2')
+    await user.clear(dialog.getByLabelText('Timeout'))
+    await user.type(dialog.getByLabelText('Timeout'), '45 s')
+    await user.clear(dialog.getByLabelText('Retries'))
+    await user.type(dialog.getByLabelText('Retries'), '4')
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(writes).toEqual([
+      { method: 'PATCH', path: '/routes/r1', body: { fallback_model_id: 'm2', timeout_ms: 45000, max_retries: 4 } },
+    ])
+  })
+
+  it('checks the route values before saving', async () => {
+    const { writes, user } = start()
+    await user.click(await screen.findByRole('button', { name: 'Edit model settings' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Route support-copilot' }))
+    await waitFor(() => expect(dialog.getByLabelText('Retries')).toBeTruthy())
+    await user.clear(dialog.getByLabelText('Retries'))
+    await user.type(dialog.getByLabelText('Retries'), '99')
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+
+    expect(dialog.getByText('Enter a number from 0 to 10')).toBeTruthy()
+    expect(writes).toHaveLength(0)
+  })
+
+  it('shows a shared route and gives the application its own', async () => {
+    const shared = setupOf({ route_shared_with: ['Claims', 'Billing'] })
+    const { writes, user } = start({ setup: () => json(shared), write: () => json({ ...route, id: 'r9' }) })
+
+    expect(await screen.findByText('Shared with 2 apps')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Use its own route' }))
+    await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: '/applications/app1/own-route', body: undefined }]))
+  })
+
+  it('shows a route from the file as read only', async () => {
+    start({ setup: () => json(setupOf({ route: { ...route, managed_by_file: true } })) })
+
+    const section = await screen.findByRole('region', { name: 'Model' })
+    expect(within(section).getByText('Set in weir.yaml')).toBeTruthy()
+    expect(within(section).queryByRole('button', { name: 'Edit model settings' })).toBeNull()
+    expect(within(section).queryByRole('button', { name: 'Use its own route' })).toBeNull()
+  })
+
+  it('tells how many other apps share the provider before the key changes', async () => {
+    const { writes, user } = start({
+      routes: [route, { ...route, id: 'r2', name: 'claims', used_by: ['Claims', 'Billing'] }],
+      write: () => json(provider),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Change API key' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Change API key' }))
+
+    expect(await dialog.findByText('Used by 2 other apps')).toBeTruthy()
+    expect(dialog.getByText(/global change/)).toBeTruthy()
+
+    await user.click(dialog.getByRole('button', { name: 'Save key' }))
+    expect(dialog.getByText('Enter the new key')).toBeTruthy()
+    expect(writes).toHaveLength(0)
+
+    await user.type(dialog.getByLabelText('New API key'), 'sk-new')
+    await user.click(dialog.getByRole('button', { name: 'Save key' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(writes).toEqual([{ method: 'PATCH', path: '/providers/prov1', body: { api_key: 'sk-new' } }])
+  })
+
+  it('does not offer a key change for a provider from the file', async () => {
+    start({ setup: () => json(setupOf({ provider: { ...provider, managed_by_file: true } })) })
+    const section = await screen.findByRole('region', { name: 'Provider' })
+    expect(within(section).getByText('Set in weir.yaml')).toBeTruthy()
+    expect(within(section).queryByRole('button', { name: 'Change API key' })).toBeNull()
+  })
+
+  it('changes the highest data class of the model', async () => {
+    const { writes, user } = start({ write: () => json({ ...model, max_class: 'confidential' }) })
+    await user.selectOptions(await screen.findByLabelText('Highest data class for the model'), 'confidential')
+    await waitFor(() => expect(writes).toEqual([{ method: 'PATCH', path: '/models/m1', body: { max_class: 'confidential' } }]))
+  })
+
+  it('changes the limits', async () => {
+    const { writes, user } = start({ write: () => json(app) })
+    await user.click(await screen.findByRole('button', { name: 'Edit limits' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit limits' }))
+    await user.clear(dialog.getByLabelText('Requests per minute'))
+    await user.clear(dialog.getByLabelText('Tokens per minute'))
+    await user.type(dialog.getByLabelText('Tokens per minute'), '50000')
+    await user.click(dialog.getByRole('button', { name: 'Save limits' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(writes).toEqual([
+      { method: 'PATCH', path: '/applications/app1', body: { rpm_limit: null, tpm_limit: 50000 } },
+    ])
   })
 })

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { ApiError, type Schemas } from '../../shared/api'
 import { Button, buttonClass, Field, FieldShell } from '../../shared/components'
@@ -57,7 +57,7 @@ function routeName(name: string) {
 interface ConnectStepProps {
   /** A provider that exists already, for a wizard that stopped before the connection. */
   existing: Schemas['Provider'] | null
-  onConnected: (connection: Connection, typedKey: boolean) => void
+  onConnected: (connection: Connection) => void
 }
 
 export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
@@ -67,12 +67,10 @@ export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
   const [model, setModel] = useState('')
   const [name, setName] = useState('')
   const [mode, setMode] = useState<Mode>('monitor')
-  const typedKey = useRef(false)
-  const connect = useConnect((connection) => onConnected(connection, typedKey.current))
+  const connect = useConnect(onConnected)
   const current = providers.find((item) => item.kind === kind) ?? providers[0]!
   const local = kind === 'ollama'
   const compatible = kind === 'openai_compatible'
-  const reuse = existing?.kind === kind ? existing : null
   const fields = connect.error instanceof ApiError ? connect.error.fields : {}
 
   function pick(next: ProviderKind) {
@@ -88,7 +86,6 @@ export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
     const credential = value.trim()
     const baseUrl = compatible ? address.trim() : local ? credential : ''
     const apiKey = local ? '' : credential
-    typedKey.current = Boolean(apiKey)
     connect.mutate({
       applicationName: name.trim(),
       model: model.trim(),
@@ -135,11 +132,7 @@ export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
           </label>
         ))}
       </fieldset>
-      {reuse ? (
-        <p role="status" className="m-0 rounded-[10px] bg-segment px-4 py-3 text-[13px] text-secondary">
-          Weir already has this provider. Its saved credentials are kept.
-        </p>
-      ) : (
+      {
         <>
           {compatible && (
             <FieldShell
@@ -193,7 +186,7 @@ export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
             )}
           </FieldShell>
         </>
-      )}
+      }
       <FieldShell
         label="Model name"
         hint="The model your app will use, as the provider names it."
@@ -222,7 +215,7 @@ export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
             <dd className="m-0">Internal. The model may receive data up to this class.</dd>
             <dt className="text-muted">Route</dt>
             <dd className="m-0">
-              <span className="font-mono">{routeName(name)}</span>, with this model and no fallback.
+              <span className="font-mono">{routeName(name)}</span>, with this model and no fallback. Weir adds a number if the name is taken.
             </dd>
           </dl>
           <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">

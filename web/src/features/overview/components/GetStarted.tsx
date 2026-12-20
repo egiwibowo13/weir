@@ -2,15 +2,15 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { cn } from '../../../shared/cn'
 import { Card, CodeBlock, ErrorState, Loading, PageHeader, StatTile } from '../../../shared/components'
+import { gatewayUrl } from '../../../shared/gateway'
 import { paths } from '../../../shared/paths'
 import { useFirstApplication, type Overview } from '../api'
 import { providerName } from '../format'
 
-/** The data plane listens on its own port, next to the dashboard. */
 const sample = () => `from openai import OpenAI
 
 client = OpenAI(
-    base_url="${window.location.protocol}//${window.location.hostname}:8080/v1",
+    base_url="${gatewayUrl()}",
     api_key="YOUR_WEIR_KEY"
 )
 

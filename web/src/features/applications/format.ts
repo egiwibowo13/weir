@@ -158,6 +158,3 @@ export const trainingLabels: Record<Schemas['Posture']['training_use'], string> 
 }
 
 export const others = (n: number) => `${n} other ${n === 1 ? 'app' : 'apps'}`
-
-/** The gateway listens on its own port, next to the dashboard. */
-export const gatewayUrl = () => `${window.location.protocol}//${window.location.hostname}:8080/v1`

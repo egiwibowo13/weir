@@ -127,6 +127,11 @@ export const useUpdateProvider = (id: string) =>
 export const useOwnRoute = (applicationId: string) =>
   useChange(() => unwrap(api.POST('/admin/v1/applications/{id}/own-route', { params: { path: { id: applicationId } } })))
 
+export const useOwnProvider = (applicationId: string) =>
+  useChange(() =>
+    unwrap(api.POST('/admin/v1/applications/{id}/own-provider', { params: { path: { id: applicationId } } })),
+  )
+
 /** Request counts of the last 24 hours. The page works without them. */
 export function useUsage() {
   return useQuery({

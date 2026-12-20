@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Card, Chip, EmptyState, ErrorState, Loading, PageHeader, Table, type ChipTone } from '../../../shared/components'
 import { cn } from '../../../shared/cn'
-import { useModels, useProviders, type Model, type Provider } from '../api'
+import { useModels, useProviders, useRoutes, type Model, type Provider, type Route } from '../api'
 import { ConnectProviderDialog } from '../components/ConnectProviderDialog'
 import { EditProviderDialog } from '../components/EditProviderDialog'
 import { ManagedChip } from '../components/FormParts'
@@ -39,7 +39,7 @@ export function ProvidersPage() {
   return (
     <>
       <PageHeader
-        title="Providers and Models"
+        title="Models"
         subtitle="Where your data can go, and how each provider treats it"
         actions={
           <Button variant="primary" onClick={() => setOpen({ dialog: 'connect' })}>
@@ -139,6 +139,25 @@ function ProviderTable({ providers, onOpen }: { providers: Provider[]; onOpen: (
   )
 }
 
+/** Names of the applications whose routes use each model. */
+function modelOwners(routes: Route[]) {
+  const owners = new Map<string, Set<string>>()
+  for (const route of routes) {
+    for (const id of [route.primary_model_id, route.fallback_model_id]) {
+      if (!id) continue
+      const names = owners.get(id) ?? new Set<string>()
+      route.used_by.forEach((name) => names.add(name))
+      owners.set(id, names)
+    }
+  }
+  return owners
+}
+
+function owner(names: Set<string> | undefined) {
+  if (!names || names.size === 0) return null
+  return names.size === 1 ? [...names][0] : 'Shared'
+}
+
 interface ModelsCardProps {
   models: ReturnType<typeof useModels>
   providers: Provider[]
@@ -148,7 +167,9 @@ interface ModelsCardProps {
 
 function ModelsCard({ models, providers, onAdd, onOpen }: ModelsCardProps) {
   const [search, setSearch] = useState('')
+  const routes = useRoutes()
   const byId = new Map(providers.map((provider) => [provider.id, provider]))
+  const owners = modelOwners(routes.data ?? [])
   const needle = search.trim().toLowerCase()
   const shown = models.data?.filter(
     (model) => model.display_name.toLowerCase().includes(needle) || model.slug.includes(needle),
@@ -196,7 +217,7 @@ function ModelsCard({ models, providers, onAdd, onOpen }: ModelsCardProps) {
         <Table label="Models" minWidth={820} bordered>
           <thead>
             <tr>
-              {['Model', 'Provider', 'Allowed data', 'Latency p95', 'Cost per 1M in', 'Enabled'].map((heading) => (
+              {['Model', 'Provider', 'Owned by', 'Allowed data', 'Latency p95', 'Cost per 1M in', 'Enabled'].map((heading) => (
                 <th key={heading} scope="col">
                   {heading}
                 </th>
@@ -217,6 +238,7 @@ function ModelsCard({ models, providers, onAdd, onOpen }: ModelsCardProps) {
                     </div>
                   </td>
                   <td>{provider ? providerName(provider) : 'Unknown'}</td>
+                  <td>{owner(owners.get(model.id))}</td>
                   <td>{classLabel(model.max_class)}</td>
                   <td className="font-mono">
                     {model.latency_p95_ms === null

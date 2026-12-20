@@ -30,7 +30,7 @@ describe('SetupBanner', () => {
   it('offers to finish setup when there is no provider', async () => {
     start({})
 
-    const link = await screen.findByRole('link', { name: 'Finish setup' })
+    const link = await screen.findByRole('link', { name: 'Connect an app' })
     expect(link.getAttribute('href')).toBe(paths.setup)
   })
 
@@ -41,7 +41,7 @@ describe('SetupBanner', () => {
       '/admin/v1/routes': [{ id: 'r1', enabled: true }],
     })
 
-    expect(await screen.findByRole('link', { name: 'Finish setup' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Connect an app' })).toBeTruthy()
   })
 
   it('hides when setup is complete', async () => {
@@ -53,7 +53,7 @@ describe('SetupBanner', () => {
     })
 
     await waitFor(() => expect(calls).toContain('/admin/v1/applications'))
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Finish setup' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Connect an app' })).toBeNull())
     expect(screen.queryByRole('region', { name: 'Setup' })).toBeNull()
   })
 })

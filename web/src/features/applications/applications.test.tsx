@@ -94,6 +94,8 @@ const setupOf = (over: Record<string, unknown> = {}) => ({
   fallback_model: null,
   provider,
   route_shared_with: [],
+  provider_shared_with: [],
+  model_shared_with: [],
   ...over,
 })
 
@@ -216,7 +218,8 @@ describe('Applications', () => {
     expect(writes).toHaveLength(0)
 
     await user.type(dialog.getByLabelText('Name'), 'Claims')
-    await waitFor(() => expect((dialog.getByLabelText('Provider') as HTMLSelectElement).value).toBe('prov1'))
+    expect(dialog.getByText('Enter the API key')).toBeTruthy()
+    await user.type(dialog.getByLabelText('API key'), 'sk-ant-test')
     await user.type(dialog.getByLabelText('Model name'), 'claude-sonnet')
     await user.selectOptions(dialog.getByLabelText('Privacy mode'), 'strict')
     await user.click(dialog.getByRole('button', { name: 'Create application' }))
@@ -227,7 +230,13 @@ describe('Applications', () => {
     expect(writes[0]).toEqual({
       method: 'POST',
       path: '/connections',
-      body: { application_name: 'Claims', provider_kind: 'anthropic', model: 'claude-sonnet', mode: 'strict' },
+      body: {
+        application_name: 'Claims',
+        provider_kind: 'anthropic',
+        model: 'claude-sonnet',
+        mode: 'strict',
+        api_key: 'sk-ant-test',
+      },
     })
     await user.click(shown.getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/applications/app2'))
@@ -241,7 +250,7 @@ describe('Applications', () => {
     await user.click(await screen.findByRole('button', { name: 'New application' }))
     const dialog = within(screen.getByRole('dialog'))
     await user.type(dialog.getByLabelText('Name'), 'Support Copilot')
-    await waitFor(() => expect((dialog.getByLabelText('Provider') as HTMLSelectElement).value).toBe('prov1'))
+    await user.type(dialog.getByLabelText('API key'), 'sk-ant-test')
     await user.type(dialog.getByLabelText('Model name'), 'claude')
     await user.click(dialog.getByRole('button', { name: 'Create application' }))
 
@@ -424,16 +433,12 @@ describe('Applications', () => {
     expect(within(section).queryByRole('button', { name: 'Use its own route' })).toBeNull()
   })
 
-  it('tells how many other apps share the provider before the key changes', async () => {
-    const { writes, user } = start({
-      routes: [route, { ...route, id: 'r2', name: 'claims', used_by: ['Claims', 'Billing'] }],
-      write: () => json(provider),
-    })
+  it('says the key is only used by this application before it changes', async () => {
+    const { writes, user } = start({ write: () => json(provider) })
     await user.click(await screen.findByRole('button', { name: 'Change API key' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Change API key' }))
 
-    expect(await dialog.findByText('Used by 2 other apps')).toBeTruthy()
-    expect(dialog.getByText(/global change/)).toBeTruthy()
+    expect(dialog.getByText('This key is only used by this application.')).toBeTruthy()
 
     await user.click(dialog.getByRole('button', { name: 'Save key' }))
     expect(dialog.getByText('Enter the new key')).toBeTruthy()
@@ -443,6 +448,18 @@ describe('Applications', () => {
     await user.click(dialog.getByRole('button', { name: 'Save key' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(writes).toEqual([{ method: 'PATCH', path: '/providers/prov1', body: { api_key: 'sk-new' } }])
+  })
+
+  it('shows a shared provider and gives the application its own key', async () => {
+    const shared = setupOf({ provider_shared_with: ['Claims', 'Billing'] })
+    const { writes, user } = start({ setup: () => json(shared), write: () => json({ provider, model, route }) })
+
+    const section = await screen.findByRole('region', { name: 'Provider' })
+    expect(within(section).getByText('Shared with 2 apps')).toBeTruthy()
+    await user.click(within(section).getByRole('button', { name: 'Use its own key' }))
+    await waitFor(() =>
+      expect(writes).toEqual([{ method: 'POST', path: '/applications/app1/own-provider', body: undefined }]),
+    )
   })
 
   it('does not offer a key change for a provider from the file', async () => {

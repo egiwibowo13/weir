@@ -1,13 +1,11 @@
 import { Link } from 'react-router'
 import { buttonClass, CodeBlock } from '../../shared/components'
 import { cn } from '../../shared/cn'
+import { gatewayUrl } from '../../shared/gateway'
 import { paths } from '../../shared/paths'
 import { useFirstRequest, type Connection } from './api'
 import { receivedText } from './requestStatus'
 import { StepFooter, StepHeading } from './Step'
-
-/** The data plane listens on its own port, next to the dashboard. */
-const gatewayUrl = () => `${window.location.protocol}//${window.location.hostname}:8080/v1`
 
 function sample(key: string, model: string) {
   return `from openai import OpenAI
@@ -24,8 +22,7 @@ reply = client.chat.completions.create(
 )`
 }
 
-// typedKey is unused until T54 reworks this step.
-export function RequestStep({ connection }: { connection: Connection; typedKey: boolean }) {
+export function RequestStep({ connection }: { connection: Connection }) {
   const application = connection.application
   const request = useFirstRequest(application.id)
   const event = request.data

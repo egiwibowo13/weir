@@ -47,7 +47,8 @@ type validationError map[string]string
 func (validationError) Error() string { return "apps: invalid fields" }
 
 type service struct {
-	deps Deps
+	deps    Deps
+	cleaner Cleaner // nil: nothing to clean
 
 	mu         sync.Mutex
 	entries    map[[32]byte]entry

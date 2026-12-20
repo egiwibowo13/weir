@@ -269,7 +269,7 @@ export interface paths {
         put?: never;
         /**
          * Connect an application
-         * @description Creates the application, its route and key in one call, and the provider and model when they do not exist. A provider or model that exists is used as it is. When a step fails, what the call created is removed.
+         * @description Creates the application, its key, and its own provider, model and route in one call. Nothing is shared with other applications, so a key that is changed for one application changes nothing for another. When a step fails, what the call created is removed. A name that is taken returns 409 before anything is created.
          */
         post: operations["createConnection"];
         delete?: never;
@@ -294,6 +294,28 @@ export interface paths {
          * @description Copies the route of the application into a new route and points the application at it. A route that only this application uses is returned as it is.
          */
         post: operations["giveApplicationOwnRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/applications/{id}/own-provider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give an application its own provider
+         * @description Copies the provider, model and route of the application, and points the application at the copies. The encrypted credential is copied inside the server and never returned. A chain that only this application uses is returned as it is.
+         */
+        post: operations["giveApplicationOwnProvider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1134,13 +1156,11 @@ export interface components {
             /** Format: date-time */
             expires_at?: string | null;
         };
-        /** @description Give provider_id to use a provider that exists, or provider_kind with its credentials. */
+        /** @description The provider is always new and belongs to the application. api_key is required unless the provider runs locally. */
         ConnectRequest: {
             application_name: string;
-            /** Format: uuid */
-            provider_id?: string | null;
             /** @enum {string} */
-            provider_kind?: "openai" | "anthropic" | "ollama" | "openai_compatible";
+            provider_kind: "openai" | "anthropic" | "ollama" | "openai_compatible";
             api_key?: string | null;
             base_url?: string | null;
             model: string;
@@ -1154,10 +1174,14 @@ export interface components {
         Connection: {
             application: components["schemas"]["Application"];
             provider: components["schemas"]["Provider"];
-            provider_reused: boolean;
             model: components["schemas"]["Model"];
             route: components["schemas"]["Route"];
             key: components["schemas"]["CreatedAPIKey"];
+        };
+        OwnedChain: {
+            provider: components["schemas"]["Provider"];
+            model: components["schemas"]["Model"];
+            route: components["schemas"]["Route"];
         };
         ApplicationSetup: {
             application: components["schemas"]["Application"];
@@ -1167,6 +1191,10 @@ export interface components {
             provider: components["schemas"]["Provider"] | null;
             /** @description Names of the other applications that use the route. */
             route_shared_with: string[];
+            /** @description Names of the other applications that use a model of the chain. Empty when the application owns it. */
+            model_shared_with: string[];
+            /** @description Names of the other applications that use the provider. Empty when the application owns it. */
+            provider_shared_with: string[];
         };
         Posture: {
             location: string;
@@ -2242,6 +2270,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Route"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    giveApplicationOwnProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnedChain"];
                 };
             };
             default: components["responses"]["Error"];

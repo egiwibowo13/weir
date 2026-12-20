@@ -6,10 +6,14 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/google/uuid"
 
+	"github.com/egiwibowo13/weir/internal/modules/catalog/dbgen"
+	"github.com/egiwibowo13/weir/internal/modules/catalog/providers"
 	"github.com/egiwibowo13/weir/internal/platform/apierror"
 )
 
@@ -57,6 +61,37 @@ func (s *service) FindProvider(ctx context.Context, slug string) (Provider, erro
 		return Provider{}, forOthers(dbError(err))
 	}
 	return toProvider(row), nil
+}
+
+func (s *service) FindProviderByKind(ctx context.Context, kind string) (Provider, error) {
+	if !slices.Contains([]string{providers.KindOpenAI, providers.KindAnthropic, providers.KindOllama, providers.KindOpenAICompatible}, kind) {
+		return Provider{}, ErrNotFound
+	}
+	row, err := s.queries().GetProviderByKind(ctx, dbgen.ProviderKind(kind))
+	if err != nil {
+		return Provider{}, forOthers(dbError(err))
+	}
+	return toProvider(row), nil
+}
+
+func (s *service) CopyProvider(ctx context.Context, id uuid.UUID, slug string) (Provider, error) {
+	out, err := s.copyProvider(ctx, id, slug)
+	return out, forOthers(err)
+}
+
+func (s *service) RouteChains(ctx context.Context) (map[uuid.UUID]RouteChain, error) {
+	rows, err := s.queries().ListRouteChains(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: route chains: %w", err)
+	}
+	out := make(map[uuid.UUID]RouteChain, len(rows))
+	for _, row := range rows {
+		out[row.RouteID] = RouteChain{
+			PrimaryModelID: row.PrimaryModelID, PrimaryProviderID: row.PrimaryProviderID,
+			FallbackModelID: row.FallbackModelID, FallbackProviderID: row.FallbackProviderID,
+		}
+	}
+	return out, nil
 }
 
 func (s *service) CreateProvider(ctx context.Context, in NewProvider) (Provider, error) {

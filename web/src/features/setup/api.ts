@@ -23,8 +23,6 @@ export interface ConnectInput {
   applicationName: string
   model: string
   mode: Mode
-  /** Set to use a provider that exists. Its credentials are kept as they are. */
-  providerId?: string
   kind: ProviderKind
   apiKey?: string
   baseUrl?: string
@@ -32,22 +30,22 @@ export interface ConnectInput {
 
 /**
  * Creates the application, its route and its first key in one call, with a new
- * provider or an existing one. The server removes what it made if a step fails,
+ * provider that belongs to the application. The server removes what it made if a step fails,
  * and a repeated call does not create the application twice.
  */
 export function useConnect(onConnected: (connection: Connection) => void) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ applicationName, model, mode, providerId, kind, apiKey, baseUrl }: ConnectInput) =>
+    mutationFn: ({ applicationName, model, mode, kind, apiKey, baseUrl }: ConnectInput) =>
       unwrap(
         api.POST('/admin/v1/connections', {
           body: {
             application_name: applicationName,
             model,
             mode,
-            ...(providerId
-              ? { provider_id: providerId }
-              : { provider_kind: kind, ...(apiKey && { api_key: apiKey }), ...(baseUrl && { base_url: baseUrl }) }),
+            provider_kind: kind,
+            ...(apiKey && { api_key: apiKey }),
+            ...(baseUrl && { base_url: baseUrl }),
           },
         }),
       ),

@@ -1,17 +1,15 @@
 ConnectRequest:
   type: object
-  description: Give provider_id to use a provider that exists, or provider_kind with its credentials.
+  description: >-
+    The provider is always new and belongs to the application. api_key is
+    required unless the provider runs locally.
   required:
   - application_name
+  - provider_kind
   - model
   properties:
     application_name:
       type: string
-    provider_id:
-      type:
-      - string
-      - 'null'
-      format: uuid
     provider_kind:
       type: string
       enum:
@@ -43,7 +41,6 @@ Connection:
   required:
   - application
   - provider
-  - provider_reused
   - model
   - route
   - key
@@ -52,8 +49,6 @@ Connection:
       $ref: apps.yaml#/Application
     provider:
       $ref: catalog.yaml#/Provider
-    provider_reused:
-      type: boolean
     model:
       $ref: catalog.yaml#/Model
     route:
@@ -70,6 +65,8 @@ ApplicationSetup:
   - fallback_model
   - provider
   - route_shared_with
+  - model_shared_with
+  - provider_shared_with
   properties:
     application:
       $ref: apps.yaml#/Application
@@ -94,4 +91,28 @@ ApplicationSetup:
       description: Names of the other applications that use the route.
       items:
         type: string
+    model_shared_with:
+      type: array
+      description: Names of the other applications that use a model of the chain. Empty when the application owns it.
+      items:
+        type: string
+    provider_shared_with:
+      type: array
+      description: Names of the other applications that use the provider. Empty when the application owns it.
+      items:
+        type: string
+  additionalProperties: false
+OwnedChain:
+  type: object
+  required:
+  - provider
+  - model
+  - route
+  properties:
+    provider:
+      $ref: catalog.yaml#/Provider
+    model:
+      $ref: catalog.yaml#/Model
+    route:
+      $ref: catalog.yaml#/Route
   additionalProperties: false

@@ -39,8 +39,17 @@ type Service interface {
 	GetProvider(ctx context.Context, id uuid.UUID) (Provider, error)
 	// FindProvider reads a provider by its slug.
 	FindProvider(ctx context.Context, slug string) (Provider, error)
+	// FindProviderByKind reads a provider of a kind, one with a verified posture
+	// first. It returns ErrNotFound when there is none.
+	FindProviderByKind(ctx context.Context, kind string) (Provider, error)
 	CreateProvider(ctx context.Context, in NewProvider) (Provider, error)
+	// CopyProvider makes a new provider with the settings and the encrypted
+	// credential of another one. The credential never leaves the module. The copy
+	// is not marked as verified.
+	CopyProvider(ctx context.Context, id uuid.UUID, slug string) (Provider, error)
 	DeleteProvider(ctx context.Context, id uuid.UUID) error
+	// RouteChains maps each route to the models and providers it uses.
+	RouteChains(ctx context.Context) (map[uuid.UUID]RouteChain, error)
 	GetModel(ctx context.Context, id uuid.UUID) (Model, error)
 	// FindModel reads a model by its slug.
 	FindModel(ctx context.Context, slug string) (Model, error)
@@ -71,6 +80,17 @@ type NewModel = newModel
 
 // NewRoute holds the values of a new route.
 type NewRoute = newRoute
+
+// PostureInput holds the data policy values of a new provider.
+type PostureInput = postureInput
+
+// RouteChain names the models of a route and the provider of each.
+type RouteChain struct {
+	PrimaryModelID     uuid.UUID
+	PrimaryProviderID  uuid.UUID
+	FallbackModelID    *uuid.UUID
+	FallbackProviderID *uuid.UUID
+}
 
 // RouteModel says what the primary model of a route may receive, and how its
 // provider keeps data.

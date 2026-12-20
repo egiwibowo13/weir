@@ -438,6 +438,38 @@ func (s *service) createProvider(ctx context.Context, in newProvider) (providerV
 	return toProvider(row), nil
 }
 
+// copyProvider makes a provider with the settings and the encrypted credential of
+// another one. The credential is copied as it is and never decrypted. The posture
+// is not marked as verified.
+func (s *service) copyProvider(ctx context.Context, id uuid.UUID, slug string) (providerView, error) {
+	invalid := validationError{}
+	checkSlug(slug, "slug", invalid)
+	if len(invalid) > 0 {
+		return providerView{}, invalid
+	}
+	src, err := s.queries().GetProvider(ctx, id)
+	if err != nil {
+		return providerView{}, dbError(err)
+	}
+	newID, err := uuid.NewV7()
+	if err != nil {
+		return providerView{}, fmt.Errorf("catalog: new id: %w", err)
+	}
+	row, err := s.queries().CreateProvider(ctx, dbgen.CreateProviderParams{
+		ID: newID, Slug: slug, Kind: src.Kind, BaseUrl: src.BaseUrl, CredentialsEnc: src.CredentialsEnc,
+		Location: src.Location, ZeroRetention: src.ZeroRetention, TrainingUse: src.TrainingUse,
+		PostureSourceUrl: src.PostureSourceUrl,
+	})
+	if code, _ := pgCode(err); code == uniqueViolation {
+		return providerView{}, conflictError{"name_taken", "This provider already exists"}
+	}
+	if err != nil {
+		return providerView{}, fmt.Errorf("catalog: copy provider: %w", err)
+	}
+	s.record(ctx, "provider_created", "provider", newID)
+	return toProvider(row), nil
+}
+
 func (s *service) updateProvider(ctx context.Context, id uuid.UUID, patch providerPatch) (providerView, error) {
 	var row dbgen.Provider
 	err := s.deps.DB.WithTx(ctx, func(tx pgx.Tx) error {

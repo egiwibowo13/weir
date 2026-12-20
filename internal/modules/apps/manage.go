@@ -5,7 +5,9 @@ package apps
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -55,6 +57,14 @@ func (s *service) GetApplication(ctx context.Context, id uuid.UUID) (Application
 
 func (s *service) DeleteApplication(ctx context.Context, id uuid.UUID) error {
 	return forOthers(s.deleteApplication(ctx, id))
+}
+
+func (s *service) NameTaken(ctx context.Context, name string) (bool, error) {
+	taken, err := s.queries().ApplicationNameExists(ctx, strings.TrimSpace(name))
+	if err != nil {
+		return false, fmt.Errorf("apps: check name: %w", err)
+	}
+	return taken, nil
 }
 
 func (s *service) SetDefaultRoute(ctx context.Context, id, routeID uuid.UUID) (Application, error) {

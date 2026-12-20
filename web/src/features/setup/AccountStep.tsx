@@ -27,6 +27,7 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
         This account manages Weir. You can invite more admins later.
       </StepHeading>
       <Field
+        placeholder="Paste the token from the server log"
         label="Setup token"
         name="setup_token"
         size="lg"
@@ -36,7 +37,7 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
         spellCheck={false}
         required
       />
-      <Field label="Name" name="name" size="lg" error={fields.name} autoComplete="name" required />
+      <Field placeholder="you@company.com" label="Name" name="name" size="lg" error={fields.name} autoComplete="name" required />
       <Field
         label="Email"
         name="email"
@@ -48,6 +49,7 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
         required
       />
       <Field
+        placeholder="At least 12 characters"
         label="Password"
         name="password"
         type="password"

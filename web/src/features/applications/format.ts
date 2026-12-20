@@ -141,6 +141,9 @@ export const kindLabels: Record<Schemas['Provider']['kind'], string> = {
   openai_compatible: 'OpenAI compatible',
 }
 
+/** The address without the scheme, so that it stays short. */
+export const addressOf = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/+$/, '')
+
 export const providerName = (provider: Pick<Schemas['Provider'], 'slug' | 'kind'>) =>
   provider.slug === provider.kind ? kindLabels[provider.kind] : provider.slug
 

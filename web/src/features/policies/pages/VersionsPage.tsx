@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Button, Chip, Dialog, EmptyState, ErrorState, Loading, PageHeader, Table } from '../../../shared/components'
+import { Button, Chip, Dialog, EmptyState, ErrorState, Loading, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../shared/components'
 import { errorMessage } from '../../../shared/api'
 import { paths } from '../../../shared/paths'
 import { cn } from '../../../shared/cn'
@@ -74,22 +74,22 @@ export function VersionsPage() {
         <>
           <section className="rounded-xl border border-line bg-surface">
             <Table label="Versions" minWidth={900}>
-              <thead>
-                <tr>
-                  <th scope="col">Version</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Published by</th>
-                  <th scope="col">When</th>
-                  <th scope="col">Note</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Version</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Published by</TableHead>
+                  <TableHead>When</TableHead>
+                  <TableHead>Note</TableHead>
+                  <TableHead>Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {published.map((item) => {
                   const active = item.status === 'active'
                   return (
-                    <tr key={item.version} className={cn(active && 'bg-primary-tint')}>
-                      <th scope="row" className="text-left font-semibold">
+                    <TableRow key={item.version} selected={item.version === current} onActivate={() => setShown(item.version)} className={cn(active && 'bg-primary-tint')}>
+                      <TableHead scope="row" className="text-left font-semibold">
                         <button
                           type="button"
                           aria-pressed={item.version === current}
@@ -98,12 +98,12 @@ export function VersionsPage() {
                         >
                           Version {item.version}
                         </button>
-                      </th>
-                      <td>{active ? <Chip tone="teal">Active</Chip> : <span className="text-xs text-muted">Replaced</span>}</td>
-                      <td>{fromFile(item) ? 'weir.yaml' : 'Admin'}</td>
-                      <td>{when(item.published_at)}</td>
-                      <td>{item.note}</td>
-                      <td>
+                      </TableHead>
+                      <TableCell>{active ? <Chip tone="teal">Active</Chip> : <span className="text-xs text-muted">Replaced</span>}</TableCell>
+                      <TableCell>{fromFile(item) ? 'weir.yaml' : 'Admin'}</TableCell>
+                      <TableCell>{when(item.published_at)}</TableCell>
+                      <TableCell>{item.note}</TableCell>
+                      <TableCell>
                         {active ? (
                           <span className="text-xs text-muted">Current</span>
                         ) : (
@@ -111,11 +111,11 @@ export function VersionsPage() {
                             Roll back
                           </Button>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
+              </TableBody>
             </Table>
           </section>
           <section aria-labelledby="diff" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5">

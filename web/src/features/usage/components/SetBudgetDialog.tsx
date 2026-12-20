@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Button, Dialog, Field, Select } from '../../../shared/components'
+import { Button, Checkbox, ConfirmDialog, Dialog, Field, Select } from '../../../shared/components'
 import { useBudgets, useDeleteBudget, useSetBudget, type Budget, type BudgetInput, type KeyUsage } from '../api'
 import { budgetShare, formErrors, maskedKey, money, parseAmount } from '../format'
 
@@ -81,6 +81,7 @@ function BudgetForm({
     email: saved?.email_alerts ?? false,
   }))
   const [local, setLocal] = useState<Record<string, string>>({})
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const change = (next: Partial<typeof form>) => setForm((current) => ({ ...current, ...next }))
 
   const failure = formErrors(set.error ?? remove.error)
@@ -126,23 +127,26 @@ function BudgetForm({
           error={errors.monthly_limit_usd}
         />
         <Select
+          placeholder="Select a day"
           label="Resets on"
           value={form.resetDay}
-          onChange={(event) => change({ resetDay: event.target.value })}
+          onValueChange={(value) => change({ resetDay: value })}
           options={resetDays}
           error={errors.reset_day}
         />
         <Select
+          placeholder="Select a level"
           label="Alert me at"
           value={form.alertPct}
-          onChange={(event) => change({ alertPct: event.target.value })}
+          onValueChange={(value) => change({ alertPct: value })}
           options={levels.map((level) => ({ value: String(level), label: `${level}% of budget` }))}
           error={errors.alert_pct}
         />
         <Select
+          placeholder="Select an action"
           label="When the budget runs out"
           value={form.onExhaust}
-          onChange={(event) => change({ onExhaust: event.target.value as OnExhaust })}
+          onValueChange={(value) => change({ onExhaust: value as OnExhaust })}
           options={exhaustOptions}
           error={errors.on_exhaust}
         />
@@ -169,12 +173,7 @@ function BudgetForm({
       )}
 
       <label className="flex items-center gap-2.5 text-[13px]">
-        <input
-          type="checkbox"
-          checked={form.email}
-          onChange={(event) => change({ email: event.target.checked })}
-          className="size-[18px] accent-primary"
-        />
+        <Checkbox checked={form.email} onCheckedChange={(checked) => change({ email: checked === true })} />
         Email admins when the alert triggers
       </label>
 
@@ -185,7 +184,7 @@ function BudgetForm({
       )}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         {saved ? (
-          <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(undefined, { onSuccess: onClose })}>
+          <Button className="text-danger" onClick={() => setConfirmRemove(true)}>
             Remove budget
           </Button>
         ) : (
@@ -198,6 +197,17 @@ function BudgetForm({
           </Button>
         </div>
       </div>
+      {confirmRemove && (
+        <ConfirmDialog
+          title="Remove this budget?"
+          description="The key has no spending limit and no alerts until you set a new budget."
+          confirmLabel="Remove budget"
+          pending={remove.isPending}
+          error={remove.isError ? failure.message : undefined}
+          onConfirm={() => remove.mutate(undefined, { onSuccess: onClose })}
+          onClose={() => setConfirmRemove(false)}
+        />
+      )}
     </form>
   )
 }

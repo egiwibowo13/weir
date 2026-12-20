@@ -54,6 +54,7 @@ export function CreateKeyDialog({ application, onClose }: { application: Applica
       ) : (
         <form noValidate onSubmit={submit} className="flex flex-col gap-5">
           <Field
+            placeholder="For example, Production"
             label="Key name"
             hint="Helps you tell keys apart in Usage and Activity"
             value={name}
@@ -62,9 +63,10 @@ export function CreateKeyDialog({ application, onClose }: { application: Applica
           />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
+              placeholder="Select a type"
               label="Type"
               value={kind}
-              onChange={(e) => setKind(e.target.value as NewApiKey['kind'])}
+              onValueChange={(value) => setKind(value as NewApiKey['kind'])}
               options={[
                 { value: 'live', label: 'Live' },
                 { value: 'test', label: 'Test' },
@@ -72,9 +74,10 @@ export function CreateKeyDialog({ application, onClose }: { application: Applica
               error={errors.kind}
             />
             <Select
+              placeholder="Select an expiry"
               label="Expires"
               value={days}
-              onChange={(e) => setDays(e.target.value)}
+              onValueChange={(value) => setDays(value)}
               options={expiryOptions}
               error={errors.expires_at}
             />

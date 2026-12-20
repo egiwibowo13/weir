@@ -61,7 +61,7 @@ export function LoginPage() {
             placeholder="you@company.com"
             required
           />
-          <Field label="Password" name="password" type="password" size="lg" autoComplete="current-password" required />
+          <Field placeholder="Your password" label="Password" name="password" type="password" size="lg" autoComplete="current-password" required />
           {login.isError && (
             <p role="alert" className="m-0 text-[13px] text-danger">
               {errorMessage(login.error)}

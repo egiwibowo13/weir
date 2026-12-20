@@ -1,11 +1,4 @@
 import { Button } from '../../../shared/components'
-import type { PrivacyMode } from '../../../shared/components'
-
-export const modeOptions: { value: PrivacyMode; label: string }[] = [
-  { value: 'monitor', label: 'Monitor' },
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'strict', label: 'Strict' },
-]
 
 interface FormFooterProps {
   submitLabel: string

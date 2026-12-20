@@ -81,7 +81,7 @@ describe('SetupPage', () => {
 
     const code = await screen.findByRole('region', { name: 'Sample request' })
     expect(code.textContent).toContain('api_key="wr_live_sample"')
-    expect(code.textContent).toContain('model="support-copilot"')
+    expect(code.textContent).toContain('model="auto"')
     expect(screen.getByText('Waiting for your first request…')).toBeTruthy()
     expect(sent['POST /admin/v1/connections']).toEqual({
       application_name: 'Support Copilot',
@@ -166,16 +166,6 @@ describe('SetupPage', () => {
     await screen.findByRole('region', { name: 'Sample request' })
     expect(calls.filter((call) => call === 'POST /admin/v1/connections')).toHaveLength(2)
     expect(sent['POST /admin/v1/connections']).toMatchObject({ mode: 'strict' })
-  })
-
-  it('shows the route name that the application gets', async () => {
-    start()
-
-    await createAccount()
-    await userEvent.type(await screen.findByLabelText('Application name'), 'Claims Assistant')
-    await userEvent.click(screen.getByText('Advanced defaults'))
-
-    expect(screen.getByText('claims-assistant')).toBeTruthy()
   })
 
   it('connects an OpenAI compatible service with an address and a key', async () => {

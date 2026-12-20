@@ -27,7 +27,7 @@ const zones = [
 ]
 
 export default defineConfig([
-  globalIgnores(['src/api/schema.d.ts']),
+  globalIgnores(['src/api/schema.d.ts', 'src/shared/ui']),
   js.configs.recommended,
   tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,

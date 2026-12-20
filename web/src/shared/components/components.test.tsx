@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api'
@@ -82,8 +82,8 @@ describe('form controls', () => {
   it('ties label, hint and error to the control', () => {
     render(
       <>
-        <Field label="Key name" hint="Helps you tell keys apart" error="Required" />
-        <Select label="Type" options={[{ value: 'live', label: 'Live' }]} />
+        <Field placeholder="Key name" label="Key name" hint="Helps you tell keys apart" error="Required" />
+        <Select placeholder="Type" label="Type" value="live" onValueChange={() => {}} options={[{ value: 'live', label: 'Live' }]} />
       </>,
     )
 
@@ -135,10 +135,9 @@ describe.each([
       </Component>,
     )
 
-    const dialog = screen.getByRole('dialog', { name: 'Create API key' })
+    screen.getByRole('dialog', { name: 'Create API key' })
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
-    // What the browser sends for the Escape key.
-    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    await userEvent.keyboard('{Escape}')
     expect(close).toHaveBeenCalledTimes(2)
   })
 })

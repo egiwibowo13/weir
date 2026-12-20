@@ -1,5 +1,5 @@
-import { Link } from 'react-router'
-import { DataClassChip, DecisionChip, Table } from '../../../shared/components'
+import { Link, useNavigate } from 'react-router'
+import { DataClassChip, DecisionChip, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../shared/components'
 import { paths } from '../../../shared/paths'
 import type { ActivityEvent } from '../api'
 import { actionText, detectedText, tableTime } from '../format'
@@ -18,30 +18,32 @@ const none = <span className="text-muted">None</span>
 
 function Time({ event }: { event: ActivityEvent }) {
   return (
-    <td className="align-top font-mono">
+    <TableCell className="align-top font-mono">
       <Link to={`${paths.activity}/${event.id}`}>{tableTime(event.ts)}</Link>
-    </td>
+    </TableCell>
   )
 }
 
 function Row({ event }: { event: ActivityEvent }) {
+  const navigate = useNavigate()
+  const open = () => void navigate(`${paths.activity}/${event.id}`)
   if (event.kind === 'admin') {
     return (
-      <tr>
+      <TableRow onActivate={open}>
         <Time event={event} />
-        <td colSpan={columns.length - 1} className="align-top">
+        <TableCell colSpan={columns.length - 1} className="align-top">
           <span className="text-muted">Admin change:</span> {actionText(event)}
           {event.admin && <span className="text-muted"> by {event.admin}</span>}
-        </td>
-      </tr>
+        </TableCell>
+      </TableRow>
     )
   }
   return (
-    <tr>
+    <TableRow onActivate={open}>
       <Time event={event} />
-      <td className="align-top">{event.application ?? none}</td>
-      <td className="align-top">{event.data_class ? <DataClassChip value={event.data_class} /> : none}</td>
-      <td className="align-top">
+      <TableCell className="align-top">{event.application ?? none}</TableCell>
+      <TableCell className="align-top">{event.data_class ? <DataClassChip value={event.data_class} /> : none}</TableCell>
+      <TableCell className="align-top">
         {event.detections.length > 0 ? (
           detectedText(event.detections)
         ) : // A request refused before the privacy check has no class.
@@ -50,11 +52,11 @@ function Row({ event }: { event: ActivityEvent }) {
         ) : (
           <span className="text-muted">Not checked</span>
         )}
-      </td>
-      <td className="align-top">{event.decision ? <DecisionChip value={event.decision} /> : none}</td>
-      <td className="align-top font-mono text-xs">{event.matched_rules.join(', ') || <span className="font-sans text-[13px] text-muted">None</span>}</td>
-      <td className="align-top">{event.model ?? none}</td>
-    </tr>
+      </TableCell>
+      <TableCell className="align-top">{event.decision ? <DecisionChip value={event.decision} /> : none}</TableCell>
+      <TableCell className="align-top font-mono text-xs">{event.matched_rules.join(', ') || <span className="font-sans text-[13px] text-muted">None</span>}</TableCell>
+      <TableCell className="align-top">{event.model ?? none}</TableCell>
+    </TableRow>
   )
 }
 
@@ -62,20 +64,20 @@ export function EventsTable({ events }: { events: ActivityEvent[] }) {
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-surface">
       <Table label="Events" minWidth={980}>
-        <thead>
-          <tr>
+        <TableHeader>
+          <TableRow>
             {columns.map(([name, width]) => (
-              <th key={name} scope="col" style={{ width }}>
+              <TableHead key={name} style={{ width }}>
                 {name}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {events.map((event) => (
             <Row key={event.id} event={event} />
           ))}
-        </tbody>
+        </TableBody>
       </Table>
     </section>
   )

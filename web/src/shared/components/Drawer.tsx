@@ -5,7 +5,8 @@ export function Drawer(props: ModalProps) {
   return (
     <Modal
       {...props}
-      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-[520px] gap-5.5 p-7 shadow-[0_0_40px_rgba(15,27,45,0.2)] backdrop:bg-ink/45"
+      overlayClassName="bg-ink/45"
+      className="top-0 right-0 h-dvh max-h-dvh w-full max-w-[520px] gap-5.5 p-7 shadow-[0_0_40px_rgba(15,27,45,0.2)]"
     />
   )
 }

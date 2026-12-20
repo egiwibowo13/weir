@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Outlet, useNavigate } from 'react-router'
 import { ApiError, api, errorMessage, unwrap, useGatewayHealth, useOpenAlerts, useSession } from '../shared/api'
-import { ErrorState, Loading, Sidebar } from '../shared/components'
+import { ErrorState, Loading, Sidebar, SidebarInset, SidebarProvider, SidebarTrigger } from '../shared/components'
 import { paths } from '../shared/paths'
 import { SetupBanner } from './SetupBanner'
 
@@ -31,21 +31,24 @@ export function AppLayout() {
   }
 
   return (
-    // The sidebar stacks above the content when the window is narrow.
-    <div className="flex min-h-screen flex-wrap">
-      <div className="max-w-full flex-[1_1_232px]">
-        <Sidebar
-          status={health}
-          alerts={alerts.data?.data?.length}
-          onSignOut={() => signOut.mutate()}
-          signingOut={signOut.isPending}
-          signOutError={signOut.error ? errorMessage(signOut.error) : undefined}
-        />
-      </div>
-      <main className="box-border flex min-w-0 flex-[999_1_560px] flex-col gap-6 px-4 pt-7 pb-12 sm:px-9">
-        <SetupBanner />
-        <Outlet />
-      </main>
-    </div>
+    <SidebarProvider>
+      <Sidebar
+        status={health}
+        alerts={alerts.data?.data?.length}
+        onSignOut={() => signOut.mutate()}
+        signingOut={signOut.isPending}
+        signOutError={signOut.error ? errorMessage(signOut.error) : undefined}
+      />
+      <SidebarInset className="bg-page">
+        {/* The menu button shows only when the sidebar is a drawer. */}
+        <header className="flex h-12 items-center px-4 md:hidden">
+          <SidebarTrigger aria-label="Open menu" />
+        </header>
+        <main className="box-border flex min-w-0 flex-1 flex-col gap-6 px-4 pt-4 pb-12 sm:px-9 md:pt-7">
+          <SetupBanner />
+          <Outlet />
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }

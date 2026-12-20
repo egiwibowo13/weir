@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Field, Select } from '../../../shared/components'
 import { useCreateModel, useDeleteModel, useUpdateModel, type Model, type Provider } from '../api'
-import { classOptions, formErrors, providerName, slugHint } from '../format'
+import { idOf } from '../../../shared/id'
+import { classOptions, formErrors, providerName } from '../format'
 import { DeleteButton, EnabledField, Footer, FormError, ManagedNote } from './FormParts'
 
 interface ModelDialogProps {
@@ -16,7 +17,6 @@ export function ModelDialog({ model, providers, onClose }: ModelDialogProps) {
   const update = useUpdateModel(model?.id ?? '')
   const remove = useDeleteModel(model?.id ?? '')
   const [displayName, setDisplayName] = useState(model?.display_name ?? '')
-  const [slug, setSlug] = useState(model?.slug ?? '')
   const [providerId, setProviderId] = useState(model?.provider_id ?? providers[0]?.id ?? '')
   const [providerModel, setProviderModel] = useState(model?.provider_model ?? '')
   const [maxClass, setMaxClass] = useState<Model['max_class']>(model?.max_class ?? 'internal')
@@ -26,6 +26,24 @@ export function ModelDialog({ model, providers, onClose }: ModelDialogProps) {
 
   const readOnly = model?.managed_by_file ?? false
   const server = formErrors(create.error ?? update.error ?? remove.error)
+
+  /**
+   * The model ID is Weir's own name for the model. Nobody types it, it is made
+   * from the provider and the model name. A taken ID gets a number.
+   */
+  function createWithId(values: Omit<Parameters<typeof create.mutate>[0], 'slug' | 'provider_id'>, provider: string, attempt: number) {
+    const base = idOf(`${provider}-${values.provider_model}`)
+    const slug = attempt === 1 ? base : `${base.slice(0, 95)}-${attempt}`
+    create.mutate(
+      { ...values, slug, provider_id: providerId },
+      {
+        onSuccess: onClose,
+        onError: (error) => {
+          if (formErrors(error).fields.slug && attempt < 9) createWithId(values, provider, attempt + 1)
+        },
+      },
+    )
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -41,7 +59,8 @@ export function ModelDialog({ model, providers, onClose }: ModelDialogProps) {
       remove.reset()
       update.mutate({ ...values, enabled }, { onSuccess: onClose })
     } else {
-      create.mutate({ ...values, slug: slug.trim(), provider_id: providerId }, { onSuccess: onClose })
+      const provider = providers.find((item) => item.id === providerId)
+      createWithId(values, provider?.slug ?? 'model', 1)
     }
   }
 
@@ -52,40 +71,35 @@ export function ModelDialog({ model, providers, onClose }: ModelDialogProps) {
         <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-[18px] border-0 p-0">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field
+              placeholder="For example, Claude Sonnet"
               label="Display name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               error={server.fields.display_name}
             />
-            <Field
-              label="Model ID"
-              className="font-mono"
-              disabled={Boolean(model)}
-              hint={model ? undefined : slugHint}
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              error={server.fields.slug}
-            />
             <Select
+              placeholder="Select a provider"
               label="Provider"
               disabled={Boolean(model)}
               value={providerId}
-              onChange={(e) => setProviderId(e.target.value)}
+              onValueChange={(value) => setProviderId(value)}
               options={providers.map((provider) => ({ value: provider.id, label: providerName(provider) }))}
               error={server.fields.provider_id}
             />
             <Field
+              placeholder="The name your provider uses"
               label="Model name"
-              hint="As the provider calls it"
+              hint="Sent to the provider as is"
               value={providerModel}
               onChange={(e) => setProviderModel(e.target.value)}
               error={server.fields.provider_model}
             />
           </div>
           <Select
+            placeholder="Select a data class"
             label="Allowed data"
             value={maxClass}
-            onChange={(e) => setMaxClass(e.target.value as Model['max_class'])}
+            onValueChange={(value) => setMaxClass(value as Model['max_class'])}
             options={classOptions}
             error={server.fields.max_class}
           />
@@ -113,6 +127,9 @@ export function ModelDialog({ model, providers, onClose }: ModelDialogProps) {
         <Footer>
           {model && !readOnly && (
             <DeleteButton
+              noun="model"
+              consequence="Routes that use this model stop working until you pick another."
+              error={remove.isError ? server.message : undefined}
               pending={remove.isPending}
               onDelete={() => {
                 update.reset()

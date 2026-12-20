@@ -36,6 +36,7 @@ export function ProviderKeyDialog({ provider, sharedWith, onClose }: ProviderKey
             : `This key is shared with ${sharedWith.join(', ')}. Use its own key first to change it for this application only.`}
         </div>
         <Field
+          placeholder="Paste the new key"
           label="New API key"
           type="password"
           autoComplete="off"

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weir sidebar v2</title>
+<script src="./vendor/open-from-disk.js" data-key="44785230-0a61-4d1c-9590-d40a4da042bd" data-page="SidebarV2.dc.html" onerror="if(location.protocol==='file:')document.addEventListener('DOMContentLoaded',function(){document.body.textContent='This page needs the files beside it. Extract the whole .zip file first, then open the page from the extracted folder.'})"></script>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Main" style="width: 100%; min-height: 1000px; box-sizing: border-box; background: #0F1B2D; color: #C9D2DF; font-family: 'IBM Plex Sans', system-ui, sans-serif; padding: 22px 14px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+<svg width="30" height="30" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7" stroke="#5FC4C0" stroke-width="2"></rect><path d="M6 11c3 0 3 3 6 3s3-3 6-3 3 3 4 3" stroke="#5FC4C0" stroke-width="2" stroke-linecap="round"></path><path d="M6 17c3 0 3 3 6 3s3-3 6-3 3 3 4 3" stroke="#C9D2DF" stroke-width="2" stroke-linecap="round"></path></svg>
+<div style="display: flex; flex-direction: column; line-height: 1.2">
+<span style="font-size: 17px; font-weight: 600; color: #FFFFFF">Weir</span>
+<span style="font-size: 12px; color: #8B98AA">AI Gateway</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #7F8DA1; padding: 0 12px 8px">Workspace</span>
+<sc-for list="{{ main }}" as="item" hint-placeholder-count="7">
+<a href="{{ item.href }}" style="display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border-radius: 8px; text-decoration: none; font-size: 14px; background: {{ item.bg }}; color: {{ item.color }}; font-weight: {{ item.weight }}">
+<span style="width: 6px; height: 6px; border-radius: 3px; background: {{ item.dot }}"></span>{{ item.label }}
+</a>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #7F8DA1; padding: 0 12px 8px">Advanced</span>
+<sc-for list="{{ adv }}" as="item" hint-placeholder-count="2">
+<a href="{{ item.href }}" style="display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border-radius: 8px; text-decoration: none; font-size: 14px; background: {{ item.bg }}; color: {{ item.color }}; font-weight: {{ item.weight }}">
+<span style="width: 6px; height: 6px; border-radius: 3px; background: {{ item.dot }}"></span>{{ item.label }}
+</a>
+</sc-for>
+</div>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #16253B; font-size: 12px; color: #8FE0D8"><span style="width: 8px; height: 8px; border-radius: 4px; background: #34C3B5"></span>Gateway healthy</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px">
+<span aria-hidden="true" style="width: 30px; height: 30px; border-radius: 15px; background: #1F3150; color: #FFFFFF; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center">EW</span>
+<div style="display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3"><span style="font-size: 13px; color: #FFFFFF">Egi</span><span style="font-size: 11px; color: #8B98AA">Owner</span></div>
+<a href="Login.dc.html" style="font-size: 12px; color: #C9D2DF; text-decoration: none">Sign out</a>
+</div>
+</div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["overview","applications","policies","detectors","activity","usage","settings","models","routes"],"default":"applications"},"$preview":{"width":240,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'applications';
+    const make = (list) => list.map(([id, label, href]) => {
+      const on = id === active;
+      return { label, href, bg: on ? '#1F3150' : 'transparent', color: on ? '#FFFFFF' : '#C9D2DF', weight: on ? 600 : 400, dot: on ? '#5FC4C0' : '#3A4A62' };
+    });
+    return {
+      main: make([
+        ['overview', 'Overview', 'Main.dc.html'],
+        ['applications', 'Applications', 'Applications.dc.html'],
+        ['policies', 'Policies', 'Policies.dc.html'],
+        ['detectors', 'Detectors', 'Detectors.dc.html'],
+        ['activity', 'Activity', 'Activity.dc.html'],
+        ['usage', 'Usage', 'Usage.dc.html'],
+        ['settings', 'Settings', 'Settings.dc.html']
+      ]),
+      adv: make([
+        ['models', 'Models', 'Providers.dc.html'],
+        ['routes', 'Routes', 'Routes.dc.html']
+      ])
+    };
+  }
+}
+</script>
+</body>
+</html>

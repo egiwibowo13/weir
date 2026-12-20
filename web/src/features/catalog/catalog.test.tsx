@@ -182,6 +182,27 @@ describe('providers and models', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Required')
   })
 
+  it('adds a model without asking for a model ID, and numbers a taken ID', async () => {
+    let tries = 0
+    const { user, writes } = start(paths.providers, {
+      write: () => {
+        tries += 1
+        return tries === 1
+          ? json({ error: { code: 'validation_failed', message: 'Check the fields', fields: { slug: 'Taken' } } }, 400)
+          : json({ ...model, id: 'm2' }, 201)
+      },
+    })
+    await user.click(await screen.findByRole('button', { name: 'Add model' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add model' }))
+    expect(dialog.queryByLabelText('Model ID')).toBeNull()
+    await user.type(dialog.getByLabelText('Display name'), 'GPT four o')
+    await user.type(dialog.getByLabelText('Model name'), 'gpt-4o')
+    await user.click(dialog.getByRole('button', { name: 'Add model' }))
+
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes.map((write) => (write.body as { slug: string }).slug)).toEqual(['openai-gpt-4o', 'openai-gpt-4o-2'])
+  })
+
   it('shows why a model cannot be deleted', async () => {
     const message = 'A route uses this model. Change the route first'
     const { user, writes } = start(paths.providers, {
@@ -190,8 +211,8 @@ describe('providers and models', () => {
     await user.click(await screen.findByRole('button', { name: 'Fast model' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     expect(writes).toHaveLength(0)
-    await user.click(screen.getByRole('button', { name: 'Confirm delete' }))
-    expect(await screen.findByText(message)).toBeTruthy()
+    await user.click(await screen.findByRole('button', { name: 'Delete model' }))
+    expect(await within(screen.getByRole('alertdialog')).findByText(message)).toBeTruthy()
   })
 })
 
@@ -242,7 +263,7 @@ describe('routes', () => {
     })
     await user.click(await screen.findByRole('button', { name: 'Edit route' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm delete' }))
+    await user.click(await screen.findByRole('button', { name: 'Delete route' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'chat_default' })).toBeNull())
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(writes).toMatchObject([{ method: 'DELETE', path: '/routes/r1' }])

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { errorMessage } from '../../../shared/api'
-import { Button, Card, EmptyState, Field, Table, Toggle } from '../../../shared/components'
+import { Button, Card, ConfirmDialog, EmptyState, Field, SelectControl, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Toggle } from '../../../shared/components'
 import { useDeleteCustomDetector, useUpdateDetector, type Detector } from '../api'
 
 const packNames: Record<Detector['pack'], string> = {
@@ -24,6 +24,7 @@ export function DetectorsTable({ detectors }: { detectors: Detector[] }) {
   const [search, setSearch] = useState('')
   const update = useUpdateDetector()
   const remove = useDeleteCustomDetector()
+  const [removing, setRemoving] = useState<Detector>()
   const term = search.trim().toLowerCase()
   const shown = term ? detectors.filter((item) => item.name.toLowerCase().includes(term)) : detectors
   const pendingId = update.isPending ? update.variables.id : undefined
@@ -50,49 +51,42 @@ export function DetectorsTable({ detectors }: { detectors: Detector[] }) {
         />
       ) : (
         <Table label="Detectors" minWidth={760} bordered>
-          <thead>
-            <tr>
-              <th scope="col" className="w-[22%]">Detector</th>
-              <th scope="col" className="w-[12%]">Pack</th>
-              <th scope="col" className="w-[18%]">How it checks</th>
-              <th scope="col" className="w-[16%]">Data class</th>
-              <th scope="col" className="w-[12%]">Enabled</th>
-              <th scope="col" className="w-[10%]">Hits (24h)</th>
-              <th scope="col" className="w-[10%]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[22%]">Detector</TableHead>
+              <TableHead className="w-[12%]">Pack</TableHead>
+              <TableHead className="w-[18%]">How it checks</TableHead>
+              <TableHead className="w-[16%]">Data class</TableHead>
+              <TableHead className="w-[12%]">Enabled</TableHead>
+              <TableHead className="w-[10%]">Hits (24h)</TableHead>
+              <TableHead className="w-[10%]">
                 <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {shown.map((item) => {
               const locked = item.pack === 'secrets'
               const busy = pendingId === item.detector_id
               return (
-                <tr key={item.detector_id}>
-                  <th scope="row">{item.name}</th>
-                  <td>{item.pack === 'custom' ? <span className="text-local">Custom</span> : packNames[item.pack]}</td>
-                  <td>{item.method}</td>
-                  <td>
-                    <select
+                <TableRow key={item.detector_id}>
+                  <TableHead scope="row">{item.name}</TableHead>
+                  <TableCell>{item.pack === 'custom' ? <span className="text-local">Custom</span> : packNames[item.pack]}</TableCell>
+                  <TableCell>{item.method}</TableCell>
+                  <TableCell>
+                    <SelectControl
+                      placeholder="Select a data class"
                       aria-label={`Data class of ${item.name}`}
                       value={item.data_class}
                       disabled={busy}
-                      onChange={(event) =>
-                        update.mutate({
-                          id: item.detector_id,
-                          patch: { data_class: event.target.value as Detector['data_class'] },
-                        })
+                      onValueChange={(value) =>
+                        update.mutate({ id: item.detector_id, patch: { data_class: value as Detector['data_class'] } })
                       }
-                      className="h-9 rounded-lg border border-input bg-surface px-2 text-[13px] text-ink"
-                    >
-                      {classOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
+                      options={classOptions}
+                      className="h-9 w-auto min-w-[130px] text-[13px]"
+                    />
+                  </TableCell>
+                  <TableCell>
                     {locked ? (
                       <span className="text-xs text-muted">Always on</span>
                     ) : (
@@ -103,25 +97,38 @@ export function DetectorsTable({ detectors }: { detectors: Detector[] }) {
                         onChange={(enabled) => update.mutate({ id: item.detector_id, patch: { enabled } })}
                       />
                     )}
-                  </td>
-                  <td className="font-mono">{hits.format(item.hits_24h)}</td>
-                  <td>
+                  </TableCell>
+                  <TableCell className="font-mono">{hits.format(item.hits_24h)}</TableCell>
+                  <TableCell>
                     {item.custom_id && (
                       <Button
                         size="sm"
                         aria-label={`Remove ${item.name}`}
-                        disabled={remove.isPending}
-                        onClick={() => remove.mutate(item.custom_id as string)}
+                        onClick={() => setRemoving(item)}
                       >
                         Remove
                       </Button>
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
+          </TableBody>
         </Table>
+      )}
+      {removing && (
+        <ConfirmDialog
+          title={`Remove ${removing.name}?`}
+          description="This custom detector stops running. Policy rules that use it no longer match."
+          confirmLabel="Remove detector"
+          pending={remove.isPending}
+          error={remove.isError ? errorMessage(remove.error) : undefined}
+          onConfirm={() => remove.mutate(removing.custom_id as string, { onSuccess: () => setRemoving(undefined) })}
+          onClose={() => {
+            remove.reset()
+            setRemoving(undefined)
+          }}
+        />
       )}
       {detectors.some((item) => item.pack === 'secrets') && (
         <p className="m-0 text-xs text-muted">Secret detection is always on.</p>

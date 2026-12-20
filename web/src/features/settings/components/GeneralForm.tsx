@@ -1,16 +1,10 @@
 import { useState } from 'react'
 import { errorMessage } from '../../../shared/api'
-import { Button, Card, Field, Select, Toggle } from '../../../shared/components'
+import { Button, Card, Checkbox, Field, ModeCards, Select, Toggle } from '../../../shared/components'
 import type { Settings, SettingsPatch } from '../api'
 import { useUpdateSettings } from '../api'
 
 type Pack = Settings['detector_packs'][number]
-
-const modes = [
-  { value: 'monitor', label: 'Monitor' },
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'strict', label: 'Strict' },
-]
 
 const retention = [
   { value: '90', label: '90 days' },
@@ -85,6 +79,7 @@ export function GeneralForm({ settings }: { settings: Settings }) {
       <Card title="General" padding="lg" className="gap-[18px]">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[18px]">
           <Field
+            placeholder="Your company"
             label="Organization name"
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -92,9 +87,10 @@ export function GeneralForm({ settings }: { settings: Settings }) {
             hint={lockHint('name')}
           />
           <Select
+            placeholder="Select a time zone"
             label="Time zone"
             value={timezone}
-            onChange={(event) => setTimezone(event.target.value)}
+            onValueChange={(value) => setTimezone(value)}
             options={timezones(settings.timezone)}
             disabled={locked('timezone')}
             hint={lockHint('timezone')}
@@ -104,29 +100,29 @@ export function GeneralForm({ settings }: { settings: Settings }) {
 
       <Card title="Privacy defaults" padding="lg" className="gap-[18px]">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[18px]">
-          <Select
-            label="Default mode for new apps"
-            value={mode}
-            onChange={(event) => setMode(event.target.value as Settings['default_mode'])}
-            options={modes}
-            disabled={locked('default_mode')}
-            hint={lockHint('default_mode')}
-          />
+          <div className="col-span-full flex flex-col gap-1.5">
+            <ModeCards
+              label="Default mode for new apps"
+              value={mode}
+              onChange={(value) => setMode(value)}
+              disabled={locked('default_mode')}
+            />
+            {lockHint('default_mode') && <span className="text-xs text-muted">{lockHint('default_mode')}</span>}
+          </div>
           <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
             <legend className="p-0 pb-1.5 text-[13px] font-medium">Detector packs</legend>
             {optionalPacks.map((pack) => (
               <label key={pack.value} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={packs.includes(pack.value)}
                   disabled={locked('detector_packs')}
-                  onChange={(event) => togglePack(pack.value, event.target.checked)}
+                  onCheckedChange={(checked) => togglePack(pack.value, checked === true)}
                 />
                 {pack.label}
               </label>
             ))}
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked disabled aria-describedby="secrets-note" />
+              <Checkbox checked disabled aria-describedby="secrets-note" />
               Secrets
             </label>
             <span id="secrets-note" className="text-xs text-muted">
@@ -151,9 +147,10 @@ export function GeneralForm({ settings }: { settings: Settings }) {
       <Card title="Audit log" padding="lg" className="gap-[18px]">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[18px]">
           <Select
+            placeholder="Select a period"
             label="Keep events for"
             value={days}
-            onChange={(event) => setDays(event.target.value)}
+            onValueChange={(value) => setDays(value)}
             options={retentionOptions}
             disabled={locked('retention_days')}
             hint={lockHint('retention_days')}

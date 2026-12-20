@@ -38,9 +38,9 @@ export function AcceptInvitePage() {
           <h1 className="m-0 text-[26px] font-semibold">Join Weir</h1>
           <p className="m-0 text-sm text-muted">Choose a name and a password to accept your invite</p>
         </div>
-        <Field label="Name" name="name" size="lg" autoComplete="name" />
-        <Field label="Password" name="password" type="password" size="lg" autoComplete="new-password" hint="At least 12 characters" />
-        <Field label="Confirm password" name="confirm" type="password" size="lg" autoComplete="new-password" />
+        <Field placeholder="Your name" label="Name" name="name" size="lg" autoComplete="name" />
+        <Field placeholder="At least 12 characters" label="Password" name="password" type="password" size="lg" autoComplete="new-password" hint="At least 12 characters" />
+        <Field placeholder="Repeat the password" label="Confirm password" name="confirm" type="password" size="lg" autoComplete="new-password" />
         {message && (
           <p role="alert" className="m-0 text-[13px] text-danger">
             {message}

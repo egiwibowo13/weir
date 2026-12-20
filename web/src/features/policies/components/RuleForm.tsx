@@ -1,4 +1,4 @@
-import { Field, Select, type SelectOption } from '../../../shared/components'
+import { Field, Select, SelectControl, type SelectOption } from '../../../shared/components'
 import { useDetectors, useRoutes } from '../api'
 import { actionOptions, appliesTo, setAction, setField, type ActionId, type Rule } from '../rules'
 
@@ -67,21 +67,16 @@ export function RuleForm({ rule, index, text, onText, readOnly }: RuleFormProps)
             </span>
           ))}
           {!readOnly && addable.length > 1 && (
-            <select
+            <SelectControl
+              placeholder="Add detector"
               aria-label="Add detector"
               value=""
-              onChange={(event) =>
-                event.target.value &&
-                onText(setField(text, index, ['when', 'detection'], [...rule.detections, event.target.value]))
+              onValueChange={(value) =>
+                value && onText(setField(text, index, ['when', 'detection'], [...rule.detections, value]))
               }
-              className="h-8 rounded-lg border border-dashed border-input bg-surface px-2.5 text-[13px] text-primary"
-            >
-              {addable.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              options={addable}
+              className="h-8 w-auto border-dashed text-[13px] text-primary"
+            />
           )}
         </div>
         {detectors.isError && <span className="text-xs text-muted">Detector names could not be loaded</span>}
@@ -94,25 +89,28 @@ export function RuleForm({ rule, index, text, onText, readOnly }: RuleFormProps)
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Select
+          placeholder="Choose an action"
           label="Then"
           value={rule.action}
           disabled={readOnly}
           options={actions}
-          onChange={(event) => onText(setAction(text, index, event.target.value as ActionId, rule.target))}
+          onValueChange={(value) => onText(setAction(text, index, value as ActionId, rule.target))}
         />
         {rule.action === 'route' && (
           <Select
+            placeholder="Select an action"
             label="Local route"
             value={rule.target}
             disabled={readOnly}
             options={routeOptions}
-            onChange={(event) => onText(setAction(text, index, 'route', event.target.value))}
+            onValueChange={(value) => onText(setAction(text, index, 'route', value))}
             hint={routes.isError ? 'Routes could not be loaded' : undefined}
           />
         )}
       </div>
 
       <Field
+        placeholder="Select a route"
         label="Message to the app"
         value={rule.message}
         disabled={readOnly}

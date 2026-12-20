@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { errorMessage, useSession } from '../../../shared/api'
-import { Button, Card, Dialog, Table } from '../../../shared/components'
+import { Button, Card, Dialog, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../shared/components'
 import { useCancelInvite, useRemoveAdmin, type AdminAccount } from '../api'
 
 const date = (iso: string | null) =>
@@ -22,21 +22,21 @@ export function AdminsTable({ admins }: { admins: AdminAccount[] }) {
   return (
     <Card padding="none" aria-label="Admins" className="overflow-hidden">
       <Table label="Admins" minWidth={720}>
-        <thead>
-          <tr>
-            <th scope="col" className="w-[40%]">Admin</th>
-            <th scope="col" className="w-[20%]">Admin since</th>
-            <th scope="col" className="w-[22%]">Last sign in</th>
-            <th scope="col" className="w-[18%]">Action</th>
-          </tr>
-        </thead>
-        <tbody>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[40%]">Admin</TableHead>
+            <TableHead className="w-[20%]">Admin since</TableHead>
+            <TableHead className="w-[22%]">Last sign in</TableHead>
+            <TableHead className="w-[18%]">Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {admins.map((admin) => {
             const invited = admin.status === 'invited'
             const you = !invited && admin.id !== undefined && admin.id === session.data?.id
             return (
-              <tr key={admin.id ?? admin.invite_id ?? admin.email}>
-                <th scope="row">
+              <TableRow key={admin.id ?? admin.invite_id ?? admin.email}>
+                <TableHead scope="row">
                   <div className="flex flex-col gap-0.5">
                     <span className="font-semibold">
                       {invited ? 'Invite pending' : (admin.name ?? admin.email)}
@@ -44,10 +44,10 @@ export function AdminsTable({ admins }: { admins: AdminAccount[] }) {
                     </span>
                     <span className="text-xs font-normal text-muted">{admin.email}</span>
                   </div>
-                </th>
-                <td>{invited ? `Sent ${date(admin.invited_at)}` : date(admin.admin_since)}</td>
-                <td>{invited ? 'Not yet' : lastSignIn(admin.last_login_at)}</td>
-                <td>
+                </TableHead>
+                <TableCell>{invited ? `Sent ${date(admin.invited_at)}` : date(admin.admin_since)}</TableCell>
+                <TableCell>{invited ? 'Not yet' : lastSignIn(admin.last_login_at)}</TableCell>
+                <TableCell>
                   {admin.is_owner ? (
                     <span className="text-xs text-muted">Owner</span>
                   ) : invited ? (
@@ -69,11 +69,11 @@ export function AdminsTable({ admins }: { admins: AdminAccount[] }) {
                       Remove
                     </Button>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )
           })}
-        </tbody>
+        </TableBody>
       </Table>
       {cancel.isError && (
         <p role="alert" className="m-0 px-3 pb-3 text-[13px] text-danger">

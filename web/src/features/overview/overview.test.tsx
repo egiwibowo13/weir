@@ -1,8 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query'
+import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { createQueryClient } from '../../shared/api'
+import { choose } from '../../test/select'
 import { json, stubFetch } from '../../test/fetch'
 import type { Overview } from './api'
 import { change, detectionName, protectedShare } from './format'
@@ -85,7 +87,7 @@ describe('Overview', () => {
     expect(screen.getByText('Slow, 1.9 s')).toBeTruthy()
     expect(screen.getByText(/11 ms at p95, well within/)).toBeTruthy()
 
-    fireEvent.change(screen.getByLabelText('Range'), { target: { value: '7d' } })
+    await choose(userEvent.setup(), screen.getByLabelText('Range'), 'Last 7 days')
     await screen.findByText('How your AI traffic was governed in the last 7 days')
     await expect.poll(() => asked).toContain('7d')
   })
@@ -128,7 +130,7 @@ describe('Overview', () => {
 
     await screen.findByRole('region', { name: 'Key numbers' })
     expect(stale()).toBe('false')
-    fireEvent.change(screen.getByLabelText('Range'), { target: { value: '7d' } })
+    await choose(userEvent.setup(), screen.getByLabelText('Range'), 'Last 7 days')
     await expect.poll(stale).toBe('true')
     release()
     await expect.poll(stale).toBe('false')

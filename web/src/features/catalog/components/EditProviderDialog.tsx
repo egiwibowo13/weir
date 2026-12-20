@@ -62,6 +62,7 @@ export function EditProviderDialog({ provider, onClose }: { provider: Provider; 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {showAddress && (
               <Field
+                placeholder="https://api.example.com/v1"
                 label="Address"
                 type="url"
                 value={address}
@@ -71,6 +72,7 @@ export function EditProviderDialog({ provider, onClose }: { provider: Provider; 
             )}
             {showKey && (
               <Field
+                placeholder="Leave empty to keep the current key"
                 label="API key"
                 type="password"
                 autoComplete="off"
@@ -106,6 +108,9 @@ export function EditProviderDialog({ provider, onClose }: { provider: Provider; 
         <Footer>
           {!readOnly && (
             <DeleteButton
+              noun="provider"
+              consequence="Its models and credentials are removed. Routes that use them stop working."
+              error={remove.isError ? server.message : undefined}
               pending={remove.isPending}
               onDelete={() => {
                 update.reset()

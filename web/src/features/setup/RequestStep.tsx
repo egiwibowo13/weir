@@ -7,7 +7,7 @@ import { useFirstRequest, type Connection } from './api'
 import { receivedText } from './requestStatus'
 import { StepFooter, StepHeading } from './Step'
 
-function sample(key: string, model: string) {
+function sample(key: string) {
   return `from openai import OpenAI
 
 client = OpenAI(
@@ -16,7 +16,7 @@ client = OpenAI(
 )
 
 reply = client.chat.completions.create(
-    model=${JSON.stringify(model)},
+    model="auto",
     messages=[{"role": "user",
                "content": "My email is rina@contoh.co.id, say hi"}]
 )`
@@ -34,7 +34,7 @@ export function RequestStep({ connection }: { connection: Connection }) {
       <StepHeading title="Send your first request">
         Point any OpenAI SDK at Weir. Only the base URL and key change.
       </StepHeading>
-      <CodeBlock label="Sample request" code={sample(connection.key.key, connection.route.name)} />
+      <CodeBlock label="Sample request" code={sample(connection.key.key)} />
       <p className="m-0 text-xs text-muted">This key is shown only once. Copy it before you leave this page.</p>
       <div
         role="status"

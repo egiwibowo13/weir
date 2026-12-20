@@ -34,7 +34,6 @@ describe('App', () => {
       'Usage',
       'Settings',
       'Models',
-      'Routes',
     ])
     expect(within(nav).getByRole('link', { name: 'Policies' }).getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull()

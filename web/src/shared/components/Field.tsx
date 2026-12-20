@@ -1,5 +1,8 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '../cn'
+import { Input as InputControl } from '../ui/input'
+import { Label } from '../ui/label'
+import { Textarea as TextareaControl } from '../ui/textarea'
 
 export interface ControlProps {
   id: string
@@ -17,10 +20,7 @@ export interface FieldShellProps {
   className?: string
 }
 
-const controlClass =
-  'box-border w-full rounded-lg border border-input bg-surface px-3 font-[inherit] text-sm font-normal text-ink disabled:bg-page disabled:text-muted aria-invalid:border-danger'
-
-/** Label, hint and error around any control, such as a textarea. */
+/** Label, hint and error around any control. Spread `control` on an Input, Textarea or SelectControl. */
 export function FieldShell({
   label,
   hint,
@@ -34,12 +34,12 @@ export function FieldShell({
   const errorId = error ? `${id}-error` : undefined
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-[13px] font-medium">
+      <Label htmlFor={id} className="text-[13px] font-medium">
         {label}
-      </label>
+      </Label>
       {children({
         id,
-        className: cn(controlClass, size === 'lg' ? 'min-h-11' : 'min-h-10'),
+        className: size === 'lg' ? 'h-11' : '',
         'aria-invalid': error ? true : undefined,
         'aria-describedby': [hintId, errorId].filter(Boolean).join(' ') || undefined,
       })}
@@ -57,13 +57,20 @@ export function FieldShell({
   )
 }
 
-type FieldProps = FieldShellProps & Omit<ComponentProps<'input'>, 'size' | 'className'>
+/** The shadcn input and textarea, with Weir sizing. */
+export const Input = InputControl
+export const Textarea = TextareaControl
+
+type FieldProps = FieldShellProps & Omit<ComponentProps<'input'>, 'size' | 'className' | 'placeholder'> & {
+  /** Every field shows an example or a hint of what to type. */
+  placeholder: string
+}
 
 /** A labelled input. */
 export function Field({ label, hint, error, size, className, ...input }: FieldProps) {
   return (
     <FieldShell label={label} hint={hint} error={error} size={size} className={className}>
-      {(control) => <input type="text" {...input} {...control} />}
+      {(control) => <InputControl type="text" {...input} {...control} />}
     </FieldShell>
   )
 }

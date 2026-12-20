@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
+import { choose } from '../../test/select'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -56,7 +57,7 @@ describe('DetectorsPage', () => {
 
   it('changes the data class', async () => {
     const writes = start()
-    await userEvent.selectOptions(await screen.findByLabelText('Data class of NIK'), 'restricted')
+    await choose(userEvent, await screen.findByLabelText('Data class of NIK'), 'Restricted')
     await waitFor(() => expect(writes).toHaveLength(1))
     expect(writes[0]?.body).toEqual({ data_class: 'restricted' })
   })

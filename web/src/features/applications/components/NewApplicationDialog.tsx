@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Dialog, Field, Select, type PrivacyMode } from '../../../shared/components'
+import { Dialog, Field, ModeCards, Select, type PrivacyMode } from '../../../shared/components'
 import { useConnectApplication, type Application, type Provider } from '../api'
 import { formErrors, kindLabels } from '../format'
 import { NewKey } from './CreateKeyDialog'
-import { FormFooter, modeOptions } from './FormParts'
+import { FormFooter } from './FormParts'
 
 interface NewApplicationDialogProps {
   onClose: () => void
@@ -73,13 +73,14 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
       {created ? (
         <div className="flex flex-col gap-[18px]">
           <p role="status" className="m-0 text-[13px] text-secondary">
-            {`Weir created the route ${created.route.name} with its own provider.`}
+            Weir set up a provider and a model for this application.
           </p>
           <NewKey created={created.key} onDone={() => onCreated(created.application)} />
         </div>
       ) : (
         <form noValidate onSubmit={submit} className="flex flex-col gap-[18px]">
           <Field
+            placeholder="For example, Support Copilot"
             label="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -87,13 +88,15 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
           />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
+              placeholder="Select a provider"
               label="Provider"
               value={kind}
-              onChange={(e) => pick(e.target.value as Kind)}
+              onValueChange={(value) => pick(value as Kind)}
               options={kindOptions}
               error={errors.provider_kind}
             />
             <Field
+              placeholder="The name your provider uses"
               label="Model name"
               hint="As the provider names it"
               value={model}
@@ -103,6 +106,7 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
           </div>
           {needsAddress && (
             <Field
+              placeholder="https://api.example.com/v1"
               label="API address"
               type="url"
               autoComplete="off"
@@ -114,6 +118,7 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
           )}
           {!isLocal && (
             <Field
+              placeholder="Paste your key"
               label="API key"
               type="password"
               autoComplete="off"
@@ -127,16 +132,9 @@ export function NewApplicationDialog({ onClose, onCreated }: NewApplicationDialo
               error={errors.api_key}
             />
           )}
-          <Select
-            label="Privacy mode"
-            value={mode}
-            onChange={(e) => setMode(e.target.value as PrivacyMode)}
-            options={modeOptions}
-            error={errors.mode}
-          />
+          <ModeCards label="Privacy mode" value={mode} onChange={setMode} error={errors.mode} />
           <span className="text-xs text-muted">
-            Weir adds a provider, a route named after the application and a first key. If the route name is taken, Weir
-            adds a number. You can change all of it on the application page.
+            Weir adds a provider, a model and a first key. You can change all of it on the application page.
           </span>
           <FormFooter submitLabel="Create application" pending={create.isPending} onCancel={onClose} message={server.message} />
         </form>

@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { choose } from '../../test/select'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -108,6 +109,9 @@ interface Server {
   usage?: () => Response
   setup?: () => Response
   routes?: unknown[]
+  providers?: unknown[]
+  models?: unknown[]
+  given?: string[]
   path?: string
   write?: (method: string, path: string, body: unknown) => Response | Promise<Response>
 }
@@ -119,6 +123,9 @@ function start({
   usage: usageAnswer = () => json(usage),
   setup = () => json(setupOf()),
   routes: routeList = [route],
+  providers: providerList = [provider],
+  models: modelList = [model, fallbackModel],
+  given = [],
   path: startPath = '/applications/app1',
   write,
 }: Server = {}) {
@@ -135,8 +142,9 @@ function start({
     if (path === '/applications/app1/keys') return page(keys)
     if (path === '/applications/app1/setup') return setup()
     if (path === '/routes') return page(routeList)
-    if (path === '/models') return page([model, fallbackModel])
-    if (path === '/providers') return page([provider])
+    if (path === '/models') return page(modelList)
+    if (path === '/applications/app1/models') return json({ model_ids: given })
+    if (path === '/providers') return page(providerList)
     if (path === '/usage') return usageAnswer()
     return notFound()
   })
@@ -221,12 +229,12 @@ describe('Applications', () => {
     expect(dialog.getByText('Enter the API key')).toBeTruthy()
     await user.type(dialog.getByLabelText('API key'), 'sk-ant-test')
     await user.type(dialog.getByLabelText('Model name'), 'claude-sonnet')
-    await user.selectOptions(dialog.getByLabelText('Privacy mode'), 'strict')
+    await user.click(dialog.getByRole('radio', { name: 'Strict' }))
     await user.click(dialog.getByRole('button', { name: 'Create application' }))
 
     const shown = within(await screen.findByRole('dialog', { name: 'Your new key' }))
     expect(shown.getByText('wr_live_aa_secret')).toBeTruthy()
-    expect(shown.getByText(/Weir created the route claims/)).toBeTruthy()
+    expect(shown.getByText(/Weir set up a provider and a model/)).toBeTruthy()
     expect(writes[0]).toEqual({
       method: 'POST',
       path: '/connections',
@@ -258,36 +266,38 @@ describe('Applications', () => {
   })
 
   it('sends only the changed settings', async () => {
-    const { writes, user } = start({ write: () => json(app) })
-    await user.click(await screen.findByRole('button', { name: 'Edit settings' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Edit Support Copilot' }))
-    await user.clear(dialog.getByLabelText('Tag requests with'))
-    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    const { writes, user } = start({ path: '/applications/app1?tab=settings', write: () => json(app) })
+    await user.clear(await screen.findByLabelText('Tag requests with'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(writes).toEqual([{ method: 'PATCH', path: '/applications/app1', body: { tags: {} } }])
   })
 
   it('asks again before it deletes', async () => {
-    const { writes, user } = start({ write: () => new Response(null, { status: 204 }) })
-    await user.click(await screen.findByRole('button', { name: 'Edit settings' }))
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    const { writes, user } = start({ path: '/applications/app1?tab=settings', write: () => new Response(null, { status: 204 }) })
+    await user.click(await screen.findByRole('button', { name: 'Delete application' }))
     expect(writes).toHaveLength(0)
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep application' }))
+    const confirm = await screen.findByRole('alertdialog', { name: 'Delete Support Copilot?' })
+    // Cancel has the focus, so Enter never deletes.
+    expect(document.activeElement).toBe(within(confirm).getByRole('button', { name: 'Cancel' }))
 
-    await user.click(screen.getByRole('button', { name: 'Keep application' }))
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(writes).toHaveLength(0)
 
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
-    await user.click(screen.getByRole('button', { name: 'Delete now' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Delete application' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete application' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(writes[0]).toMatchObject({ method: 'DELETE', path: '/applications/app1' })
   })
 
   it('changes the privacy mode', async () => {
-    const { writes, user } = start({ write: () => json({ ...app, mode: 'strict' }) })
-    const group = within(await screen.findByRole('group', { name: 'Privacy mode' }))
-    await user.click(group.getByRole('button', { name: 'Strict' }))
+    const { writes, user } = start({ path: '/applications/app1?tab=privacy', write: () => json({ ...app, mode: 'strict' }) })
+    const group = within(await screen.findByRole('radiogroup', { name: 'Privacy mode' }))
+    await user.click(group.getByRole('radio', { name: 'Strict' }))
+    expect(writes).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Review change' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Switch to Strict?' })).getByRole('button', { name: 'Switch mode' }))
 
     await waitFor(() => expect(writes).toEqual([{ method: 'PATCH', path: '/applications/app1', body: { mode: 'strict' } }]))
   })
@@ -300,7 +310,7 @@ describe('Applications', () => {
     await user.click(await screen.findByRole('button', { name: 'Create key' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Create API key' }))
     await user.type(dialog.getByLabelText('Key name'), 'Mobile app')
-    await user.selectOptions(dialog.getByLabelText('Expires'), '')
+    await choose(user, dialog.getByLabelText('Expires'), 'Never')
     await user.type(dialog.getByLabelText('Rate limit'), '300 per minute')
     await user.click(dialog.getByRole('button', { name: 'Create key' }))
 
@@ -348,7 +358,7 @@ describe('Applications', () => {
   })
 
   it('revokes a key only after its name is typed', async () => {
-    const { writes, user } = start({ write: () => json({ ...key, revoked_at: '2026-12-15T10:00:00Z' }) })
+    const { writes, user } = start({ path: '/applications/app1?tab=keys', write: () => json({ ...key, revoked_at: '2026-12-15T10:00:00Z' }) })
     await user.click(await screen.findByRole('button', { name: 'Revoke Production' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Revoke this key?' }))
     const confirm = dialog.getByRole('button', { name: 'Revoke key' })
@@ -361,21 +371,43 @@ describe('Applications', () => {
     expect(writes).toEqual([{ method: 'POST', path: '/keys/key1/revoke', body: undefined }])
   })
 
-  it('shows every section of the setup with the route name as the model', async () => {
+  it('shows the overview with auto as the model', async () => {
     start({ setup: () => json(setupOf({ fallback_model: fallbackModel, route: { ...route, fallback_model_id: 'm2' } })) })
 
     expect(await screen.findByRole('heading', { name: 'Support Copilot' })).toBeTruthy()
-    for (const title of ['Overview', 'Privacy', 'Model', 'Provider', 'API keys', 'Limits', 'Quick start']) {
+    for (const title of ['Privacy', 'Model and provider', 'Quick start', 'API keys', 'Limits']) {
       expect(screen.getByRole('heading', { name: title })).toBeTruthy()
     }
-    const model = screen.getByRole('region', { name: 'Model' })
+    const model = screen.getByRole('region', { name: 'Model and provider' })
     expect(within(model).getByText('Claude Haiku (claude-haiku)')).toBeTruthy()
-    expect(within(model).getByText('30 s')).toBeTruthy()
     const limits = screen.getByRole('region', { name: 'Limits' })
-    expect(within(limits).getByText('600')).toBeTruthy()
-    expect(within(limits).getByText('1,000,000')).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Sample request' }).textContent).toContain('model="support-copilot"')
-    expect(screen.getByText(/Weir adds a number/)).toBeTruthy()
+    expect(within(limits).getByText('600 per minute')).toBeTruthy()
+    expect(within(limits).getByText('1,000,000 per minute')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Sample request' }).textContent).toContain('model="auto"')
+    expect(screen.getByText(/Use model auto/)).toBeTruthy()
+  })
+
+  it('shows the breadcrumb and moves between the tabs', async () => {
+    const { user } = start()
+    const crumbs = within(await screen.findByRole('navigation', { name: 'breadcrumb' }))
+    expect(crumbs.getByRole('link', { name: 'All applications' })).toBeTruthy()
+    expect(await crumbs.findByText('Support Copilot')).toBeTruthy()
+
+    await user.click(screen.getByRole('tab', { name: 'Limits' }))
+    expect(await screen.findByLabelText('Requests per minute')).toBeTruthy()
+  })
+
+  it('tells strict mode what the provider is missing', async () => {
+    start({
+      setup: () =>
+        json(
+          setupOf({
+            application: { ...app, mode: 'strict' },
+            provider: { ...provider, posture: { ...provider.posture, zero_retention: 'not_set' } },
+          }),
+        ),
+    })
+    expect((await screen.findByRole('alert')).textContent).toContain('Strict mode needs a provider with zero retention')
   })
 
   it('offers a retry when the setup cannot be loaded', async () => {
@@ -384,12 +416,10 @@ describe('Applications', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 
-  it('changes the route of the application', async () => {
-    const { writes, user } = start({ write: () => json(route) })
-    await user.click(await screen.findByRole('button', { name: 'Edit model settings' }))
-    const dialog = within(await screen.findByRole('dialog', { name: 'Route support-copilot' }))
-    await waitFor(() => expect(dialog.getByLabelText('Fallback')).toBeTruthy())
-    await user.selectOptions(dialog.getByLabelText('Fallback'), 'm2')
+  it('changes the timeout and retries of the route', async () => {
+    const { writes, user } = start({ path: '/applications/app1?tab=model', write: () => json(route) })
+    await user.click(await screen.findByRole('button', { name: 'Edit timeout and retries' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Timeout and retries' }))
     await user.clear(dialog.getByLabelText('Timeout'))
     await user.type(dialog.getByLabelText('Timeout'), '45 s')
     await user.clear(dialog.getByLabelText('Retries'))
@@ -397,15 +427,13 @@ describe('Applications', () => {
     await user.click(dialog.getByRole('button', { name: 'Save changes' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(writes).toEqual([
-      { method: 'PATCH', path: '/routes/r1', body: { fallback_model_id: 'm2', timeout_ms: 45000, max_retries: 4 } },
-    ])
+    expect(writes).toEqual([{ method: 'PATCH', path: '/routes/r1', body: { timeout_ms: 45000, max_retries: 4 } }])
   })
 
   it('checks the route values before saving', async () => {
-    const { writes, user } = start()
-    await user.click(await screen.findByRole('button', { name: 'Edit model settings' }))
-    const dialog = within(await screen.findByRole('dialog', { name: 'Route support-copilot' }))
+    const { writes, user } = start({ path: '/applications/app1?tab=model' })
+    await user.click(await screen.findByRole('button', { name: 'Edit timeout and retries' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Timeout and retries' }))
     await waitFor(() => expect(dialog.getByLabelText('Retries')).toBeTruthy())
     await user.clear(dialog.getByLabelText('Retries'))
     await user.type(dialog.getByLabelText('Retries'), '99')
@@ -417,24 +445,24 @@ describe('Applications', () => {
 
   it('shows a shared route and gives the application its own', async () => {
     const shared = setupOf({ route_shared_with: ['Claims', 'Billing'] })
-    const { writes, user } = start({ setup: () => json(shared), write: () => json({ ...route, id: 'r9' }) })
+    const { writes, user } = start({ path: '/applications/app1?tab=model', setup: () => json(shared), write: () => json({ ...route, id: 'r9' }) })
 
     expect(await screen.findByText('Shared with 2 apps')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Use its own route' }))
+    await user.click(screen.getByRole('button', { name: 'Use its own model setup' }))
     await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: '/applications/app1/own-route', body: undefined }]))
   })
 
   it('shows a route from the file as read only', async () => {
-    start({ setup: () => json(setupOf({ route: { ...route, managed_by_file: true } })) })
+    start({ path: '/applications/app1?tab=model', setup: () => json(setupOf({ route: { ...route, managed_by_file: true } })) })
 
-    const section = await screen.findByRole('region', { name: 'Model' })
+    const section = await screen.findByRole('region', { name: 'Model and provider' })
     expect(within(section).getByText('Set in weir.yaml')).toBeTruthy()
-    expect(within(section).queryByRole('button', { name: 'Edit model settings' })).toBeNull()
-    expect(within(section).queryByRole('button', { name: 'Use its own route' })).toBeNull()
+    expect(within(section).queryByRole('button', { name: 'Change model' })).toBeNull()
+    expect(within(section).queryByRole('button', { name: 'Use its own model setup' })).toBeNull()
   })
 
   it('says the key is only used by this application before it changes', async () => {
-    const { writes, user } = start({ write: () => json(provider) })
+    const { writes, user } = start({ path: '/applications/app1?tab=model', write: () => json(provider) })
     await user.click(await screen.findByRole('button', { name: 'Change API key' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Change API key' }))
 
@@ -452,9 +480,9 @@ describe('Applications', () => {
 
   it('shows a shared provider and gives the application its own key', async () => {
     const shared = setupOf({ provider_shared_with: ['Claims', 'Billing'] })
-    const { writes, user } = start({ setup: () => json(shared), write: () => json({ provider, model, route }) })
+    const { writes, user } = start({ path: '/applications/app1?tab=model', setup: () => json(shared), write: () => json({ provider, model, route }) })
 
-    const section = await screen.findByRole('region', { name: 'Provider' })
+    const section = await screen.findByRole('region', { name: 'Model and provider' })
     expect(within(section).getByText('Shared with 2 apps')).toBeTruthy()
     await user.click(within(section).getByRole('button', { name: 'Use its own key' }))
     await waitFor(() =>
@@ -462,31 +490,196 @@ describe('Applications', () => {
     )
   })
 
+  it('changes the provider by connecting a new one', async () => {
+    const { writes, user } = start({
+      path: '/applications/app1?tab=model',
+      write: (_method, path) => {
+        if (path === '/providers') return json({ ...provider, id: 'prov2', slug: 'support-copilot-openai', kind: 'openai' }, 201)
+        if (path === '/models') return json({ ...model, id: 'm9' }, 201)
+        return json(route)
+      },
+    })
+    await user.click(await screen.findByRole('button', { name: 'Change model' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Change model' }))
+    await choose(user, dialog.getByLabelText('Provider'), 'Connect a new provider')
+    await choose(user, dialog.getByLabelText('Provider type'), 'OpenAI')
+    await user.type(dialog.getByLabelText('API key'), 'sk-new')
+    await user.type(dialog.getByLabelText('Model name'), 'gpt-4o')
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(writes.map((write) => `${write.method} ${write.path}`)).toEqual(['POST /providers', 'POST /models', 'PATCH /routes/r1'])
+    expect(writes[0]!.body).toMatchObject({ kind: 'openai', api_key: 'sk-new', slug: 'support-copilot-openai' })
+    expect(writes[1]!.body).toMatchObject({ provider_id: 'prov2', provider_model: 'gpt-4o', display_name: 'gpt-4o' })
+    expect(writes[2]!.body).toEqual({ primary_model_id: 'm9' })
+  })
+
+  it('picks a model of another provider, and hides the providers of this application', async () => {
+    const other = { ...provider, id: 'prov2', slug: 'team-openai', kind: 'openai', base_url: 'https://llm.example.com/v1' }
+    const own = { ...provider, id: 'prov3', slug: 'support-copilot-leftover', kind: 'openai' }
+    const otherModel = { ...model, id: 'm5', slug: 'team-gpt', provider_id: 'prov2', provider_model: 'gpt-4o', display_name: 'GPT 4o' }
+    const ownModel = { ...model, id: 'm6', slug: 'own', provider_id: 'prov3', provider_model: 'old', display_name: 'Old' }
+    const { writes, user } = start({
+      path: '/applications/app1?tab=model',
+      providers: [provider, other, own],
+      models: [model, otherModel, ownModel],
+      routes: [route, { ...route, id: 'r5', name: 'own', primary_model_id: 'm6', used_by: ['Support Copilot'] }],
+      write: () => json(route),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Change model' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Change model' }))
+    await user.click(dialog.getByLabelText('Provider'))
+    const list = await screen.findByRole('listbox')
+    expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      expect.stringContaining('in use now'),
+      expect.stringContaining('Connect a new provider'),
+      expect.stringContaining('llm.example.com/v1'),
+    ])
+    await user.click(within(list).getAllByRole('option')[2]!)
+
+    expect(dialog.getByLabelText('Model').textContent).toContain('GPT 4o')
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(writes).toEqual([{ method: 'PATCH', path: '/routes/r1', body: { primary_model_id: 'm5' } }]))
+  })
+
+  it('lists the models of the application and adds one from another provider', async () => {
+    const other = { ...provider, id: 'prov2', slug: 'team-openai', kind: 'openai' }
+    const added = { ...model, id: 'm5', slug: 'team-gpt', provider_id: 'prov2', provider_model: 'gpt-4o', display_name: 'GPT 4o' }
+    const { user } = start({
+      path: '/applications/app1?tab=model',
+      providers: [provider, other],
+      models: [model, fallbackModel, added],
+      given: ['m5'],
+      write: () => new Response(null, { status: 204 }),
+    })
+    const panel = within(await screen.findByRole('region', { name: 'Models' }))
+    expect(await panel.findByText('GPT 4o')).toBeTruthy()
+    expect(panel.getAllByText('Default')).toHaveLength(1)
+    await user.click(panel.getByRole('button', { name: 'Add model' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add model' }))
+    // The model that is there already cannot be picked twice.
+    await user.click(dialog.getByLabelText('Provider'))
+    await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: /Connect a new provider/ }))
+    expect(dialog.queryByLabelText('Fallback model')).toBeNull()
+  })
+
+  it('takes a model away from the application after a confirmation', async () => {
+    const added = { ...model, id: 'm5', slug: 'team-gpt', provider_model: 'gpt-4o', display_name: 'GPT 4o' }
+    const { writes, user } = start({
+      path: '/applications/app1?tab=model',
+      models: [model, fallbackModel, added],
+      given: ['m5'],
+      write: () => new Response(null, { status: 204 }),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Remove GPT 4o' }))
+    expect(writes).toEqual([])
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove model' }))
+    await waitFor(() => expect(writes).toEqual([{ method: 'DELETE', path: '/applications/app1/models/m5', body: undefined }]))
+  })
+
+  it('does not connect a provider whose address exists already', async () => {
+    const other = { ...provider, id: 'prov2', slug: 'router', kind: 'openai_compatible', base_url: 'https://router.example.com/v1' }
+    const { writes, user } = start({ path: '/applications/app1?tab=model', providers: [provider, other] })
+    await user.click(await screen.findByRole('button', { name: 'Change model' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Change model' }))
+    await choose(user, dialog.getByLabelText('Provider'), 'Connect a new provider')
+    await choose(user, dialog.getByLabelText('Provider type'), 'OpenAI compatible')
+    await user.type(dialog.getByLabelText('API address'), 'https://Router.example.com/v1/')
+    await user.type(dialog.getByLabelText('API key'), 'sk-new')
+    await user.type(dialog.getByLabelText('Model name'), 'some-model')
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+    expect(await dialog.findByText(/Choose it in the list/)).toBeTruthy()
+    expect(writes).toEqual([])
+  })
+
+  it('tries another provider slug when the first is taken', async () => {
+    const { writes, user } = start({
+      path: '/applications/app1?tab=model',
+      write: (_method, path, body) => {
+        if (path === '/providers' && (body as { slug: string }).slug === 'support-copilot-openai')
+          return json({ error: { code: 'name_taken', message: 'This provider already exists' } }, 409)
+        if (path === '/providers') return json({ ...provider, id: 'prov2' }, 201)
+        if (path === '/models') return json({ ...model, id: 'm9' }, 201)
+        return json(route)
+      },
+    })
+    await user.click(await screen.findByRole('button', { name: 'Change model' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Change model' }))
+    await choose(user, dialog.getByLabelText('Provider'), 'Connect a new provider')
+    await choose(user, dialog.getByLabelText('Provider type'), 'OpenAI')
+    await user.type(dialog.getByLabelText('API key'), 'sk-new')
+    await user.type(dialog.getByLabelText('Model name'), 'gpt-4o')
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const slugs = writes.filter((write) => write.path === '/providers').map((write) => (write.body as { slug: string }).slug)
+    expect(slugs).toEqual(['support-copilot-openai', 'support-copilot-openai-2'])
+  })
+
+  it('adds a new model on another provider when the model is not in the list', async () => {
+    const other = { ...provider, id: 'prov2', slug: 'team-openai', kind: 'openai' }
+    const { writes, user } = start({
+      path: '/applications/app1?tab=model',
+      providers: [provider, other],
+      models: [model],
+      write: (_method, path) => (path === '/models' ? json({ ...model, id: 'm8' }, 201) : json(route)),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Change model' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Change model' }))
+    await choose(user, dialog.getByLabelText('Provider'), 'OpenAI (team-openai)')
+    expect(dialog.queryByLabelText('Model')).toBeNull()
+    await user.type(dialog.getByLabelText('Model name'), 'gpt-4o')
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => expect(writes.map((write) => `${write.method} ${write.path}`)).toEqual(['POST /models', 'PATCH /routes/r1']))
+    expect(writes[0]!.body).toMatchObject({ provider_id: 'prov2', provider_model: 'gpt-4o' })
+  })
+
+  it('removes what it made when the route cannot be changed', async () => {
+    const { writes, user } = start({
+      path: '/applications/app1?tab=model',
+      write: (method, path) => {
+        if (method === 'POST' && path === '/providers') return json({ ...provider, id: 'prov2', slug: 'x', kind: 'openai' }, 201)
+        if (method === 'POST' && path === '/models') return json({ ...model, id: 'm9' }, 201)
+        if (method === 'PATCH') return json({ error: { code: 'conflict', message: 'The route could not change' } }, 409)
+        return new Response(null, { status: 204 })
+      },
+    })
+    await user.click(await screen.findByRole('button', { name: 'Change model' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Change model' }))
+    await choose(user, dialog.getByLabelText('Provider'), 'Connect a new provider')
+    await choose(user, dialog.getByLabelText('Provider type'), 'OpenAI')
+    await user.type(dialog.getByLabelText('API key'), 'sk-new')
+    await user.type(dialog.getByLabelText('Model name'), 'gpt-4o')
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }))
+
+    expect(await dialog.findByText('The route could not change')).toBeTruthy()
+    await waitFor(() => expect(writes.filter((write) => write.method === 'DELETE')).toHaveLength(2))
+    expect(writes.filter((write) => write.method === 'DELETE').map((write) => write.path)).toEqual(['/models/m9', '/providers/prov2'])
+  })
+
   it('does not offer a key change for a provider from the file', async () => {
-    start({ setup: () => json(setupOf({ provider: { ...provider, managed_by_file: true } })) })
-    const section = await screen.findByRole('region', { name: 'Provider' })
+    start({ path: '/applications/app1?tab=model', setup: () => json(setupOf({ provider: { ...provider, managed_by_file: true } })) })
+    const section = await screen.findByRole('region', { name: 'Model and provider' })
     expect(within(section).getByText('Set in weir.yaml')).toBeTruthy()
     expect(within(section).queryByRole('button', { name: 'Change API key' })).toBeNull()
   })
 
   it('changes the highest data class of the model', async () => {
-    const { writes, user } = start({ write: () => json({ ...model, max_class: 'confidential' }) })
-    await user.selectOptions(await screen.findByLabelText('Highest data class for the model'), 'confidential')
+    const { writes, user } = start({ path: '/applications/app1?tab=model', write: () => json({ ...model, max_class: 'confidential' }) })
+    await choose(user, await screen.findByLabelText('Highest data class this model may receive'), 'Up to Confidential')
     await waitFor(() => expect(writes).toEqual([{ method: 'PATCH', path: '/models/m1', body: { max_class: 'confidential' } }]))
   })
 
   it('changes the limits', async () => {
-    const { writes, user } = start({ write: () => json(app) })
-    await user.click(await screen.findByRole('button', { name: 'Edit limits' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Edit limits' }))
-    await user.clear(dialog.getByLabelText('Requests per minute'))
-    await user.clear(dialog.getByLabelText('Tokens per minute'))
-    await user.type(dialog.getByLabelText('Tokens per minute'), '50000')
-    await user.click(dialog.getByRole('button', { name: 'Save limits' }))
+    const { writes, user } = start({ path: '/applications/app1?tab=limits', write: () => json(app) })
+    await user.clear(await screen.findByLabelText('Requests per minute'))
+    await user.clear(screen.getByLabelText('Tokens per minute'))
+    await user.type(screen.getByLabelText('Tokens per minute'), '50000')
+    await user.click(screen.getByRole('button', { name: 'Save limits' }))
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(writes).toEqual([
-      { method: 'PATCH', path: '/applications/app1', body: { rpm_limit: null, tpm_limit: 50000 } },
-    ])
+    await waitFor(() =>
+      expect(writes).toEqual([{ method: 'PATCH', path: '/applications/app1', body: { rpm_limit: null, tpm_limit: 50000 } }]),
+    )
   })
 })

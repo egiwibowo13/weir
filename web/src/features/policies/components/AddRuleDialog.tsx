@@ -79,37 +79,42 @@ export function AddRuleDialog({ taken, onClose, onAdd }: AddRuleDialogProps) {
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
+            placeholder="Select a detector"
             label="When data contains"
             value={when}
-            onChange={(e) => setWhen(e.target.value)}
+            onValueChange={(value) => setWhen(value)}
             options={detectorOptions}
             hint={detectors.isError ? 'Detectors could not be loaded' : undefined}
           />
           <Select
+            placeholder="Select a provider"
             label="And provider is"
             value={provider}
-            onChange={(e) => setProvider(e.target.value)}
+            onValueChange={(value) => setProvider(value)}
             options={providerOptions}
             hint={providers.isError ? 'Providers could not be loaded' : undefined}
           />
           <Select
+            placeholder="Select applications"
             label="For applications"
             value={application}
-            onChange={(e) => setApplication(e.target.value)}
+            onValueChange={(value) => setApplication(value)}
             options={applicationOptions}
             hint={applications.isError ? 'Applications could not be loaded' : undefined}
           />
           <Select
+            placeholder="Select an action"
             label="Then"
             value={action}
-            onChange={(e) => setAction(e.target.value as ActionId)}
+            onValueChange={(value) => setAction(value as ActionId)}
             options={actionOptions}
           />
           {action === 'route' && (
             <Select
+              placeholder="Select a route"
               label="Local route"
               value={target}
-              onChange={(e) => setTarget(e.target.value)}
+              onValueChange={(value) => setTarget(value)}
               options={routeOptions}
               error={error?.startsWith('Choose') ? error : undefined}
               hint={routes.isError ? 'Routes could not be loaded' : undefined}

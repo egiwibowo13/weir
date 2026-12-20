@@ -1,8 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { useApplicationOptions, type Filters } from '../api'
+import { Input, SelectControl } from '../../../shared/components'
 import { dataClassNames, decisionNames } from '../format'
-
-const control = 'h-[38px] rounded-lg border border-input bg-surface px-2.5 text-[13px] text-ink'
 
 function Labelled({ label, className, children }: { label: string; className?: string; children: (id: string) => ReactNode }) {
   const id = useId()
@@ -23,63 +22,49 @@ export function EventFilters({ filters, onChange }: { filters: Filters; onChange
     <div role="group" aria-label="Filters" className="flex flex-wrap items-end gap-2.5">
       <Labelled label="Application">
         {(id) => (
-          <select
+          <SelectControl
+            placeholder="All applications"
             id={id}
-            className={`${control} min-w-[170px]`}
+            className="w-auto min-w-[170px]"
             value={filters.applicationId}
-            onChange={(event) => onChange({ ...filters, applicationId: event.target.value })}
-          >
-            <option value="">All applications</option>
-            {applications.data?.map((application) => (
-              <option key={application.id} value={application.id}>
-                {application.name}
-              </option>
-            ))}
-          </select>
+            onValueChange={(value) => onChange({ ...filters, applicationId: value })}
+            options={[
+              { value: '', label: 'All applications' },
+              ...(applications.data ?? []).map((application) => ({ value: application.id, label: application.name })),
+            ]}
+          />
         )}
       </Labelled>
       <Labelled label="Data class">
         {(id) => (
-          <select
+          <SelectControl
+            placeholder="Any data class"
             id={id}
-            className={`${control} min-w-[140px]`}
+            className="w-auto min-w-[140px]"
             value={filters.dataClass}
-            onChange={(event) => onChange({ ...filters, dataClass: event.target.value as Filters['dataClass'] })}
-          >
-            <option value="">Any</option>
-            {Object.entries(dataClassNames).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+            onValueChange={(value) => onChange({ ...filters, dataClass: value as Filters['dataClass'] })}
+            options={[{ value: '', label: 'Any' }, ...Object.entries(dataClassNames).map(([value, label]) => ({ value, label }))]}
+          />
         )}
       </Labelled>
       <Labelled label="Decision">
         {(id) => (
-          <select
+          <SelectControl placeholder="Any decision"
             id={id}
-            className={`${control} min-w-[140px]`}
+            className="w-auto min-w-[140px]"
             value={filters.decision}
-            onChange={(event) => onChange({ ...filters, decision: event.target.value as Filters['decision'] })}
-          >
-            <option value="">Any</option>
-            {Object.entries(decisionNames).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+            onValueChange={(value) => onChange({ ...filters, decision: value as Filters['decision'] })}
+            options={[{ value: '', label: 'Any' }, ...Object.entries(decisionNames).map(([value, label]) => ({ value, label }))]}
+          />
         )}
       </Labelled>
       <Labelled label="Search" className="flex-[1_1_200px]">
         {(id) => (
-          <input
+          <Input
             id={id}
             type="search"
             maxLength={200}
             placeholder="Event ID or rule name"
-            className={control}
             value={filters.search}
             onChange={(event) => onChange({ ...filters, search: event.target.value })}
           />

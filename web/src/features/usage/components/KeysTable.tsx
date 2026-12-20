@@ -1,5 +1,5 @@
 import { cn } from '../../../shared/cn'
-import { Card, Table } from '../../../shared/components'
+import { Card, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../shared/components'
 import type { KeyUsage } from '../api'
 import { budgetShare, compact, costText, count, lastUsed, maskedKey, money } from '../format'
 
@@ -13,24 +13,23 @@ export function KeysTable({ keys, selectedId, onSelect }: KeysTableProps) {
   return (
     <Card title="By API key" actions={<span className="text-xs text-muted">Select a key to see its details</span>}>
       <Table label="Usage by API key" minWidth={980} bordered>
-        <thead>
-          <tr>
-            <th scope="col" className="w-[26%]">Key</th>
-            <th scope="col" className="w-[20%]">Application</th>
-            <th scope="col">Requests</th>
-            <th scope="col">Tokens in</th>
-            <th scope="col">Tokens out</th>
-            <th scope="col" className="w-[16%]">Cost and budget</th>
-            <th scope="col">Last used</th>
-          </tr>
-        </thead>
-        <tbody>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[26%]">Key</TableHead>
+            <TableHead className="w-[20%]">Application</TableHead>
+            <TableHead>Requests</TableHead>
+            <TableHead>Tokens in</TableHead>
+            <TableHead>Tokens out</TableHead>
+            <TableHead className="w-[16%]">Cost and budget</TableHead>
+            <TableHead>Last used</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {keys.map((key) => {
             const selected = key.api_key_id === selectedId
-            const cellClass = cn(selected && 'bg-[#F2F8F7]')
             return (
-              <tr key={key.api_key_id}>
-                <th scope="row" className={cellClass}>
+              <TableRow key={key.api_key_id} selected={selected} onActivate={() => onSelect(key.api_key_id)}>
+                <TableHead scope="row">
                   <button
                     type="button"
                     aria-pressed={selected}
@@ -41,19 +40,19 @@ export function KeysTable({ keys, selectedId, onSelect }: KeysTableProps) {
                     <span className="font-semibold">{key.name}</span>
                     <span className="font-mono text-xs font-normal text-muted">{maskedKey(key)}</span>
                   </button>
-                </th>
-                <td className={cellClass}>{key.application}</td>
-                <td className={cn('font-mono', cellClass)}>{count(key.requests)}</td>
-                <td className={cn('font-mono', cellClass)}>{compact(key.tokens_in)}</td>
-                <td className={cn('font-mono', cellClass)}>{compact(key.tokens_out)}</td>
-                <td className={cellClass}>
+                </TableHead>
+                <TableCell>{key.application}</TableCell>
+                <TableCell className="font-mono">{count(key.requests)}</TableCell>
+                <TableCell className="font-mono">{compact(key.tokens_in)}</TableCell>
+                <TableCell className="font-mono">{compact(key.tokens_out)}</TableCell>
+                <TableCell>
                   <CostAndBudget keyUsage={key} />
-                </td>
-                <td className={cellClass}>{lastUsed(key.last_used_at)}</td>
-              </tr>
+                </TableCell>
+                <TableCell>{lastUsed(key.last_used_at)}</TableCell>
+              </TableRow>
             )
           })}
-        </tbody>
+        </TableBody>
       </Table>
     </Card>
   )

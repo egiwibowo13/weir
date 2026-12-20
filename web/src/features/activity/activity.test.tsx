@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { choose } from '../../test/select'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -116,8 +117,8 @@ describe('ActivityPage', () => {
   it('filters the list and the export', async () => {
     const { user, queries } = start()
     await screen.findByRole('table')
-    await user.selectOptions(screen.getByLabelText('Decision'), 'blocked')
-    await user.selectOptions(screen.getByLabelText('Application'), 'app1')
+    await choose(user, screen.getByLabelText('Decision'), 'Blocked')
+    await choose(user, screen.getByLabelText('Application'), 'Claims Assistant')
     await user.type(screen.getByLabelText('Search'), 'secrets')
     await waitFor(() => expect(queries.at(-1)?.get('q')).toBe('secrets'))
     expect(queries.at(-1)?.get('decision')).toBe('blocked')
@@ -153,7 +154,7 @@ describe('ActivityPage', () => {
   it('shows the empty and filtered empty states', async () => {
     const { user } = start({ events: () => json({ data: [], next_cursor: null }) })
     expect(await screen.findByText('No events yet')).toBeTruthy()
-    await user.selectOptions(screen.getByLabelText('Data class'), 'public')
+    await choose(user, screen.getByLabelText('Data class'), 'Public')
     expect(await screen.findByText('No events match these filters')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(await screen.findByText('No events yet')).toBeTruthy()

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { ApiError, type Schemas } from '../../shared/api'
-import { Button, buttonClass, Field, FieldShell } from '../../shared/components'
+import { Button, buttonClass, Field, FieldShell, Input } from '../../shared/components'
 import { cn } from '../../shared/cn'
 import { paths } from '../../shared/paths'
 import { useConnect, type Connection, type Mode, type ProviderKind } from './api'
@@ -42,17 +42,6 @@ const modes: { value: Mode; name: string; note: string; recommended?: boolean }[
   { value: 'balanced', name: 'Balanced', note: 'Mask personal data and keep restricted data local' },
   { value: 'strict', name: 'Strict', note: 'Block anything Weir cannot check with confidence' },
 ]
-
-/** The route name the server gives the application: its name as a slug. */
-function routeName(name: string) {
-  return (
-    name
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'your-application'
-  )
-}
 
 interface ConnectStepProps {
   /** A provider that exists already, for a wizard that stopped before the connection. */
@@ -142,9 +131,9 @@ export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
               size="lg"
             >
               {(control) => (
-                <input
+                <Input
                   {...control}
-                  className={cn(control.className, 'font-mono! text-[13px]!')}
+                  className={cn(control.className, 'font-mono text-[13px]')}
                   type="url"
                   autoComplete="off"
                   placeholder="https://api.example.com/v1"
@@ -168,9 +157,9 @@ export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
             size="lg"
           >
             {(control) => (
-              <input
+              <Input
                 {...control}
-                className={cn(control.className, 'font-mono! text-[13px]!')}
+                className={cn(control.className, 'font-mono text-[13px]')}
                 type={local ? 'url' : 'password'}
                 autoComplete="off"
                 // An API key is not a login. These keep password managers away.
@@ -194,9 +183,9 @@ export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
         size="lg"
       >
         {(control) => (
-          <input
+          <Input
             {...control}
-            className={cn(control.className, 'font-mono! text-[13px]!')}
+            className={cn(control.className, 'font-mono text-[13px]')}
             type="text"
             autoComplete="off"
             placeholder="Type the model name"
@@ -213,10 +202,8 @@ export function ConnectStep({ existing, onConnected }: ConnectStepProps) {
           <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-[140px_1fr]">
             <dt className="text-muted">Data class limit</dt>
             <dd className="m-0">Internal. The model may receive data up to this class.</dd>
-            <dt className="text-muted">Route</dt>
-            <dd className="m-0">
-              <span className="font-mono">{routeName(name)}</span>, with this model and no fallback. Weir adds a number if the name is taken.
-            </dd>
+            <dt className="text-muted">Fallback</dt>
+            <dd className="m-0">None. You can add one later on the application page.</dd>
           </dl>
           <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
             <legend className="mb-2.5 p-0 text-[13px] font-medium">How careful should Weir be?</legend>

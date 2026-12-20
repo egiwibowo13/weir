@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Dialog, FieldShell } from '../../../shared/components'
+import { Dialog, FieldShell, Input } from '../../../shared/components'
 import { useRevokeKey, type ApiKey, type Application } from '../api'
 import { formErrors, maskedKey, requestCount } from '../format'
 import { FormFooter } from './FormParts'
@@ -49,7 +49,7 @@ export function RevokeKeyDialog({ application, apiKey, requests, onClose }: Revo
           }
         >
           {(control) => (
-            <input
+            <Input
               type="text"
               {...control}
               autoComplete="off"

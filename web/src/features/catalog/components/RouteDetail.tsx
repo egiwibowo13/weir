@@ -40,6 +40,7 @@ export function RouteDetail({ route, primary, fallback, onEdit }: RouteDetailPro
         </div>
         <form noValidate onSubmit={submit} className="flex flex-wrap items-start gap-2.5">
           <Field
+            placeholder="30 s"
             label="Timeout"
             className="w-28"
             disabled={route.managed_by_file}
@@ -48,6 +49,7 @@ export function RouteDetail({ route, primary, fallback, onEdit }: RouteDetailPro
             error={timeoutMs === undefined ? timeoutError : server.fields.timeout_ms}
           />
           <Field
+            placeholder="2"
             label="Retries"
             className="w-24"
             inputMode="numeric"

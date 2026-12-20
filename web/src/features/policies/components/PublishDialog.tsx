@@ -57,7 +57,7 @@ export function PublishDialog({ draft, activeVersion, onClose, onPublished }: Pu
             </>
           )}
         </div>
-        <Field label="Note for this version" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+        <Field placeholder="What changed in this version" label="Note for this version" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
         {publish.isError && (
           <p role="alert" className="m-0 text-[13px] text-danger">
             {errorMessage(publish.error)}

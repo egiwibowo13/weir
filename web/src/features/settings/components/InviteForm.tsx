@@ -56,6 +56,7 @@ export function InviteForm() {
           }}
         >
           <Field
+            placeholder="The link appears here"
             label="Invite link"
             readOnly
             value={created.invite_url}

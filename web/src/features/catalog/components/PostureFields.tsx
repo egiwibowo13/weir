@@ -55,17 +55,19 @@ export function PostureFields({ values, onChange, errors, local }: PostureFields
           error={errors.location}
         />
         <Select
+          placeholder="Select an option"
           label="Zero retention"
           value={values.zero_retention}
-          onChange={(e) => set({ zero_retention: e.target.value as PostureValues['zero_retention'] })}
+          onValueChange={(value) => set({ zero_retention: value as PostureValues['zero_retention'] })}
           options={zeroRetentionOptions}
           hint={local ? 'Choose Local only when this server is yours' : undefined}
           error={errors.zero_retention}
         />
         <Select
+          placeholder="Select an option"
           label="Used for training"
           value={values.training_use}
-          onChange={(e) => set({ training_use: e.target.value as PostureValues['training_use'] })}
+          onValueChange={(value) => set({ training_use: value as PostureValues['training_use'] })}
           options={trainingOptions}
           error={errors.training_use}
         />

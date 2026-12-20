@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { choose } from '../../test/select'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -69,7 +70,7 @@ describe('UsagePage', () => {
   it('asks again for another range', async () => {
     const urls = start()
     await screen.findByRole('rowheader', { name: /Production/ })
-    await userEvent.selectOptions(screen.getByLabelText('Range'), '7d')
+    await choose(userEvent, screen.getByLabelText('Range'), 'Last 7 days')
     await waitFor(() => expect(urls.some((url) => url.searchParams.get('range') === '7d')).toBe(true))
   })
 
@@ -137,8 +138,8 @@ describe('cost and budget', () => {
     expect(writes).toEqual([])
 
     await userEvent.type(screen.getByLabelText('Monthly budget'), '$1,500')
-    await userEvent.selectOptions(screen.getByLabelText('When the budget runs out'), 'local')
-    await userEvent.selectOptions(screen.getByLabelText('Alert me at'), '90')
+    await choose(userEvent, screen.getByLabelText('When the budget runs out'), 'Switch to local models')
+    await choose(userEvent, screen.getByLabelText('Alert me at'), '90% of budget')
     await userEvent.click(screen.getByRole('button', { name: 'Save budget' }))
     await waitFor(() =>
       expect(writes).toEqual([

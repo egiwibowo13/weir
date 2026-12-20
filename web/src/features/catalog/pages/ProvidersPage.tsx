@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Card, Chip, EmptyState, ErrorState, Loading, PageHeader, Table, type ChipTone } from '../../../shared/components'
+import { Button, Card, Chip, EmptyState, ErrorState, Input, Loading, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type ChipTone } from '../../../shared/components'
 import { cn } from '../../../shared/cn'
 import { useModels, useProviders, useRoutes, type Model, type Provider, type Route } from '../api'
 import { ConnectProviderDialog } from '../components/ConnectProviderDialog'
@@ -82,30 +82,30 @@ export function ProvidersPage() {
 function ProviderTable({ providers, onOpen }: { providers: Provider[]; onOpen: (id: string) => void }) {
   return (
     <Table label="Providers" minWidth={820} bordered>
-      <thead>
-        <tr>
+      <TableHeader>
+        <TableRow>
           {['Provider', 'Status', 'Location', 'Zero retention', 'Used for training', 'Last verified'].map((heading) => (
-            <th key={heading} scope="col">
+            <TableHead key={heading}>
               {heading}
-            </th>
+            </TableHead>
           ))}
-        </tr>
-      </thead>
-      <tbody>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {providers.map((provider) => {
           const [status, dot] = health[provider.health]
           const { posture } = provider
           return (
-            <tr key={provider.id}>
-              <th scope="row">
+            <TableRow key={provider.id} onActivate={() => onOpen(provider.id)}>
+              <TableHead scope="row">
                 <div className="flex flex-col items-start gap-1">
                   <button type="button" className={cn(nameButton, 'font-semibold')} onClick={() => onOpen(provider.id)}>
                     {providerName(provider)}
                   </button>
                   {provider.managed_by_file && <ManagedChip />}
                 </div>
-              </th>
-              <td>
+              </TableHead>
+              <TableCell>
                 {provider.enabled ? (
                   <span className="inline-flex items-center gap-1.5">
                     <span aria-hidden="true" className={cn('size-2 rounded-full', dot)} />
@@ -114,15 +114,15 @@ function ProviderTable({ providers, onOpen }: { providers: Provider[]; onOpen: (
                 ) : (
                   <span className="text-muted">Turned off</span>
                 )}
-              </td>
-              <td>{posture.location || <span className="text-muted">Not set</span>}</td>
-              <td>
+              </TableCell>
+              <TableCell>{posture.location || <span className="text-muted">Not set</span>}</TableCell>
+              <TableCell>
                 <Chip tone={retentionTones[posture.zero_retention]}>
                   {zeroRetentionOptions.find((option) => option.value === posture.zero_retention)?.label}
                 </Chip>
-              </td>
-              <td>{trainingOptions.find((option) => option.value === posture.training_use)?.label}</td>
-              <td>
+              </TableCell>
+              <TableCell>{trainingOptions.find((option) => option.value === posture.training_use)?.label}</TableCell>
+              <TableCell>
                 {posture.verified_at ? (
                   formatDate(posture.verified_at)
                 ) : posture.zero_retention === 'local_only' ? (
@@ -130,11 +130,11 @@ function ProviderTable({ providers, onOpen }: { providers: Provider[]; onOpen: (
                 ) : (
                   <span className="text-warning">Not verified yet</span>
                 )}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           )
         })}
-      </tbody>
+      </TableBody>
     </Table>
   )
 }
@@ -188,12 +188,12 @@ function ModelsCard({ models, providers, onAdd, onOpen }: ModelsCardProps) {
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-[13px] text-muted">
             Search
-            <input
+            <Input
               type="search"
               placeholder="Model name"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-9 w-[220px] rounded-lg border border-input bg-surface px-2.5 text-[13px] text-ink"
+              className="h-9 w-[220px] text-[13px]"
             />
           </label>
           <Button size="sm" onClick={onAdd} disabled={providers.length === 0}>
@@ -215,48 +215,48 @@ function ModelsCard({ models, providers, onAdd, onOpen }: ModelsCardProps) {
         <EmptyState title="No models match your search" />
       ) : (
         <Table label="Models" minWidth={820} bordered>
-          <thead>
-            <tr>
+          <TableHeader>
+            <TableRow>
               {['Model', 'Provider', 'Owned by', 'Allowed data', 'Latency p95', 'Cost per 1M in', 'Enabled'].map((heading) => (
-                <th key={heading} scope="col">
+                <TableHead key={heading}>
                   {heading}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {shown!.map((model) => {
               const provider = byId.get(model.provider_id)
               return (
-                <tr key={model.id}>
-                  <td>
+                <TableRow key={model.id} onActivate={() => onOpen(model.id)}>
+                  <TableCell>
                     <div className="flex flex-col items-start gap-1">
                       <button type="button" className={cn(nameButton, 'font-medium')} onClick={() => onOpen(model.id)}>
                         {model.display_name}
                       </button>
                       {model.managed_by_file && <ManagedChip />}
                     </div>
-                  </td>
-                  <td>{provider ? providerName(provider) : 'Unknown'}</td>
-                  <td>{owner(owners.get(model.id))}</td>
-                  <td>{classLabel(model.max_class)}</td>
-                  <td className="font-mono">
+                  </TableCell>
+                  <TableCell>{provider ? providerName(provider) : 'Unknown'}</TableCell>
+                  <TableCell>{owner(owners.get(model.id))}</TableCell>
+                  <TableCell>{classLabel(model.max_class)}</TableCell>
+                  <TableCell className="font-mono">
                     {model.latency_p95_ms === null
                       ? 'No data'
                       : model.latency_p95_ms < 1000
                         ? `${model.latency_p95_ms} ms`
                         : `${(model.latency_p95_ms / 1000).toFixed(1)} s`}
-                  </td>
-                  <td className="font-mono">{price(model)}</td>
-                  <td>
+                  </TableCell>
+                  <TableCell className="font-mono">{price(model)}</TableCell>
+                  <TableCell>
                     <span className={cn('font-medium', model.enabled ? 'text-primary' : 'text-muted')}>
                       {model.enabled ? 'Yes' : 'No'}
                     </span>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
+          </TableBody>
         </Table>
       )}
       <p className="m-0 text-xs text-muted">Prices are estimates you set. Weir uses them for cost tracking only.</p>

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Button, Chip, Toggle } from '../../../shared/components'
+import { Button, Chip, ConfirmDialog, Toggle } from '../../../shared/components'
 
 export function FormError({ message }: { message: string }) {
   return (
@@ -31,20 +31,36 @@ export function EnabledField({ checked, onChange }: { checked: boolean; onChange
   )
 }
 
-/** Delete asks once more before it happens. */
-export function DeleteButton({ onDelete, pending }: { onDelete: () => void; pending: boolean }) {
-  const [asked, setAsked] = useState(false)
+interface DeleteButtonProps {
+  /** What is deleted, such as "route". Used in the confirmation text. */
+  noun: string
+  /** What follows from it, shown in the confirmation. */
+  consequence: string
+  onDelete: () => void
+  pending: boolean
+  error?: string
+}
+
+/** Delete opens a confirmation popup before anything happens. */
+export function DeleteButton({ noun, consequence, onDelete, pending, error }: DeleteButtonProps) {
+  const [asking, setAsking] = useState(false)
   return (
-    <Button
-      className="mr-auto text-danger"
-      disabled={pending}
-      onClick={() => {
-        if (asked) onDelete()
-        setAsked(!asked)
-      }}
-    >
-      {asked ? 'Confirm delete' : 'Delete'}
-    </Button>
+    <>
+      <Button className="mr-auto text-danger" onClick={() => setAsking(true)}>
+        Delete
+      </Button>
+      {asking && (
+        <ConfirmDialog
+          title={`Delete this ${noun}?`}
+          description={consequence}
+          confirmLabel={`Delete ${noun}`}
+          pending={pending}
+          error={error}
+          onConfirm={onDelete}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
   )
 }
 

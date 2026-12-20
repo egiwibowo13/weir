@@ -67,13 +67,15 @@ export function ConnectProviderDialog({ onClose }: { onClose: () => void }) {
       <form noValidate onSubmit={submit} className="flex flex-col gap-[18px]">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
+            placeholder="Select a provider"
             label="Provider"
             value={kind}
-            onChange={(e) => pick(e.target.value as ProviderKind)}
+            onValueChange={(value) => pick(value as ProviderKind)}
             options={kindOptions}
             error={server.fields.kind}
           />
           <Field
+            placeholder="For example, OpenAI production"
             label="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -92,6 +94,7 @@ export function ConnectProviderDialog({ onClose }: { onClose: () => void }) {
           )}
           {kind !== 'ollama' && (
             <Field
+              placeholder="Paste your key"
               label="API key"
               type="password"
               autoComplete="off"

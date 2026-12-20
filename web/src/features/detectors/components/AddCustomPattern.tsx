@@ -88,6 +88,7 @@ export function AddCustomPattern({ nameRef }: { nameRef?: Ref<HTMLInputElement> 
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
           <Field
+            placeholder="For example, Member number"
             label="Name"
             ref={nameRef}
             value={name}
@@ -96,6 +97,7 @@ export function AddCustomPattern({ nameRef }: { nameRef?: Ref<HTMLInputElement> 
             error={formError.name ?? saveFields.name}
           />
           <Field
+            placeholder="For example, MBR\d+"
             label="Pattern"
             value={pattern}
             spellCheck={false}
@@ -106,10 +108,11 @@ export function AddCustomPattern({ nameRef }: { nameRef?: Ref<HTMLInputElement> 
             error={patternError}
           />
           <Select
+            placeholder="Select a data class"
             label="Data class"
             value={dataClass}
             options={classOptions}
-            onChange={(event) => setDataClass(event.target.value as NewCustomDetector['data_class'])}
+            onValueChange={(value) => setDataClass(value as NewCustomDetector['data_class'])}
           />
         </div>
         <Field

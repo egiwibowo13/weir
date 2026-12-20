@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { cn } from '../../../shared/cn'
-import { ErrorState, Loading, PageHeader } from '../../../shared/components'
+import { ErrorState, Loading, PageHeader, SelectControl } from '../../../shared/components'
 import { useOverview, type Range } from '../api'
 import { AlertsBanner } from '../components/AlertsBanner'
 import { Dashboard } from '../components/Dashboard'
@@ -32,18 +32,14 @@ export function OverviewPage() {
             <label htmlFor={rangeId} className="text-[13px] text-muted">
               Range
             </label>
-            <select
+            <SelectControl
+              placeholder="Select a range"
               id={rangeId}
               value={range}
-              onChange={(event) => setRange(event.target.value as Range)}
-              className="h-10 rounded-lg border border-input bg-surface px-3 text-[13px] text-ink"
-            >
-              {Object.entries(ranges).map(([value, { option }]) => (
-                <option key={value} value={value}>
-                  {option}
-                </option>
-              ))}
-            </select>
+              onValueChange={(value) => setRange(value as Range)}
+              options={Object.entries(ranges).map(([value, { option }]) => ({ value, label: option }))}
+              className="w-auto min-w-[150px]"
+            />
           </>
         }
       />

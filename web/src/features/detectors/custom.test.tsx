@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
+import { choose } from '../../test/select'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -105,7 +106,7 @@ describe('Add custom pattern', () => {
     const name = await screen.findByLabelText('Name')
     await userEvent.type(name, 'Member number')
     await userEvent.type(screen.getByLabelText('Pattern'), 'MBR\\d+')
-    await userEvent.selectOptions(screen.getByLabelText('Data class'), 'restricted')
+    await choose(userEvent, screen.getByLabelText('Data class'), 'Restricted')
     await userEvent.click(screen.getByRole('button', { name: 'Save pattern' }))
     await waitFor(() => expect((name as HTMLInputElement).value).toBe(''))
     const saved = calls.find((call) => call.method === 'POST' && call.path === '/admin/v1/detectors/custom')
@@ -129,6 +130,8 @@ describe('Add custom pattern', () => {
     expect(await screen.findByRole('rowheader', { name: 'NIK' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Remove NIK' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Remove Member number' }))
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove detector' }))
     await waitFor(() =>
       expect(calls.some((call) => call.method === 'DELETE' && call.path === '/admin/v1/detectors/custom/0b9f2d9e-6a0b-4b53-9d4e-6f2b0c1d2e3f')).toBe(true),
     )

@@ -239,6 +239,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/applications/{id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the models given to an application
+         * @description The models of its default route may be used as well.
+         */
+        get: operations["listApplicationModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/applications/{id}/models/{modelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                modelId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a model to an application
+         * @description Does nothing if the application has it already.
+         */
+        put: operations["addApplicationModel"];
+        post?: never;
+        /** Take a model away from an application */
+        delete: operations["removeApplicationModel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/keys/{id}/revoke": {
         parameters: {
             query?: never;
@@ -1147,6 +1193,9 @@ export interface components {
         APIKeyPage: {
             data: components["schemas"]["APIKey"][];
             next_cursor: string | null;
+        };
+        ApplicationModels: {
+            model_ids: string[];
         };
         NewAPIKey: {
             name: string;
@@ -2200,6 +2249,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CreatedAPIKey"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listApplicationModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationModels"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addApplicationModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                modelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeApplicationModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                modelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

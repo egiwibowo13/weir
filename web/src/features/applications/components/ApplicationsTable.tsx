@@ -1,7 +1,6 @@
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import type { Schemas } from '../../../shared/api'
-import { cn } from '../../../shared/cn'
-import { ModeChip, Table } from '../../../shared/components'
+import { ModeChip, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../shared/components'
 import { paths } from '../../../shared/paths'
 import type { Application } from '../api'
 import { count, rateLimit, usageOfApp } from '../format'
@@ -20,27 +19,28 @@ function protectedText(share: number | null, mode: Application['mode']) {
 }
 
 export function ApplicationsTable({ applications, selectedId, usage, usagePending }: ApplicationsTableProps) {
+  const navigate = useNavigate()
   const unknown = usagePending ? '…' : 'Not available'
   return (
     <section aria-label="All applications" className="rounded-xl border border-line bg-surface">
       <Table label="Applications list" minWidth={760}>
-        <thead>
-          <tr>
-            <th scope="col" className="w-[24%]">Name</th>
-            <th scope="col" className="w-[14%]">Privacy mode</th>
-            <th scope="col" className="w-[10%]">Keys</th>
-            <th scope="col" className="w-[16%]">Requests (24h)</th>
-            <th scope="col" className="w-[14%]">Protected</th>
-            <th scope="col" className="w-[22%]">Rate limit</th>
-          </tr>
-        </thead>
-        <tbody>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[24%]">Name</TableHead>
+            <TableHead className="w-[14%]">Privacy mode</TableHead>
+            <TableHead className="w-[10%]">Keys</TableHead>
+            <TableHead className="w-[16%]">Requests (24h)</TableHead>
+            <TableHead className="w-[14%]">Protected</TableHead>
+            <TableHead className="w-[22%]">Rate limit</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {applications.map((application) => {
             const selected = application.id === selectedId
             const row = usage && usageOfApp(usage, application.id)
             return (
-              <tr key={application.id} className={cn(selected && '[&>*]:bg-primary-tint')}>
-                <th scope="row">
+              <TableRow key={application.id} selected={selected} onActivate={() => void navigate(`${paths.applications}/${application.id}`)}>
+                <TableHead scope="row">
                   <Link
                     to={`${paths.applications}/${application.id}`}
                     aria-current={selected ? 'true' : undefined}
@@ -48,18 +48,18 @@ export function ApplicationsTable({ applications, selectedId, usage, usagePendin
                   >
                     {application.name}
                   </Link>
-                </th>
-                <td>
+                </TableHead>
+                <TableCell>
                   <ModeChip value={application.mode} />
-                </td>
-                <td>{count(application.key_count)}</td>
-                <td className="font-mono">{row ? count(row.requests) : unknown}</td>
-                <td>{row ? protectedText(row.protected, application.mode) : unknown}</td>
-                <td>{rateLimit(application.rpm_limit)}</td>
-              </tr>
+                </TableCell>
+                <TableCell>{count(application.key_count)}</TableCell>
+                <TableCell className="font-mono">{row ? count(row.requests) : unknown}</TableCell>
+                <TableCell>{row ? protectedText(row.protected, application.mode) : unknown}</TableCell>
+                <TableCell>{rateLimit(application.rpm_limit)}</TableCell>
+              </TableRow>
             )
           })}
-        </tbody>
+        </TableBody>
       </Table>
     </section>
   )

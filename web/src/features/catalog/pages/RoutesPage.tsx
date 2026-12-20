@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { Button, Card, Chip, EmptyState, ErrorState, Loading, PageHeader, Table } from '../../../shared/components'
-import { cn } from '../../../shared/cn'
+import { Button, Card, Chip, EmptyState, ErrorState, Loading, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../shared/components'
 import { useModels, useProviders, useRoutes, type Route } from '../api'
 import { ManagedChip } from '../components/FormParts'
 import { RouteDetail } from '../components/RouteDetail'
@@ -48,19 +47,19 @@ export function RoutesPage() {
         <>
           <Card padding="none" aria-label="All routes">
             <Table label="Routes" minWidth={820}>
-              <thead>
-                <tr>
+              <TableHeader>
+                <TableRow>
                   {['Route name', 'Primary model', 'Fallback', 'Used by', 'Requests (24h)'].map((heading) => (
-                    <th key={heading} scope="col">
+                    <TableHead key={heading}>
                       {heading}
-                    </th>
+                    </TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {list!.map((route) => (
-                  <tr key={route.id} className={cn(route.id === selected?.id && '[&>*]:bg-primary-tint')}>
-                    <th scope="row">
+                  <TableRow key={route.id} selected={route.id === selected?.id} onActivate={() => setSelectedId(route.id)}>
+                    <TableHead scope="row">
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
@@ -73,18 +72,18 @@ export function RoutesPage() {
                         {!route.enabled && <Chip>Turned off</Chip>}
                         {route.managed_by_file && <ManagedChip />}
                       </div>
-                    </th>
-                    <td>{model(route.primary_model_id)?.display_name ?? 'Unknown'}</td>
-                    <td>
+                    </TableHead>
+                    <TableCell>{model(route.primary_model_id)?.display_name ?? 'Unknown'}</TableCell>
+                    <TableCell>
                       {model(route.fallback_model_id)?.display_name ?? (
                         <span className="text-muted">{isLocal(route) ? 'None, local only' : 'None'}</span>
                       )}
-                    </td>
-                    <td>{route.used_by.join(', ') || <span className="text-muted">None</span>}</td>
-                    <td className="font-mono">{route.requests_24h.toLocaleString('en-US')}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell>{route.used_by.join(', ') || <span className="text-muted">None</span>}</TableCell>
+                    <TableCell className="font-mono">{route.requests_24h.toLocaleString('en-US')}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
+              </TableBody>
             </Table>
           </Card>
           {selected && (

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '../cn'
+import { Table as TableRoot } from '../ui/table'
 
 interface TableProps {
   /** Names the table for screen readers. */
@@ -19,11 +20,13 @@ export function Table({ label, minWidth, bordered, children }: TableProps) {
       role="region"
       aria-label={label}
       tabIndex={0}
-      className={cn('overflow-x-auto', bordered && 'rounded-[10px] border border-line')}
+      className={cn('overflow-x-auto [&>[data-slot=table-container]]:overflow-visible', bordered && 'rounded-[10px] border border-line')}
     >
-      <table className="data-table" style={{ minWidth }} aria-label={label}>
+      <TableRoot style={{ minWidth }} aria-label={label}>
         {children}
-      </table>
+      </TableRoot>
     </div>
   )
 }
+
+export { TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table'

@@ -37,20 +37,22 @@ export function UsagePage() {
         actions={
           <>
             <Select
+              placeholder="All applications"
               label="Application"
               className="min-w-[170px]"
               value={applicationId}
-              onChange={(event) => setApplicationId(event.target.value)}
+              onValueChange={(value) => setApplicationId(value)}
               options={[
                 { value: '', label: 'All applications' },
                 ...(applications.data ?? []).map((app) => ({ value: app.id, label: app.name })),
               ]}
             />
             <Select
+              placeholder="Select a range"
               label="Range"
               className="min-w-[140px]"
               value={range}
-              onChange={(event) => setRange(event.target.value as UsageRange)}
+              onValueChange={(value) => setRange(value as UsageRange)}
               options={ranges}
             />
             <Button

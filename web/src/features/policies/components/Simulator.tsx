@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, DataClassChip, DecisionChip, Select } from '../../../shared/components'
+import { Button, DataClassChip, DecisionChip, Select, Textarea } from '../../../shared/components'
 import { errorMessage } from '../../../shared/api'
 import { useApplications, useSimulate } from '../api'
 
@@ -79,21 +79,23 @@ export function Simulator() {
       <label htmlFor="sample" className="text-[13px] font-medium">
         Sample prompt
       </label>
-      <textarea
+      <Textarea
         id="sample"
+        placeholder="Paste a sample message to test your rules"
         rows={3}
         value={text}
         onChange={(event) => {
           setText(event.target.value)
           setSample('')
         }}
-        className="box-border w-full resize-y rounded-lg border border-input p-3 text-[13px] leading-normal"
+        className="resize-y text-[13px] leading-normal"
       />
       <div className="flex flex-wrap items-end gap-2.5">
         <Select
+          placeholder="Select an application"
           label="As app"
           value={application}
-          onChange={(event) => setChosen(event.target.value)}
+          onValueChange={(value) => setChosen(value)}
           options={options.map((item) => ({ value: item.id, label: item.name }))}
           disabled={options.length === 0}
         />

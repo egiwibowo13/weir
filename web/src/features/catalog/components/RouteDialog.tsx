@@ -72,6 +72,7 @@ export function RouteDialog({ route, models, onClose, onSaved }: RouteDialogProp
         <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-[18px] border-0 p-0">
           {!route && (
             <Field
+              placeholder="For example, chat default"
               label="Route name"
               className="font-mono"
               hint="Apps send this as the model name"
@@ -82,26 +83,30 @@ export function RouteDialog({ route, models, onClose, onSaved }: RouteDialogProp
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
+              placeholder="Select a model"
               label="Primary model"
               value={primary}
-              onChange={(e) => setPrimary(e.target.value)}
+              onValueChange={(value) => setPrimary(value)}
               options={modelOptions}
               error={errors.primary_model_id}
             />
             <Select
+              placeholder="Select a fallback"
               label="Fallback"
               value={fallback === primary ? '' : fallback}
-              onChange={(e) => setFallback(e.target.value)}
+              onValueChange={(value) => setFallback(value)}
               options={[{ value: '', label: 'None' }, ...modelOptions.filter((option) => option.value !== primary)]}
               error={errors.fallback_model_id}
             />
             <Field
+              placeholder="30 s"
               label="Timeout"
               value={timeout}
               onChange={(e) => setTimeoutText(e.target.value)}
               error={errors.timeout_ms}
             />
             <Field
+              placeholder="2"
               label="Retries"
               inputMode="numeric"
               value={retries}
@@ -115,6 +120,9 @@ export function RouteDialog({ route, models, onClose, onSaved }: RouteDialogProp
         <Footer>
           {route && !readOnly && (
             <DeleteButton
+              noun="route"
+              consequence="Requests that use this route stop working until you add another."
+              error={remove.isError ? server.message : undefined}
               pending={remove.isPending}
               onDelete={() => {
                 update.reset()
